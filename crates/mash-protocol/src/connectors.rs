@@ -21,7 +21,9 @@ pub mod control;
 pub mod manifest;
 mod output;
 pub mod pool;
+pub mod registry;
 pub mod report;
+mod signed;
 
 const STARTUP: Duration = Duration::from_secs(10);
 const STALL: Duration = Duration::from_secs(60);

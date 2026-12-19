@@ -29,6 +29,27 @@ Indexing uploads accepted history to your configured Mash service. Start the
 [Compose stack](local-search.md) first and check the command's final result for
 errors. Your original history files stay with their agents.
 
+## Install a signed history connector
+
+Obtain the connector's package directory and its publisher's Minisign public
+key through a channel you trust. Choose the folders it should read.
+
+```sh
+mash connectors install ./connector-package --key ./publisher.pub --root /absolute/history/folder
+mash index --provider custom
+```
+
+Check the installed connector in `mash status` or on the dashboard's **Agents**
+page. To install a newer revision from the same publisher, use its connector ID.
+
+```sh
+mash connectors update CONNECTOR_ID ./new-connector-package
+```
+
+Mash verifies the package before activating it. An update keeps the same
+source folders and indexed history. A running watcher picks up the new
+revision on its next pass.
+
 These flags apply to one run. To change the age limit for future indexing,
 [change the history range in Settings](dashboard-settings.md#change-the-history-range)
 or [edit the configuration file](configuration.md#choose-histories-and-an-age-limit).

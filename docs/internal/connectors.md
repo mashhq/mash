@@ -7,6 +7,24 @@ Separately installed packages use the same process protocol. Existing provider
 IDs remain part of stored history and the public API.
 [Issue #458](https://github.com/mashhq/mash/issues/458)
 
+## Signed packages
+
+A separately installed package has a `connectors.toml` declaring one custom
+connector and a `package.toml` declaring its ID, an increasing integer
+`revision`, and every payload file. Keys in `files` are relative paths with
+forward slashes. Each entry supplies `bytes` and the lowercase hexadecimal
+`blake3` digest. Set `executable = true` for programs that need execute
+permission on Unix. Include the manifest in the file list and sign
+`package.toml` with `minisign -Sm package.toml`. Distribute the resulting
+`package.toml.minisig` beside it. Give the operator the publisher's public key
+through a trusted channel.
+
+The local registry pins the chosen key and the signed metadata for each
+installed reader. Updates require a higher signed revision for the same ID
+and key. Mash stages and verifies the files before updating the registry,
+then verifies installed files before it starts a child. Older revisions stay
+on disk so an in-flight child can finish using the files it started with.
+
 ## Process and data boundaries
 
 The index watcher keeps one reusable child per enabled connector. The pipe to its

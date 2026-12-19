@@ -18,6 +18,13 @@ pub struct ConnectorStatus {
     report: Option<report::Report>,
     report_error: Option<String>,
     control: Option<ConnectorControl>,
+    package_release: Option<ConnectorPackageRelease>,
+}
+
+#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
+struct ConnectorPackageRelease {
+    revision: u32,
+    publisher_fingerprint: String,
 }
 
 pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<ConnectorStatus> {
@@ -26,7 +33,7 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
     let mut readers = BTreeMap::new();
     if let Ok(shipped) = &shipped {
         for connector in shipped {
-            readers.insert(connector.id.clone(), (Vec::new(), None));
+            readers.insert(connector.id.clone(), (Vec::new(), None, None));
         }
     }
     for (provider, roots) in &configuration.providers {
@@ -38,18 +45,30 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
                     .map(|error| error.error.message),
                 Err(error) => Some(error.error.message.clone()),
             };
-            readers.insert(id.to_owned(), (roots.clone(), error));
+            readers.insert(id.to_owned(), (roots.clone(), error, None));
         }
     }
     for (id, connector) in &configuration.connectors {
-        let error = manifest::configured(id, &connector.package)
+        let error = manifest::resolve(id, connector)
             .err()
             .map(|error| error.error.message);
-        readers.insert(id.clone(), (connector.roots.clone(), error));
+        let package_release = connector
+            .signed
+            .as_ref()
+            .map(|signed| ConnectorPackageRelease {
+                revision: signed.revision,
+                publisher_fingerprint: blake3::hash(signed.publisher_key.as_bytes())
+                    .to_hex()
+                    .to_string(),
+            });
+        readers.insert(
+            id.clone(),
+            (connector.roots.clone(), error, package_release),
+        );
     }
     readers
         .into_iter()
-        .map(|(id, (roots, package_error))| {
+        .map(|(id, (roots, package_error, package_release))| {
             let (report, report_error) = match report::inspect(queue, &id) {
                 Ok(report) => (report, None),
                 Err(error) => (None, Some(error.error.message)),
@@ -61,6 +80,7 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
                 package_error,
                 report,
                 report_error,
+                package_release,
             }
         })
         .collect()

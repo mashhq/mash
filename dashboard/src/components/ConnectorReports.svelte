@@ -74,6 +74,11 @@ function date(seconds: number): string {
           {#if failure?.id === connector.id}
             <p class="meta warn" role="alert">{failure.reason}</p>
           {/if}
+          {#if connector.package_release}
+            <p class="meta" title={connector.package_release.publisher_fingerprint}>
+              Signed revision {connector.package_release.revision} · Publisher <code>{connector.package_release.publisher_fingerprint.slice(0, 12)}</code>
+            </p>
+          {/if}
           {#if connector.package_error}
             <p class="meta warn">{connector.package_error}</p>
           {:else if connector.roots.length === 0}

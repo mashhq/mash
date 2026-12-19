@@ -14,15 +14,16 @@ pub(super) async fn run(
     configuration: &ResolvedConfig,
     request: IndexRequest,
 ) -> Result<IndexResponse, AppError> {
+    let configuration = with_packages(configuration).await?;
     let options = resolve_index_options(
-        configuration,
+        &configuration,
         &request.provider,
         request.since_days,
         request.all_history,
     )?;
     let reread = request.full || request.reading == super::Reading::Everything;
     deliver(
-        configuration,
+        &configuration,
         options,
         reread,
         reads_custom(&request.provider),
@@ -41,17 +42,27 @@ pub(super) async fn sessions(
     configuration: &ResolvedConfig,
     sessions: std::collections::BTreeSet<String>,
 ) -> Result<IndexResponse, AppError> {
+    let configuration = with_packages(configuration).await?;
     let options = history::IndexOptions {
         providers: configuration.providers.clone(),
         roots_are_authoritative: false,
         since_days: None,
         reach: history::discovery::Reach::Sessions(sessions),
     };
-    let response = deliver(configuration, options, false, true).await?;
+    let response = deliver(&configuration, options, false, true).await?;
     if response.summary.scanned_sources == 0 {
-        return run(configuration, IndexRequest::default()).await;
+        return run(&configuration, IndexRequest::default()).await;
     }
     Ok(response)
+}
+
+async fn with_packages(configuration: &ResolvedConfig) -> Result<Box<ResolvedConfig>, AppError> {
+    let mut configuration = Box::new(configuration.clone());
+    crate::blocking(move || {
+        super::connector_control::load_packages(&mut configuration)?;
+        Ok(configuration)
+    })
+    .await
 }
 
 async fn deliver(
@@ -168,7 +179,8 @@ fn reads_custom(requested: &[Provider]) -> bool {
 pub(crate) fn watch_targets(
     request: &Request,
 ) -> Result<(crate::watch::Targets, Vec<Spec>), AppError> {
-    let configuration = config::load(request.paths.config.as_deref())?;
+    let mut configuration = config::load(request.paths.config.as_deref())?;
+    super::connector_control::load_packages(&mut configuration)?;
     let Operation::Index(IndexRequest {
         provider,
         since_days,
@@ -209,9 +221,7 @@ pub(crate) fn watch_targets(
             }
             // The index pass reports invalid packages and still runs the
             // readers that could be loaded.
-            if let Ok(connector) =
-                mash_protocol::connectors::manifest::configured(id, &configured.package)
-            {
+            if let Ok(connector) = mash_protocol::connectors::manifest::resolve(id, configured) {
                 planned.push(Spec {
                     connector,
                     roots: configured.roots.clone(),

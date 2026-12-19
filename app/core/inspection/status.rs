@@ -21,8 +21,9 @@ pub(in crate::core) async fn status(
         .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
         .join("ingestion");
     let (connectors, exporters, uploads) = crate::blocking({
-        let configuration = configuration.clone();
+        let mut configuration = configuration.clone();
         move || {
+            crate::core::connector_control::load_packages(&mut configuration)?;
             Ok((
                 super::connectors::inspect(&configuration, &queue),
                 mash_protocol::delivery::inbox::inspect(&queue),

@@ -2,6 +2,7 @@
 
 use super::Process;
 use crate::AppError;
+use crate::config::{ConfiguredConnector, SignedConnector};
 use mash_ingest::connector;
 use serde::Deserialize;
 use std::{
@@ -41,6 +42,7 @@ pub struct Connector {
     executable: PathBuf,
     arguments: Vec<OsString>,
     executable_revision: ExecutableRevision,
+    signed: Option<(PathBuf, SignedConnector)>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -56,6 +58,10 @@ impl Connector {
         roots: Vec<PathBuf>,
         authoritative: bool,
     ) -> Result<Process, AppError> {
+        if let Some((path, trust)) = &self.signed {
+            let (path, trust, id) = (path.clone(), trust.clone(), self.id.clone());
+            crate::blocking(move || super::signed::verify_installed(&path, &id, &trust)).await?;
+        }
         Process::start(&self.executable, &self.arguments, roots, authoritative).await
     }
 }
@@ -75,6 +81,22 @@ pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
         .into_iter()
         .find(|connector| connector.id == id)
         .ok_or_else(|| AppError::configuration(format!("package does not declare connector {id}")))
+}
+
+pub fn resolve(id: &str, settings: &ConfiguredConnector) -> Result<Connector, AppError> {
+    let Some(trust) = &settings.signed else {
+        return configured(id, &settings.package);
+    };
+    let directory = settings.package.canonicalize().map_err(AppError::io)?;
+    let contents = super::signed::verified_manifest(&directory, id, trust)?;
+    let mut connector = parse(&directory, &contents)?
+        .into_iter()
+        .find(|connector| connector.id == id)
+        .ok_or_else(|| {
+            AppError::configuration("signed package does not declare its connector ID")
+        })?;
+    connector.signed = Some((directory, trust.clone()));
+    Ok(connector)
 }
 
 pub fn required<'a>(connectors: &'a [Connector], id: &str) -> Result<&'a Connector, AppError> {
@@ -173,7 +195,11 @@ pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
             "connector manifest exceeds its size limit",
         ));
     }
-    let manifest: Package = toml::from_str(&contents)
+    parse(&package, &contents)
+}
+
+fn parse(package: &Path, contents: &str) -> Result<Vec<Connector>, AppError> {
+    let manifest: Package = toml::from_str(contents)
         .map_err(|_| AppError::configuration("invalid connector manifest"))?;
     if manifest.protocol != connector::VERSION {
         return Err(AppError::configuration(
@@ -197,8 +223,9 @@ pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
                     "connector package contains an invalid or repeated ID",
                 ));
             }
-            let (executable, metadata) = resolve_executable(&package, &connector.executable)?;
+            let (executable, metadata) = resolve_executable(package, &connector.executable)?;
             Ok(Connector {
+                signed: None,
                 id: connector.id,
                 executable,
                 arguments: connector

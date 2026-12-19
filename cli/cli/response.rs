@@ -18,6 +18,7 @@ pub(crate) enum Response {
         #[serde(flatten)]
         control: core::connector_control::ConnectorControl,
     },
+    ConnectorPackage(core::connector_control::Installed),
     /// The release and PostgreSQL schema supported by its history service.
     Version {
         version: &'static str,

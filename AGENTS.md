@@ -23,7 +23,7 @@ Use “Mash server”, “history database”, “search index” and machine fi
 product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
-`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `connectors enable|disable|restart ID` (controls a configured local reader), `services start [--runtime auto|native|docker|podman]` (sets up,
+`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `connectors` (install, update, enable, disable or restart local readers), `services start [--runtime auto|native|docker|podman]` (sets up,
 upgrades and starts the Mash service on this computer, bound to loopback, with
 generated credentials kept in `~/.mash/service`. A new service on Linux and
 Apple-silicon macOS runs natively: pinned, SHA-256-verified PostgreSQL and

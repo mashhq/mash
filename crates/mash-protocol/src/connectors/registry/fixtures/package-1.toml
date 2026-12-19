@@ -1,0 +1,11 @@
+id = "test-reader"
+revision = 1
+
+[files."connectors.toml"]
+blake3 = "86519633f066368a0bbbf901a328e455d56c24cb7f3a369bd05a79ccd12edc1a"
+bytes = 74
+
+[files."reader.exe"]
+blake3 = "e87b065684e1003950e1996781ed3cf0a6c88751726df8b9963694f204905b3d"
+bytes = 17
+executable = true
