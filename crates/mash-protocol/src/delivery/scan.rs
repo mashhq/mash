@@ -266,8 +266,9 @@ async fn completed(
 ) -> Result<Summary, AppError> {
     summary.history_revision = queue.delivery.history_revision;
     crate::blocking(move || {
-        drop(queue);
-        Ok(())
+        // Reuse drained batches' pages during capture. Return the space once
+        // this pass has finished, while it still owns the queue's writer lock.
+        queue.reclaim_if_drained()
     })
     .await?;
     // Keep an explicit single-reader index failure as an error. When another

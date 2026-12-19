@@ -3,7 +3,7 @@ EXTENDS Naturals
 
 \* Two independently sealed source commits, transmitted singly or together.
 \* Statement failure before PostgreSQL COMMIT leaves the old durable state.
-\* A client may restart after acknowledging only part of a successful batch.
+\* The local receipt transaction advances the whole returned prefix together.
 CONSTANT SplitBatch
 VARIABLE state
 vars == <<state>>
@@ -34,8 +34,7 @@ Replay ==
 
 Acknowledge ==
     /\ state.reply > state.ack
-    /\ state' = [state EXCEPT !.ack = @ + 1,
-                 !.reply = IF state.ack + 1 = state.reply THEN 0 ELSE @]
+    /\ state' = [state EXCEPT !.ack = state.reply, !.reply = 0]
 
 Crash ==
     /\ ~state.stable

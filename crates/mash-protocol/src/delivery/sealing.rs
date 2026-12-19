@@ -34,6 +34,7 @@ impl Queue {
 
     /// Seal a job from `commands`; `sealed` reads what the consumed commands
     /// leave for the job's acknowledgement.
+    #[tracing::instrument(name = "delivery_seal", skip_all)]
     pub(crate) fn seal<I: Iterator<Item = Result<Command, AppError>>>(
         &mut self,
         commands: &mut I,
@@ -64,7 +65,10 @@ impl Queue {
             let mut insert = transaction
                 .prepare("INSERT INTO commands VALUES (?1, ?2)")
                 .map_err(AppError::database)?;
-            for command in commands.by_ref() {
+            while let Some(command) =
+                tracing::info_span!("delivery_capture_command").in_scope(|| commands.next())
+            {
+                let _stage = tracing::info_span!("delivery_stage_command").entered();
                 let upload = Upload::new(self.delivery.instance.clone(), sequence, command?)?;
                 if let Command::BeginSource {
                     attempt,
@@ -119,7 +123,8 @@ impl Queue {
             )
             .map_err(AppError::database)?;
         self.interrupt.at(Boundary::Sealing)?;
-        transaction.commit().map_err(AppError::database)
+        tracing::info_span!("delivery_seal_commit", commands = sequence - first, bytes)
+            .in_scope(|| transaction.commit().map_err(AppError::database))
     }
 }
 

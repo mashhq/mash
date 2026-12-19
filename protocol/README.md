@@ -196,7 +196,7 @@ The command and receipt types live in `crates/mash-ingest/src/ingestion.rs`.
 `Enqueue` and `Acknowledge` map to the client's upload queue, one SQLite
 database (`delivery/store.rs`). `Queue::seal` (`delivery/sealing.rs`) commits
 a job's commands in one transaction before any is sent. `Queue::acknowledge`
-(`delivery.rs`) records the receipt, deletes the acknowledged command and,
+(`delivery/acknowledging.rs`) records the receipt, deletes the acknowledged command and,
 with a job's last command, advances its source checkpoint in one
 transaction, which is the model's one `Acknowledge` action; earlier releases
 wrote the checkpoint and removed the command file as two steps. `Apply` maps to the transaction in
@@ -208,8 +208,9 @@ the source's final count and active scan have been checked.
 
 `IngestionBatch` collapses each source to its final commit, with two sealed
 source jobs. The client can transmit either a single commit or a contiguous
-group, and may crash between acknowledging the two receipts. Its acknowledged
-prefix persists, so reopening the queue can replay a shorter request. The
+group. `Queue::acknowledge_sent` records all receipts in one SQLite transaction.
+After a crash, the queue retains either the entire unacknowledged request or
+the committed checkpoint prefix. Reopening can replay a shorter request. The
 receipt head abstracts the digest-bound receipts already covered by
 `SourceIngestion`. `HistoryStore::ingest_group` applies all new commands and
 receipts under one PostgreSQL transaction, including when a group starts with
@@ -421,8 +422,8 @@ whole source anyway, as a base outside its window does. `Apply` is the
 prefix the service no longer holds through the savepoint in
 `history/ingestion/rejection.rs`, and otherwise replaces the stored source from
 the base on; a forgotten chat's attempt is discarded first, delta or not.
-`Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge` in
-`delivery.rs`: one transaction records the receipt and keeps the base on
+`Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge_sent` in
+`delivery/acknowledging.rs`: one transaction records the receipt and keeps the base on
 `Applied` or deletes it on any other outcome (`delivery/base.rs::keep`);
 `scan.rs` then sends the whole source in the
 same pass. `Forget` is `history/forget.rs`; `Remove` is a complete scan of the

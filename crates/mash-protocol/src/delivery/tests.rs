@@ -1,5 +1,7 @@
 use super::*;
 
+mod receipt_batch;
+
 impl Interrupt {
     /// Fail at `at`, as a process stopping there would: a transaction not
     /// yet committed rolls back with its connection.

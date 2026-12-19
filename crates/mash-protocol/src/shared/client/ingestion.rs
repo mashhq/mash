@@ -144,15 +144,13 @@ pub(crate) async fn drain_with(
             _ => upload_patiently(|| upload_batch(config, &pending), patience).await?,
         };
         let (returned, rejection) = crate::blocking(move || {
-            let mut rejection = None;
-            for receipt in receipts {
-                queue.acknowledge(&receipt)?;
-                if let Outcome::Rejected { message } = receipt.outcome
-                    && !queue.has_rejected_delta()
-                {
-                    rejection.get_or_insert(message);
-                }
-            }
+            queue.acknowledge_sent(&pending.uploads, &receipts)?;
+            let rejection = receipts
+                .into_iter()
+                .find_map(|receipt| match receipt.outcome {
+                    Outcome::Rejected { message } if !queue.has_rejected_delta() => Some(message),
+                    _ => None,
+                });
             Ok((queue, rejection))
         })
         .await?;
