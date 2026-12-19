@@ -7,7 +7,7 @@ use crate::{
     ingest as history,
     provider::Provider,
 };
-use mash_protocol::connectors::pool::Spec;
+use mash_protocol::connectors::{control::Controls, pool::Spec};
 
 #[tracing::instrument(name = "index", skip_all)]
 pub(super) async fn run(
@@ -179,10 +179,15 @@ pub(crate) fn watch_targets(
         return Err(AppError::usage("watch requires an index request"));
     };
     let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
+    let controls = Controls::load(&configuration.path.with_file_name("ingestion"))?;
     let mut planned = Vec::new();
     let bundled = mash_protocol::connectors::manifest::bundled()?;
     let mut roots = Vec::new();
     for (provider, configured_roots) in options.providers {
+        let control = controls.get(provider.as_str());
+        if !control.enabled {
+            continue;
+        }
         if provider == Provider::Custom {
             roots.extend(configured_roots);
         } else {
@@ -192,11 +197,16 @@ pub(crate) fn watch_targets(
                 connector: connector.clone(),
                 roots: configured_roots,
                 authoritative: options.roots_are_authoritative,
+                generation: control.generation,
             });
         }
     }
     if reads_custom(provider) {
         for (id, configured) in &configuration.connectors {
+            let control = controls.get(id);
+            if !control.enabled {
+                continue;
+            }
             // The index pass reports invalid packages and still runs the
             // readers that could be loaded.
             if let Ok(connector) =
@@ -206,6 +216,7 @@ pub(crate) fn watch_targets(
                     connector,
                     roots: configured.roots.clone(),
                     authoritative: false,
+                    generation: control.generation,
                 });
             }
         }

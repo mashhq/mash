@@ -63,6 +63,9 @@ pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_j
     if let Some(watcher) = value.watcher {
         json(out, "Automatic indexing", watcher)?;
     }
+    if !value.connectors.is_empty() {
+        json(out, "History connectors", &value.connectors)?;
+    }
     if let Some(uploads) = value.uploads {
         json(out, "Uploads", uploads)?;
     }

@@ -39,6 +39,7 @@ pub use mash_host as host;
 pub fn host() -> Result<host::Host, AppError> {
     host::Host::system()
 }
+pub mod connector_control;
 mod traced;
 pub mod uninstall;
 

@@ -1,5 +1,45 @@
 use super::*;
 
+#[test]
+fn connector_commands_update_status_without_a_history_service() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    let roots = directory.path();
+    std::fs::write(
+        &config,
+        format!("version = 1\n[providers.codex]\nroots = [{roots:?}]\n"),
+    )
+    .unwrap();
+    let run = |arguments: &[&str]| {
+        let output = mash_command()
+            .arg("--config")
+            .arg(&config)
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    assert_eq!(run(&["connectors", "disable", "codex"])["enabled"], false);
+    let status = run(&["status"]);
+    let row = status["connectors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == "codex")
+        .unwrap();
+    assert_eq!(
+        row["control"],
+        serde_json::json!({"enabled": false, "generation": 1})
+    );
+    assert_eq!(run(&["connectors", "enable", "codex"])["enabled"], true);
+    assert_eq!(run(&["connectors", "restart", "codex"])["generation"], 3);
+}
+
 #[cfg(unix)]
 #[test]
 fn native_owner_refuses_partial_restore_before_reading_settings() {

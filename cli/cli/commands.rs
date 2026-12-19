@@ -245,6 +245,11 @@ pub(super) enum Command {
         #[command(subcommand)]
         command: ServicesCommand,
     },
+    /// Enable, disable or restart a configured history connector on this machine.
+    Connectors {
+        #[command(subcommand)]
+        command: super::connectors::Command,
+    },
     /// Remove what Mash created on this machine; without --yes, only list it.
     #[command(long_about = concat!(
         "Remove what Mash created on this machine; without --yes, only list it.\n\n",

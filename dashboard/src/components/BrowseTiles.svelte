@@ -135,7 +135,7 @@ function plural(count: number, word: string): string {
       <AgentCard {...card} total={chats.length} setting={setting(card.agent)} {now} busy={indexing} onindex={settings.data?.editable ? (on) => setIndexed(card.agent, on) : undefined} />
     {/each}
   </div>
-  <ConnectorReports />
+  <ConnectorReports editable={settings.data?.editable === true} />
   <ExporterReports />
   {#if own && reachable}
     <AgentSetupList machineId={own} enabled title="Agent setup on {own}" note="Connection lets an agent search Mash; the plugin and skill teach it when to." />

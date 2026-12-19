@@ -12,6 +12,7 @@ use crate::AppError;
 use crate::core::{self, IndexRequest, Operation, Paths, Request};
 
 mod analytics;
+mod connectors;
 mod help;
 use help::version_info;
 mod dashboard;
@@ -190,6 +191,9 @@ async fn run_parsed(mut cli: Cli) -> Result<Response, AppError> {
     }
     if let Command::Usage { command } = &cli.command {
         return usage::run(&cli, command).await;
+    }
+    if let Command::Connectors { command } = &cli.command {
+        return command.clone().run(cli.paths()).await;
     }
     if matches!(cli.command, Command::Search { stream: true, .. }) {
         return stream::run(cli).await;

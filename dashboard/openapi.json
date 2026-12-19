@@ -6155,6 +6155,54 @@
         ],
         "type": "string"
       },
+      "ConnectorAction": {
+        "enum": [
+          "enable",
+          "disable",
+          "restart"
+        ],
+        "type": "string"
+      },
+      "ConnectorChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ConnectorAction"
+          },
+          "generation": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "generation"
+        ],
+        "type": "object"
+      },
+      "ConnectorControl": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "generation": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "generation"
+        ],
+        "type": "object"
+      },
       "ConnectorScanReport": {
         "properties": {
           "checked_at": {
@@ -6224,6 +6272,16 @@
       },
       "ConnectorStatus": {
         "properties": {
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorControl"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -25470,6 +25528,74 @@
           }
         },
         "summary": "Point Mashy at a model service and save its API key on this machine."
+      }
+    },
+    "/api/services/connectors": {
+      "post": {
+        "operationId": "postApiServicesConnectors",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectorChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectorControl"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Enable, disable or restart a configured connector on this machine."
       }
     },
     "/api/services/installation": {

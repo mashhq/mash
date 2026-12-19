@@ -27,6 +27,7 @@ pub(crate) use access::allowed_hosts;
 mod assets;
 mod assistant;
 mod attachment;
+mod connector_changes;
 mod contract;
 mod graph;
 mod hardening;
@@ -88,10 +89,10 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
         },
         ..Default::default()
     };
-    let router = annotations::routes(project_changes::routes(insights::routes(
-        project_choices::routes(settings::routes(review::routes(history::routes(
-            setup::routes(assistant::routes(live::routes(services::routes(
-                server::routes(aide::axum::ApiRouter::new()),
+    let router = connector_changes::routes(annotations::routes(project_changes::routes(
+        insights::routes(project_choices::routes(settings::routes(review::routes(
+            history::routes(setup::routes(assistant::routes(live::routes(
+                services::routes(server::routes(aide::axum::ApiRouter::new())),
             )))),
         )))),
     )))
