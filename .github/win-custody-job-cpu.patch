@@ -1,5 +1,5 @@
 diff --git a/src/job.rs b/src/job.rs
-index 1508fc1..6ac7c56 100644
+index 1508fc1..b990e7c 100644
 --- a/src/job.rs
 +++ b/src/job.rs
 @@ -7,0 +8 @@ use std::ptr::{null, null_mut};
@@ -57,7 +57,7 @@ index 1508fc1..6ac7c56 100644
 @@ -312 +343,5 @@ mod tests {
 -    use super::{Job, JobLimits};
 +    use super::{Duration, Job, JobLimits};
-+    use crate::{wait, Launch, WaitOutcome};
++    use crate::{Launch, WaitOutcome};
 +    use windows_sys::Win32::Foundation::ERROR_NOT_ENOUGH_QUOTA;
 +
 +    const CPU_FIXTURE_ROLE: &str = "WIN_CUSTODY_CPU_FIXTURE_ROLE";
@@ -68,7 +68,7 @@ index 1508fc1..6ac7c56 100644
 @@ -337,0 +374,2 @@ mod tests {
 +            JobLimits::new().job_user_time(Duration::ZERO),
 +            JobLimits::new().job_user_time(Duration::MAX),
-@@ -342,0 +381,39 @@ mod tests {
+@@ -342,0 +381,35 @@ mod tests {
 +
 +    #[test]
 +    fn cpu_time_fixture() {
@@ -98,10 +98,6 @@ index 1508fc1..6ac7c56 100644
 +                WaitOutcome::Signaled,
 +            );
 +            if role == "burn" {
-+                assert_eq!(
-+                    wait(&job, Some(Duration::ZERO)).unwrap(),
-+                    WaitOutcome::Signaled
-+                );
 +                assert_eq!(child.exit_code().unwrap(), Some(ERROR_NOT_ENOUGH_QUOTA));
 +            } else {
 +                assert_eq!(child.exit_code().unwrap(), Some(0));

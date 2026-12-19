@@ -21,7 +21,7 @@ type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
 
 pub struct Child {
     inner: Running,
-    job: Arc<Job>,
+    _job: Arc<Job>,
     // Close the job before deleting the profile held by its processes.
     _profile: Option<OwnedProfile>,
 }
@@ -127,7 +127,7 @@ fn spawn_native(
     Ok((
         Child {
             inner: Running::Native(process),
-            job,
+            _job: job,
             _profile: profile,
         },
         Some(input),
@@ -152,7 +152,7 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
     Ok((
         Child {
             inner: Running::Script(inner),
-            job,
+            _job: job,
             _profile: None,
         },
         input,
@@ -161,15 +161,6 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
 }
 
 impl Child {
-    pub(super) fn cpu_limit_reached(&self) -> bool {
-        // Windows signals the Job Object when the whole job exceeds its CPU
-        // time and all member processes have terminated.
-        matches!(
-            win_custody::wait(self.job.as_ref(), Some(Duration::ZERO)),
-            Ok(win_custody::WaitOutcome::Signaled)
-        )
-    }
-
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         match &mut self.inner {
             Running::Native(process) => Ok(process.exit_code()?.map(ExitStatus::from_raw)),
@@ -272,8 +263,10 @@ mod tests {
             .await
             .unwrap()
             .unwrap();
-        assert!(!status.success());
-        assert!(super::super::resource_limit_reason(&child).is_some());
+        assert_eq!(
+            super::super::exit_reason(status),
+            "connector exceeded its CPU time limit",
+        );
     }
 
     fn container_probe() {

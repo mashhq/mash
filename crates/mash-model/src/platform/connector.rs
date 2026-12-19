@@ -102,17 +102,17 @@ pub fn exit_reason(status: ExitStatus) -> String {
             return "connector exceeded its CPU time limit".into();
         }
     }
+    #[cfg(windows)]
+    if status.code() == Some(windows_sys::Win32::Foundation::ERROR_NOT_ENOUGH_QUOTA.cast_signed()) {
+        return "connector exceeded its CPU time limit".into();
+    }
     format!("connector exited ({status})")
 }
 
-pub fn resource_limit_reason(child: &Child) -> Option<String> {
+pub fn memory_limit_reason(child: &Child) -> Option<String> {
     #[cfg(target_os = "macos")]
     return child.memory_limit_reason();
-    #[cfg(windows)]
-    return child
-        .cpu_limit_reached()
-        .then(|| "connector exceeded its CPU time limit".into());
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(target_os = "macos"))]
     {
         let _ = child;
         None

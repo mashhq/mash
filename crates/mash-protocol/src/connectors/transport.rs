@@ -49,7 +49,7 @@ impl Process {
         {
             return AppError::usage(exit_reason(&self.child, &self.mounts, status));
         }
-        platform_process::resource_limit_reason(&self.child)
+        platform_process::memory_limit_reason(&self.child)
             .map_or_else(protocol_error, AppError::usage)
     }
 }
