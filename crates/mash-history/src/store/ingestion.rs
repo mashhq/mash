@@ -10,6 +10,8 @@ use mash_ingest::{
 };
 use tracing::Instrument as _;
 
+const REFRESH_CHAT_WINDOW: usize = 8;
+
 impl Store {
     /// A replayed command reuses its durable receipt and repairs any unfinished
     /// search work. The node lock spans the canonical commit and index writes.
@@ -124,41 +126,50 @@ impl Store {
         let mut writer = Writer::new(&self.views, identity, self.models.as_deref())
             .with_execution(self.embeddings.clone())
             .keeping_words_without_inference();
-        for id in dirty {
+        let mut pending = dirty.as_slice();
+        while !pending.is_empty() {
+            let candidates = &pending[..pending.len().min(REFRESH_CHAT_WINDOW)];
             let chats = self
-                .read_chat_window(identity, std::slice::from_ref(&id))
-                .instrument(tracing::info_span!("refresh_search_read_chats", chats = 1))
-                .await?;
-            let retained = chats[0]
-                .1
-                .iter()
-                .filter(|message| !message.projection.is_empty())
-                .map(|message| message.id.clone())
-                .collect();
-            let results = writer
-                .write_chats(&chats)
+                .history
+                .search_chat_window(identity, candidates)
                 .instrument(tracing::info_span!(
-                    "refresh_search_materialize_chats",
-                    chats = 1
+                    "refresh_search_read_chats",
+                    chats = candidates.len()
                 ))
                 .await?;
-            self.views
-                .retain_documents(identity, &id, retained)
-                .instrument(tracing::info_span!("refresh_search_retain_documents"))
-                .await?;
-            let build = results
-                .iter()
-                .find(|(chat, _)| chat == &id)
-                .map(|(_, build)| build)
-                .ok_or_else(|| AppError::internal("search materializer omitted chat"))?;
-            views.projections.insert(
-                id.clone(),
-                ProjectionEvidence {
-                    fingerprint: fingerprints[&id].clone(),
-                    embeddings: build.embeddings,
-                    complete: build.complete,
-                },
-            );
+            pending = &pending[chats.len()..];
+            for input @ (chat, messages) in &chats {
+                let id = &chat.id;
+                let retained = messages
+                    .iter()
+                    .filter(|message| !message.projection.is_empty())
+                    .map(|message| message.id.clone())
+                    .collect();
+                let results = writer
+                    .write_chats(std::slice::from_ref(input))
+                    .instrument(tracing::info_span!(
+                        "refresh_search_materialize_chats",
+                        chats = 1
+                    ))
+                    .await?;
+                self.views
+                    .retain_documents(identity, id, retained)
+                    .instrument(tracing::info_span!("refresh_search_retain_documents"))
+                    .await?;
+                let build = results
+                    .iter()
+                    .find(|(chat, _)| chat == id)
+                    .map(|(_, build)| build)
+                    .ok_or_else(|| AppError::internal("search materializer omitted chat"))?;
+                views.projections.insert(
+                    id.clone(),
+                    ProjectionEvidence {
+                        fingerprint: fingerprints[id].clone(),
+                        embeddings: build.embeddings,
+                        complete: build.complete,
+                    },
+                );
+            }
         }
         writer
             .finish()
