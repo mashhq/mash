@@ -8,6 +8,8 @@ async function mockEmptyDashboard(page: Page): Promise<void> {
     if (path === "/api/records") return route.fulfill({ json: { records: [], next_offset: null } });
     if (path === "/api/services") return route.fulfill({ json: { machines: [] } });
     if (path === "/api/services/operations") return route.fulfill({ json: [] });
+    if (path === "/api/services/connector-packages")
+      return route.fulfill({ json: { editable: false, packages: [], rejected: [] } });
     if (path === "/api/status") return route.fulfill({ json: statusFixture });
     return route.fulfill({ json: { local_node: "local", chats: [], truncated: false } });
   });
@@ -122,9 +124,7 @@ test("the app boundary prevents document navigation from bare links and unhandle
   page,
 }) => {
   const documents = documentLoads(page);
-  await page.route("**/api/**", (route) =>
-    route.fulfill({ json: { local_node: "local", chats: [], truncated: false } }),
-  );
+  await mockEmptyDashboard(page);
   await page.goto("/#/agents");
   await expect(page.getByRole("heading", { name: "Agents", exact: true })).toBeVisible();
   // A future component can omit preventDefault without reloading the app.
