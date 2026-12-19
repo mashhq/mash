@@ -39,19 +39,7 @@ pub(super) async fn apply(
             stamp,
         } => scans::observe(connection, identity, scan, source, stamp, false).await?,
         Command::ObserveSources { scan, sources } => {
-            // One transaction: either every source in the batch is seen or,
-            // when one no longer matches its contribution, none is.
-            for observed in sources {
-                scans::observe(
-                    connection,
-                    identity,
-                    scan,
-                    &observed.source,
-                    &observed.stamp,
-                    false,
-                )
-                .await?;
-            }
+            scans::observe_batch(connection, identity, scan, sources).await?;
         }
         Command::RejectSource {
             scan,

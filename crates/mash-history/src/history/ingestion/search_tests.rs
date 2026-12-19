@@ -94,6 +94,9 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
             messages: 1,
         },
     );
+    let accepted = store.ingest(&identity, &commit).await.unwrap();
+    assert_eq!(accepted.history_revision, 1);
+    // Replay still attempts to repair the projection while the scan is open.
     assert!(
         store
             .ingest(&identity, &commit)
@@ -117,7 +120,7 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
     );
     store.clear_views_partial_interruption();
     let receipt = store.ingest(&identity, &commit).await.unwrap();
-    assert_eq!(receipt.history_revision, 1);
+    assert_eq!(receipt, accepted);
     assert_eq!(store.ingest(&identity, &commit).await.unwrap(), receipt);
     assert!(!store.views_current(&identity).await.unwrap());
     store

@@ -377,6 +377,17 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
         &store,
         &identity,
         &mut sequence,
+        Command::RejectSource {
+            scan: "second".into(),
+            source: sources[0].source.clone(),
+            stamp: sources[0].stamp.clone(),
+        },
+    )
+    .await;
+    apply(
+        &store,
+        &identity,
+        &mut sequence,
         batch("second", sources.to_vec()),
     )
     .await;
@@ -394,6 +405,10 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
     };
     let contributions = "SELECT count(*) FROM mash.source_contributions WHERE group_id=$1";
     assert_eq!(count(contributions).await, 2);
+    assert_eq!(
+        count("SELECT count(*) FROM mash.source_rejections WHERE group_id=$1").await,
+        0
+    );
 
     apply(&store, &identity, &mut sequence, start("third")).await;
     let changed = batch("third", vec![sources[0].clone(), observed('b', 21)]);
