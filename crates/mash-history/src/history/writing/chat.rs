@@ -61,6 +61,33 @@ pub(crate) struct ChatWrite {
     written: Written,
 }
 
+/// Pure row preparation can run while the transaction writes earlier rows.
+#[derive(Clone, Copy)]
+pub(in crate::history) struct RowPreparation {
+    nul: bool,
+    fresh: bool,
+}
+
+pub(in crate::history) struct PreparedInput {
+    digest: String,
+    fresh: Option<PreparedMessage>,
+}
+
+impl RowPreparation {
+    pub(in crate::history) fn message(
+        self,
+        chat: &str,
+        message: &MessageRecord,
+    ) -> Result<PreparedInput, AppError> {
+        let fresh = self
+            .fresh
+            .then(|| PreparedMessage::new(chat, self.nul, message))
+            .transpose()?;
+        let digest = super::message::input(self.nul, message)?;
+        Ok(PreparedInput { digest, fresh })
+    }
+}
+
 /// Start writing a chat inside the caller's machine-locked transaction, or
 /// `None` when it is forgotten and must not be written.
 pub(crate) async fn begin(
@@ -143,27 +170,11 @@ pub(crate) async fn begin(
 }
 
 impl ChatWrite {
-    pub(in crate::history) fn fresh_chat_has_nul(&self) -> Option<bool> {
-        self.fresh.as_ref().map(|_| self.nul)
-    }
-
-    pub(in crate::history) async fn fresh_message(
-        &mut self,
-        connection: &mut PgConnection,
-        identity: &Identity,
-        message: &MessageRecord,
-        prepared: &PreparedMessage,
-    ) -> Result<(), AppError> {
-        let batch = self
-            .fresh
-            .as_mut()
-            .ok_or_else(|| AppError::internal("fresh message requires a fresh chat"))?;
-        let input = super::message::input(self.nul, message)?;
-        batch
-            .insert(connection, identity, &prepared.row(message), &input)
-            .await?;
-        self.written.inserted += 1;
-        self.remember(message)
+    pub(in crate::history) fn row_preparation(&self) -> RowPreparation {
+        RowPreparation {
+            fresh: self.fresh.is_some(),
+            nul: self.nul,
+        }
     }
 
     /// Write one message of the chat being written, in the chat's order.
@@ -174,13 +185,31 @@ impl ChatWrite {
         chat: &ChatRecord,
         message: &MessageRecord,
     ) -> Result<(), AppError> {
-        if self.fresh.is_some() {
-            let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
-            return self
-                .fresh_message(connection, identity, message, &prepared)
-                .await;
+        let prepared = self.row_preparation().message(&chat.id, message)?;
+        self.write_prepared(connection, identity, chat, message, &prepared)
+            .await
+    }
+
+    pub(in crate::history) async fn write_prepared(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &ChatRecord,
+        message: &MessageRecord,
+        prepared: &PreparedInput,
+    ) -> Result<(), AppError> {
+        let input = prepared.digest.as_str();
+        if let Some(batch) = &mut self.fresh {
+            let row = prepared
+                .fresh
+                .as_ref()
+                .ok_or_else(|| AppError::internal("fresh message requires a prepared row"))?;
+            batch
+                .insert(connection, identity, &row.row(message), input)
+                .await?;
+            self.written.inserted += 1;
+            return self.remember(message);
         }
-        let input = super::message::input(self.nul, message)?;
         let stored = self.stored.remove(&message.id);
         if let Some(stored) = &stored {
             self.places.remove(&stored.ordinal);
@@ -188,7 +217,7 @@ impl ChatWrite {
         match stored {
             // Written from the same message by the same code: the same row,
             // which may only have waited elsewhere for its place.
-            Some(stored) if stored.input.as_deref() == Some(input.as_str()) => {
+            Some(stored) if stored.input.as_deref() == Some(input) => {
                 self.keep(connection, identity, chat, message, &stored, None)
                     .await?;
             }
@@ -197,7 +226,7 @@ impl ChatWrite {
                 let row = prepared.row(message);
                 let digest = row.digest()?;
                 if stored.digest.as_deref() == Some(digest.as_str()) {
-                    self.keep(connection, identity, chat, message, &stored, Some(&input))
+                    self.keep(connection, identity, chat, message, &stored, Some(input))
                         .await?;
                 } else {
                     // Its payload and references go with it, as on a new chat.
@@ -210,7 +239,7 @@ impl ChatWrite {
                     .await?;
                     self.vacate(connection, identity, &chat.id, message.ordinal)
                         .await?;
-                    row.insert(connection, identity, &digest, &input).await?;
+                    row.insert(connection, identity, &digest, input).await?;
                     self.written.replaced += 1;
                 }
             }
@@ -220,7 +249,7 @@ impl ChatWrite {
                 let digest = row.digest()?;
                 self.vacate(connection, identity, &chat.id, message.ordinal)
                     .await?;
-                row.insert(connection, identity, &digest, &input).await?;
+                row.insert(connection, identity, &digest, input).await?;
                 self.written.inserted += 1;
             }
         }
