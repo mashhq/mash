@@ -6,9 +6,11 @@ use std::{
     time::Duration,
 };
 use tokio::process::Command;
-use win_custody::{AppContainerProfile, Job, JobLimits, Launch, Process};
+use win_custody::{Job, JobLimits, Launch, Process};
 
 mod pipes;
+mod profile;
+use profile::OwnedProfile;
 
 const MEMORY_LIMIT: usize = 4 * 1024 * 1024 * 1024;
 type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
@@ -16,6 +18,8 @@ type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
 pub struct Child {
     inner: Running,
     _job: Arc<Job>,
+    // Close the job before deleting the profile held by its processes.
+    _profile: Option<OwnedProfile>,
 }
 
 enum Running {
@@ -67,7 +71,7 @@ fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> 
 fn spawn_native(
     prepared: &std::process::Command,
     job: Arc<Job>,
-    profile: Option<&AppContainerProfile>,
+    profile: Option<OwnedProfile>,
 ) -> io::Result<Pipes> {
     let pipes::Pipes {
         input,
@@ -86,7 +90,7 @@ fn spawn_native(
             launch.env(name, value);
         }
     }
-    if let Some(profile) = profile {
+    if let Some(profile) = &profile {
         // Windows locates the profile when creating the process, using the
         // explicit environment block passed to CreateProcessW.
         let local_app_data = std::env::var_os("LOCALAPPDATA").ok_or_else(|| {
@@ -96,7 +100,7 @@ fn spawn_native(
             )
         })?;
         launch
-            .app_container(profile)
+            .app_container(profile.get())
             .env("LOCALAPPDATA", local_app_data);
     }
     launch
@@ -108,6 +112,7 @@ fn spawn_native(
         Child {
             inner: Running::Native(process),
             _job: job,
+            _profile: profile,
         },
         Some(input),
         Some(output),
@@ -132,6 +137,7 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
         Child {
             inner: Running::Script(inner),
             _job: job,
+            _profile: None,
         },
         input,
         output,
@@ -170,6 +176,7 @@ mod tests {
         thread,
     };
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+    use win_custody::AppContainerProfile;
 
     const ROLE: &str = "MASH_CONNECTOR_JOB_TEST_ROLE";
     const FIXTURE: &str = "platform::connector::windows::tests::connector_job_fixture";
@@ -280,23 +287,16 @@ mod tests {
         let endpoint = listener.local_addr().unwrap();
         drop(TcpStream::connect(endpoint).unwrap());
 
-        let mut nonce = [0; 16];
-        getrandom::fill(&mut nonce).unwrap();
-        let label = blake3::hash(&nonce).to_hex();
-        let name = format!("mash.connector.test.{}", &label[..32]);
-        let profile = AppContainerProfile::create_or_open(
-            &name,
-            "Mash connector test",
-            "Private test profile",
-        )
-        .unwrap();
-        assert!(profile.was_created());
+        let (profile, name) = OwnedProfile::create(&fixture.path().join("profiles")).unwrap();
         profile
+            .get()
             .grant_path(&package, win_custody::AppContainerAccess::ReadExecute)
             .unwrap();
         profile
+            .get()
             .grant_path(&history, win_custody::AppContainerAccess::Read)
             .unwrap();
+        let sid = profile.get().sid_string().unwrap();
         fs::write(nested.join("new"), "new entry").unwrap();
         let mut command = super::super::command(&executable);
         command
@@ -314,7 +314,7 @@ mod tests {
             .unwrap(),
         );
         let (mut child, input, output) =
-            spawn_native(command.as_std(), job, Some(&profile)).unwrap();
+            spawn_native(command.as_std(), job, Some(profile)).unwrap();
         let Running::Native(process) = &child.inner else {
             panic!("expected a native launch")
         };
@@ -328,7 +328,7 @@ mod tests {
             while !report.contains(CONTAINER_READABLE) {
                 assert_ne!(output.read_line(&mut report).await.unwrap(), 0, "{report}");
             }
-            revoke_inherited_read_grant(&history, &profile).await;
+            revoke_inherited_read_grant(&history, &sid).await;
             assert_eq!(
                 fs::read_to_string(nested.join("visible")).unwrap(),
                 "allowed"
@@ -341,16 +341,20 @@ mod tests {
         .await
         .unwrap();
         drop(child);
-        profile.delete().unwrap();
+        let reopened =
+            AppContainerProfile::create_or_open(&name, "Mash connector test", "Cleanup probe")
+                .unwrap();
+        assert!(reopened.was_created(), "the launch left its profile behind");
+        reopened.delete().unwrap();
         assert!(status.success(), "{report}");
         assert!(report.contains(CONTAINER_REVOKED), "{report}");
     }
 
-    async fn revoke_inherited_read_grant(root: &Path, profile: &AppContainerProfile) {
+    async fn revoke_inherited_read_grant(root: &Path, sid: &str) {
         let system = PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
         // Target only the profile's direct grant at the root. Windows should
         // remove inherited copies in descendants without visiting them here.
-        let sid = format!("*{}", profile.sid_string().unwrap());
+        let sid = format!("*{sid}");
         let result = Command::new(system.join("icacls.exe"))
             .arg(root)
             .args(["/remove:g", &sid, "/Q"])
