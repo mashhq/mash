@@ -123,7 +123,7 @@ Setup offers existing locations for available readers. Saved source roots
 still come from the node configuration, and separately installed connectors
 read the roots the operator approved.
 
-The Python `mash.exporter` package provides a process entry point for custom
+The Python `mash.connector` package provides a process entry point for custom
 readers. It keeps the chat and message models and their identity rules, and
 uses the same pipe protocol as other connectors.
 

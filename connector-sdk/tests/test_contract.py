@@ -4,12 +4,12 @@ from pathlib import Path
 
 import jsonschema
 
-from mash import exporter
-from mash.exporter.connector import _batches
+from mash import connector
+from mash.connector.connector import _batches
 
 
 def test_legacy_fixtures_match_the_rust_generated_schema() -> None:
-    schemas = files("mash.exporter").joinpath("schemas")
+    schemas = files("mash.connector").joinpath("schemas")
     snapshot_schema = json.loads(schemas.joinpath("snapshot.json").read_text())
     record_schema = json.loads(schemas.joinpath("record.json").read_text())
     fixtures = Path(__file__).parent / "fixtures"
@@ -20,29 +20,29 @@ def test_legacy_fixtures_match_the_rust_generated_schema() -> None:
 
 
 def test_pipe_chat_and_messages_match_the_legacy_export_read_by_rust() -> None:
-    origin = exporter.ChatOrigin(
+    origin = connector.ChatOrigin(
         platform="slack", conversation="thread", channel_id="C1", thread_id="T1"
     )
-    chat = exporter.Chat(
+    chat = connector.Chat(
         id="shared", title="Cross-language fixture", started_at=1000, origin=origin
     )
     chat.add(
-        exporter.Message(
+        connector.Message(
             id="one",
             role="user",
             text="Hello",
             parent="",
             at=1000,
-            participant=exporter.Participant(id="U1"),
+            participant=connector.Participant(id="U1"),
             source_message_id="M1",
             attachments=[
-                exporter.Attachment.external(name="image.png", media_type="image/png")
+                connector.Attachment.external(name="image.png", media_type="image/png")
             ],
         )
     )
-    chat.add(exporter.Message(id="two", role="assistant", text="Reply", parent="one"))
+    chat.add(connector.Message(id="two", role="assistant", text="Reply", parent="one"))
     chat.add(
-        exporter.ToolCall(
+        connector.ToolCall(
             id="run",
             name="shell",
             arguments={"cmd": "test"},

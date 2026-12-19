@@ -9,17 +9,17 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import cast
 
-from mash import exporter
-from mash.exporter.models import Role
+from mash import connector
+from mash.connector.models import Role
 
 
-def messages(path: Path) -> Iterator[exporter.Message]:
+def messages(path: Path) -> Iterator[connector.Message]:
     with path.open(encoding="utf-8", newline="") as stream:
         rows = csv.DictReader(stream)
         if rows.fieldnames != ["id", "role", "text", "at"]:
-            raise exporter.InvalidChat("CSV columns must be id,role,text,at")
+            raise connector.InvalidChat("CSV columns must be id,role,text,at")
         for row in rows:
-            yield exporter.Message(
+            yield connector.Message(
                 id=row["id"],
                 role=cast(Role, row["role"]),
                 text=row["text"],
@@ -27,9 +27,9 @@ def messages(path: Path) -> Iterator[exporter.Message]:
             )
 
 
-def source(path: Path) -> exporter.Source:
+def source(path: Path) -> connector.Source:
     stat = path.stat()
-    return exporter.Source(
+    return connector.Source(
         key=path.stem,
         revision=f"{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}",
         size_bytes=stat.st_size,
@@ -37,28 +37,28 @@ def source(path: Path) -> exporter.Source:
     )
 
 
-def discover(roots: tuple[Path, ...]) -> tuple[list[exporter.Source], bool]:
+def discover(roots: tuple[Path, ...]) -> tuple[list[connector.Source], bool]:
     sources = [source(path) for path in roots]
     if len({item.key for item in sources}) != len(sources):
-        raise exporter.InvalidChat("each CSV must have a distinct file stem")
+        raise connector.InvalidChat("each CSV must have a distinct file stem")
     return sources, True
 
 
 def read(
-    roots: tuple[Path, ...], offered: exporter.Source
-) -> tuple[exporter.Source, exporter.Chat | None]:
+    roots: tuple[Path, ...], offered: connector.Source
+) -> tuple[connector.Source, connector.Chat | None]:
     path = next((path for path in roots if path.stem == offered.key), None)
     if path is None:
-        raise exporter.InvalidChat("unknown CSV history")
+        raise connector.InvalidChat("unknown CSV history")
     before = source(path)
     if before != offered:
         return before, None
     try:
-        chat = exporter.Chat(
+        chat = connector.Chat(
             id=offered.key, title="Reference agent", messages=list(messages(path))
         )
     except (ValueError, csv.Error) as error:
-        raise exporter.InvalidChat("invalid CSV history") from error
+        raise connector.InvalidChat("invalid CSV history") from error
     after = source(path)
     if after != before:
         return after, None
@@ -66,4 +66,4 @@ def read(
 
 
 if __name__ == "__main__":
-    exporter.serve(discover, read)
+    connector.serve(discover, read)

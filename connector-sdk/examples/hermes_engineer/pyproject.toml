@@ -3,7 +3,7 @@ name = "mash-hermes-engineer"
 version = "0.1.0"
 description = "Stream one Hermes Engineer profile to Mash over the connector pipe"
 requires-python = ">=3.12"
-dependencies = ["mash-exporter", "click>=8,<9", "pydantic>=2.12,<3"]
+dependencies = ["mash-connector-sdk", "click>=8,<9", "pydantic>=2.12,<3"]
 
 [project.scripts]
 mash-hermes-engineer = "mash_hermes_engineer.cli:main"
@@ -13,7 +13,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv.sources]
-mash-exporter = { path = "../..", editable = true }
+mash-connector-sdk = { path = "../..", editable = true }
 
 [dependency-groups]
 dev = ["pytest>=8,<10", "ruff>=0.14", "ty>=0.0.1"]

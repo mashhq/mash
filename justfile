@@ -348,21 +348,21 @@ agent-guides:
 
 # Check the Python pipe SDK and its compatibility with legacy history records
 [group('test')]
-exporter-check:
-    uv sync --project exporter --locked
-    uv run --project exporter ruff check exporter
-    uv run --project exporter ruff format --check exporter
-    uv run --project exporter ty check exporter --exclude exporter/examples/hermes_engineer
-    {{ DEV_RUN }} uv run --project exporter pytest exporter/tests
+connector-sdk-check:
+    uv sync --project connector-sdk --locked
+    uv run --project connector-sdk ruff check connector-sdk
+    uv run --project connector-sdk ruff format --check connector-sdk
+    uv run --project connector-sdk ty check connector-sdk --exclude connector-sdk/examples/hermes_engineer
+    {{ DEV_RUN }} uv run --project connector-sdk python -m pytest connector-sdk/tests
 
 # Check the separately installed Hermes Engineer example and its live-WAL reader.
 [group('test')]
-hermes-exporter-check:
-    uv sync --project exporter/examples/hermes_engineer --locked
-    uv run --project exporter/examples/hermes_engineer ruff check exporter/examples/hermes_engineer
-    uv run --project exporter/examples/hermes_engineer ruff format --check exporter/examples/hermes_engineer
-    uv run --project exporter/examples/hermes_engineer ty check exporter/examples/hermes_engineer
-    {{ DEV_RUN }} uv run --project exporter/examples/hermes_engineer pytest exporter/examples/hermes_engineer/tests
+hermes-connector-check:
+    uv sync --project connector-sdk/examples/hermes_engineer --locked
+    uv run --project connector-sdk/examples/hermes_engineer ruff check connector-sdk/examples/hermes_engineer
+    uv run --project connector-sdk/examples/hermes_engineer ruff format --check connector-sdk/examples/hermes_engineer
+    uv run --project connector-sdk/examples/hermes_engineer ty check connector-sdk/examples/hermes_engineer
+    {{ DEV_RUN }} uv run --project connector-sdk/examples/hermes_engineer python -m pytest connector-sdk/examples/hermes_engineer/tests
 
 # Check the converter that turns a Mash 0.3 index into an importable archive
 [group('test')]

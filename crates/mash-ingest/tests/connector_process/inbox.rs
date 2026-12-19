@@ -3,8 +3,8 @@ use mash_ingest::{SourceIdentity, ingestion::Source};
 use mash_model::provider::Provider;
 use std::{collections::BTreeMap, io::Read, path::Path};
 
-const SNAPSHOT: &[u8] = include_bytes!("../../../../exporter/tests/fixtures/snapshot.json");
-const APPEND: &[u8] = include_bytes!("../../../../exporter/tests/fixtures/append.jsonl");
+const SNAPSHOT: &[u8] = include_bytes!("../../../../connector-sdk/tests/fixtures/snapshot.json");
+const APPEND: &[u8] = include_bytes!("../../../../connector-sdk/tests/fixtures/append.jsonl");
 
 #[test]
 fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_exporters() {

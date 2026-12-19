@@ -1,6 +1,6 @@
 """Stream custom agent histories to Mash over a local pipe.
 
-The exporter uses Pydantic. It installs independently of Mash Insights.
+The SDK uses Pydantic and installs independently of Mash Insights.
 """
 
 from .attachments import Attachment

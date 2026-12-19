@@ -1,4 +1,4 @@
-"""Typed exporter inputs. Times are integer milliseconds since the Unix epoch."""
+"""Typed connector inputs. Times are integer milliseconds since the Unix epoch."""
 
 from dataclasses import dataclass, field
 from hashlib import sha256

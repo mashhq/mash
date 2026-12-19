@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from typing import Literal
 
-from mash import exporter
+from mash import connector
 from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from .source import Origin, Row, Session, SourceError, SourceModel
@@ -30,7 +30,7 @@ def milliseconds(seconds: float) -> int:
 
 def chat_origin(
     session: Session, origin: Origin | None, parents: dict[str, Session]
-) -> exporter.ChatOrigin:
+) -> connector.ChatOrigin:
     continued_from = None
     parent = parents.get(session.parent_session_id or "")
     # Hermes also uses parent_session_id for branches and delegate agents.
@@ -45,7 +45,7 @@ def chat_origin(
     conversation: Literal["direct", "group", "channel", "thread"] | None = None
     if origin is not None:
         conversation = "direct" if origin.chat_type == "dm" else origin.chat_type
-    return exporter.ChatOrigin(
+    return connector.ChatOrigin(
         platform=origin.platform if origin else session.source,
         conversation=conversation,
         workspace_id=origin.guild_id if origin else None,
@@ -57,7 +57,7 @@ def chat_origin(
 
 def events(
     row: Row,
-) -> list[exporter.Message | exporter.ToolCall | exporter.ToolResult]:
+) -> list[connector.Message | connector.ToolCall | connector.ToolResult]:
     if row.role == "session_meta":
         return []
     text = row.content or ""
@@ -72,16 +72,16 @@ def events(
                 "tool result has no call identity or also contains invocations"
             )
         return [
-            exporter.ToolResult(
+            connector.ToolResult(
                 id=f"row:{row.id}", call_id=row.tool_call_id, text=text, at=at
             )
         ]
     if row.tool_call_id:
         raise SourceError("non-tool message contains a result identity")
-    result: list[exporter.Message | exporter.ToolCall | exporter.ToolResult] = []
+    result: list[connector.Message | connector.ToolCall | connector.ToolResult] = []
     if text or not row.tool_calls:
         result.append(
-            exporter.Message(
+            connector.Message(
                 id=f"row:{row.id}",
                 role=row.role,
                 text=text,
@@ -107,7 +107,7 @@ def events(
                 # that actual string rather than manufacturing an object.
                 pass
         result.append(
-            exporter.ToolCall(
+            connector.ToolCall(
                 id=call.id, name=call.function.name, arguments=arguments, at=at
             )
         )
@@ -119,8 +119,8 @@ def convert(
     rows: Iterable[Row],
     origin: Origin | None,
     parents: dict[str, Session],
-) -> exporter.Chat:
-    chat = exporter.Chat(
+) -> connector.Chat:
+    chat = connector.Chat(
         id=session.id,
         title=session.title,
         project=session.cwd,
@@ -131,7 +131,7 @@ def convert(
         # This is recorded session context, not a timestamped message or a
         # reason to attribute the session's user/model to every later row.
         chat.add(
-            exporter.Message(
+            connector.Message(
                 id="session:system-prompt", role="system", text=session.system_prompt
             )
         )

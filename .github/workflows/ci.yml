@@ -89,8 +89,8 @@ jobs:
           fi
 
   # Native locking and crash release need real Windows and macOS processes,
-  # as well as Linux. Python 3.12 is the exporter's minimum supported version.
-  exporter:
+  # as well as Linux. Python 3.12 is the SDK's minimum supported version.
+  connector-sdk:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     strategy:
@@ -111,18 +111,18 @@ jobs:
           python-version: "3.12"
       - name: Check the Python connector SDK and legacy history fixtures
         run: |
-          uv sync --project exporter --locked
-          uv run --project exporter ruff check exporter
-          uv run --project exporter ruff format --check exporter
-          uv run --project exporter ty check exporter --exclude exporter/examples/hermes_engineer
-          uv run --project exporter pytest exporter/tests
-      - name: Check Hermes Engineer exporter
+          uv sync --project connector-sdk --locked
+          uv run --project connector-sdk ruff check connector-sdk
+          uv run --project connector-sdk ruff format --check connector-sdk
+          uv run --project connector-sdk ty check connector-sdk --exclude connector-sdk/examples/hermes_engineer
+          uv run --project connector-sdk python -m pytest connector-sdk/tests
+      - name: Check the Hermes Engineer connector
         run: |
-          uv sync --project exporter/examples/hermes_engineer --locked
-          uv run --project exporter/examples/hermes_engineer ruff check exporter/examples/hermes_engineer
-          uv run --project exporter/examples/hermes_engineer ruff format --check exporter/examples/hermes_engineer
-          uv run --project exporter/examples/hermes_engineer ty check exporter/examples/hermes_engineer
-          uv run --project exporter/examples/hermes_engineer pytest exporter/examples/hermes_engineer/tests
+          uv sync --project connector-sdk/examples/hermes_engineer --locked
+          uv run --project connector-sdk/examples/hermes_engineer ruff check connector-sdk/examples/hermes_engineer
+          uv run --project connector-sdk/examples/hermes_engineer ruff format --check connector-sdk/examples/hermes_engineer
+          uv run --project connector-sdk/examples/hermes_engineer ty check connector-sdk/examples/hermes_engineer
+          uv run --project connector-sdk/examples/hermes_engineer python -m pytest connector-sdk/examples/hermes_engineer/tests
 
   protocol:
     needs: changes
@@ -520,7 +520,7 @@ jobs:
   # waiting.
   required:
     name: ci / required
-    needs: [changes, file-lines, exporter, protocol, dependencies, lint, rust, rust-postgres, rust-models, stable-source, tooling]
+    needs: [changes, file-lines, connector-sdk, protocol, dependencies, lint, rust, rust-postgres, rust-models, stable-source, tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

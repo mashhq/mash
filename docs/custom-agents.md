@@ -1,23 +1,22 @@
 # Bring another agent's chats into Mash
 
-Use the Python exporter SDK to bring another agent's conversations into Mash.
-You can run a connector over a local pipe or index existing exports from the
-local inbox. Both accept agent chats and their tool activity.
+Use the Mash Connector SDK to bring another agent's conversations and tool
+activity into Mash over a local pipe. You can also import existing inbox files.
 
 The SDK uses Pydantic for validation. It
 shares the `mash` namespace with Insights, but does not depend on Insights.
-Installing the exporter does not install Insights' numerical
+Installing the connector SDK does not install Insights' numerical
 packages. PyPI publication is deferred; use the package from a Mash checkout.
 
 ## Run a pipe connector
 
 Install the SDK in the Python environment that runs your connector. Use
-`exporter.serve(discover, read)` as the entry point:
+`connector.serve(discover, read)` as the entry point:
 
 ```python
-from mash import exporter
+from mash import connector
 
-source = exporter.Source(key="checkout-session", revision="1")
+source = connector.Source(key="checkout-session", revision="1")
 
 
 def discover(roots):
@@ -25,18 +24,18 @@ def discover(roots):
 
 
 def read(roots, offered):
-    chat = exporter.Chat(id="checkout", title="Fix checkout")
-    chat.add(exporter.Message(id="m1", role="user", text="Fix checkout"))
+    chat = connector.Chat(id="checkout", title="Fix checkout")
+    chat.add(connector.Message(id="m1", role="user", text="Fix checkout"))
     return source, chat
 
 
-exporter.serve(discover, read)
+connector.serve(discover, read)
 ```
 
 In a real connector, `discover` reads the supplied roots and returns stable
 source keys and revisions. Change the revision when the source changes.
 `read` returns the revision it actually read. Return a chat with the same
-stable chat and message IDs on each read. Raise `exporter.InvalidChat` for
+stable chat and message IDs on each read. Raise `connector.InvalidChat` for
 an incomplete read so Mash retains the previous history. To remove an
 individual contribution, keep advertising the source with a new revision
 and return `None` as its chat. Simply omitting a source from discovery
@@ -64,7 +63,7 @@ roots = ["/home/you/.my-agent/history"]
 ```
 
 Run `mash index --connector my-agent` and find the result with
-`mash list-chats --exporter my-agent`. On Linux, separately installed connectors require
+`mash list-chats --connector my-agent`. On Linux, separately installed connectors require
 `bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Mash
 mounts the package and history roots read-only and gives the connector a
 private network namespace. This includes packages that replace a shipped reader.
@@ -72,7 +71,8 @@ System binaries and libraries are available read-only.
 Use `runtime_paths` in the node's connector configuration to grant read-only
 access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.
-On macOS and Windows the executable runs with your local permissions.
+On macOS, separately installed connectors use `sandbox-exec` to restrict file
+and network access. Windows runs each connector in a Job Object.
 On Linux and macOS, each connector has a per-process CPU-time limit, and Mash
 stops child processes in the connector's process group when the connection ends.
 On Windows, the connector and its child processes share a 4 GiB
@@ -82,13 +82,13 @@ Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
 for attachments sent through the pipe.
 
-Pipe connectors and the inbox use the configured exporter ID and the
+Pipe connectors and the inbox use the configured connector ID and the
 source's original chat and message IDs to identify the same history.
-Use one transport per exporter. If you already indexed files from the Python
-SDK, [move that history to your connector](#move-an-sdk-exporter-from-the-inbox)
+Use one transport per connector. If you already indexed files from the Python
+SDK, [move that history to your connector](#move-legacy-inbox-history-to-a-connector)
 before running it for the first time.
 
-## Try the reference exporter
+## Try the reference connector
 
 From a checkout, with Python 3.12 or later and `uv` installed, create
 `history.csv`:
@@ -100,12 +100,12 @@ m2,assistant,Start with the validation bug.,1797100001000
 ```
 
 On Linux or macOS, install the SDK into its checkout environment with
-`uv sync --project exporter --locked`. Create an executable `read-history`
+`uv sync --project connector-sdk --locked`. Create an executable `read-history`
 script in the connector package, replacing the checkout path:
 
 ```bash
 #!/bin/sh
-exec /path/to/mash/exporter/.venv/bin/python /path/to/mash/exporter/examples/reference.py
+exec /path/to/mash/connector-sdk/.venv/bin/python /path/to/mash/connector-sdk/examples/reference.py
 ```
 
 Run `chmod +x read-history` in the package, then use the manifest above with
@@ -116,7 +116,7 @@ configuration:
 [connectors.reference]
 package = "/home/you/connectors/reference"
 roots = ["/home/you/history.csv"]
-runtime_paths = ["/path/to/mash/exporter"]
+runtime_paths = ["/path/to/mash/connector-sdk"]
 ```
 
 On Linux, point the virtual environment at an installed system Python 3.12
@@ -128,8 +128,8 @@ Keep the other histories already listed there. Then index and search:
 
 ```bash
 mash index --provider custom
-mash search checkout --exporter reference
-mash list-chats --exporter reference
+mash search checkout --connector reference
+mash list-chats --connector reference
 ```
 
 Repeat the index as the CSV changes. Keep the filename and existing row IDs
@@ -143,7 +143,7 @@ that contains `state.db`. From a Mash checkout on Linux or macOS, install the
 example into its checkout environment:
 
 ```bash
-uv sync --project exporter/examples/hermes_engineer --locked
+uv sync --project connector-sdk/examples/hermes_engineer --locked
 ```
 
 Create a connector package with the manifest from [Run a pipe
@@ -153,7 +153,7 @@ and run `chmod +x read-history`:
 
 ```bash
 #!/bin/sh
-exec /path/to/mash/exporter/examples/hermes_engineer/.venv/bin/mash-hermes-engineer
+exec /path/to/mash/connector-sdk/examples/hermes_engineer/.venv/bin/mash-hermes-engineer
 ```
 
 In Mash's configuration, point the connector at a single Hermes profile:
@@ -162,12 +162,12 @@ In Mash's configuration, point the connector at a single Hermes profile:
 [connectors.hermes-engineer]
 package = "/home/you/connectors/hermes-engineer"
 roots = ["/home/you/.hermes/profiles/engineering"]
-runtime_paths = ["/path/to/mash/exporter"]
+runtime_paths = ["/path/to/mash/connector-sdk"]
 ```
 
 Run `mash index --provider custom`, then list the chats with
-`mash list-chats --exporter hermes-engineer`. If Hermes already exported to the
-inbox, follow [the handover steps](#move-an-sdk-exporter-from-the-inbox) first.
+`mash list-chats --connector hermes-engineer`. If Hermes already wrote files to
+the inbox, follow [the handover steps](#move-legacy-inbox-history-to-a-connector) first.
 
 The example supports Hermes history schema 14, as used by Hermes v2026.6.5.
 It opens SQLite read-only with its live WAL and reads a consistent snapshot;
@@ -176,7 +176,7 @@ text dialogue, recorded system context, tool calls and results in insertion
 order. Rewound rows and metadata-only transcript rows are excluded. Explicit
 compression continuations remain linked; a parent session alone is insufficient
 to label a subagent. Gateway channel and thread facts are kept where recorded,
-and the exporter never treats a session's user as every message's author.
+and the connector never treats a session's user as every message's author.
 
 Run indexing again to include new messages or corrections with the same IDs.
 An unsupported row, including structured multimodal content or observed-only
@@ -184,33 +184,33 @@ context, leaves that chat's earlier indexed history intact. The connector reads
 only saved local history. A session that disappears from Hermes stays in Mash
 until you forget it.
 
-## Write your own exporter
+## Write your own connector
 
-In your Python project, install this checkout's `exporter` directory with
-`uv add /path/to/mash/exporter`. The import is:
+In your Python project, install this checkout's `connector-sdk` directory with
+`uv add /path/to/mash/connector-sdk`. The import is:
 
 ```python
-from mash import exporter
+from mash import connector
 
-chat = exporter.Chat(id="session-42", title="Fix checkout")
-chat.add(exporter.Message(id="m1", role="user", text="Fix checkout", parent=""))
-chat.add(exporter.Message(id="m2", role="assistant", text="Done", parent="m1"))
+chat = connector.Chat(id="session-42", title="Fix checkout")
+chat.add(connector.Message(id="m1", role="user", text="Fix checkout", parent=""))
+chat.add(connector.Message(id="m2", role="assistant", text="Done", parent="m1"))
 ```
 
 Use the source's stable chat and message IDs. If it has no message IDs,
-`exporter.derive_id(chat_id, stable_source_key)` derives one from a persistent
+`connector.derive_id(chat_id, stable_source_key)` derives one from a persistent
 source key. Repeated identical text needs distinct keys, and editing text must
 not change its identity. Do not derive identity from the current display order.
 
 `parent=None` follows the preceding message, `parent=""` starts a root, and
 another value names an earlier message in the chat. A chat's `parent` marks
-it as an explicitly recorded subagent of another chat from this exporter.
+it as an explicitly recorded subagent of another chat from this connector.
 Times such as `Message.at` and `Chat.started_at` are Unix milliseconds.
 
 Keep tool activity separate from dialogue:
 
 ```python
-chat.add(exporter.ToolCall(
+chat.add(connector.ToolCall(
     id="call-1", name="shell", arguments={"command": "run tests"},
     result="Tests passed", duration_ms=120,
 ))
@@ -225,8 +225,8 @@ When calls and results arrive separately, leave `ToolCall.result` unset and
 add each result at its actual position in the history:
 
 ```python
-chat.add(exporter.ToolCall(id="call-2", name="shell", arguments={}, at=1000))
-chat.add(exporter.ToolResult(id="result-row-3", call_id="call-2", text="OK", at=1200))
+chat.add(connector.ToolCall(id="call-2", name="shell", arguments={}, at=1000))
+chat.add(connector.ToolResult(id="result-row-3", call_id="call-2", text="OK", at=1200))
 ```
 
 The result's `id` is its stable message ID; `call_id` links it to the invocation.
@@ -239,15 +239,15 @@ metadata. Supply participant and message identifiers only when the source
 actually recorded them for that message:
 
 ```python
-origin = exporter.ChatOrigin(
+origin = connector.ChatOrigin(
     platform="slack", conversation="thread", channel_id="C123", thread_id="123.456"
 )
-chat = exporter.Chat(id="session-42", origin=origin)
-chat.add(exporter.Message(
+chat = connector.Chat(id="session-42", origin=origin)
+chat.add(connector.Message(
     id="m1", role="user", text="See the screenshot",
-    participant=exporter.Participant(id="U123", name="James"),
+    participant=connector.Participant(id="U123", name="James"),
     source_message_id="123.456",
-    attachments=[exporter.Attachment.external(name="screen.png", media_type="image/png")],
+    attachments=[connector.Attachment.external(name="screen.png", media_type="image/png")],
 ))
 ```
 
@@ -264,13 +264,13 @@ Use the same source, chat and message IDs for a growing conversation. Advertise
 the new revision and send the chat with the new messages at the end. Mash tracks
 the acknowledged history and sends only the change downstream when it can.
 
-Each exporter has its own identity namespace. Forgetting an exported chat in
-Mash is persistent: exporting it again does not bring it back. The SDK never
+Each connector has its own identity namespace. A forgotten chat stays forgotten
+if the connector submits it again. The SDK never
 reads or changes Mash credentials or contacts the service.
 
-## Move an SDK exporter from the inbox
+## Move legacy inbox history to a connector
 
-Stop the old exporter and use the same exporter ID in your connector manifest
+Stop the process writing the old inbox files. Use the same ID in your connector manifest
 and configuration. Have the connector use each original chat ID as its
 `Source.key` and preserve the original message IDs. Before indexing the
 connector for the first time, add the inbox root using the same path you
@@ -282,15 +282,15 @@ root = "/home/you/.mash/inbox"
 format = "snapshot"
 ```
 
-Use `format = "append-log"` if the old exporter used JSONL append logs.
+Use `format = "append-log"` if the old inbox files use JSONL append logs.
 For a mix of formats, set the usual format and add overrides with the original
 chat IDs, for example `formats = { "session-42" = "append-log" }`.
 
 Run `mash index --provider custom --all-history`. When the connector provides
 a complete chat, Mash updates the same indexed contribution. Chats the
 connector has yet to read stay searchable. Mash records the handover locally,
-so disabling the connector leaves the migrated exporter out of later inbox
-scans. Other inbox exporters can still be indexed. Keep the old files for
+so disabling the connector leaves the migrated source out of later inbox
+scans. Other inbox sources can still be indexed. Keep the old files for
 recovery. This handover recognizes the filenames created by the old Python
 SDK.
 
@@ -300,12 +300,12 @@ For existing inbox exports, point `[providers.custom]` at the inbox with
 `roots = ["/path/to/mash/inbox"]`, then run `mash index --provider custom`.
 `mash status` and the dashboard's Agents page show the last inbox scan and
 its file errors. In Insights' Agent field, use `custom:my-agent` for one
-exporter, or `custom` for all exported agents.
+connector, or `custom` for all custom agents.
 
 The interchange accepts versions 1 and 2; version 2 adds source provenance.
 Its authoritative JSON Schemas ship with the SDK:
-[snapshot schema](https://github.com/mashhq/mash/blob/main/exporter/src/mash/exporter/schemas/snapshot.json)
-and [append-record schema](https://github.com/mashhq/mash/blob/main/exporter/src/mash/exporter/schemas/record.json).
+[snapshot schema](https://github.com/mashhq/mash/blob/main/connector-sdk/src/mash/connector/schemas/snapshot.json)
+and [append-record schema](https://github.com/mashhq/mash/blob/main/connector-sdk/src/mash/connector/schemas/record.json).
 Rust generates them; both readers and writers are checked against shared fixtures.
 
 Mash reads regular files in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
@@ -328,5 +328,5 @@ Files are limited to 256 MiB, chats to 100,000 messages, message content to
 4 MiB, and IDs to 256 UTF-8 bytes. Discovery accepts at most 128 exporters and
 10,000 chat files per exporter, with additional bounds on directory entries.
 An invalid or incomplete file keeps its earlier contribution and is reported
-for that exporter. Export only agent conversations; general documents and
+for that connector. Export only agent conversations; general documents and
 external content feeds are outside Mash's history model.

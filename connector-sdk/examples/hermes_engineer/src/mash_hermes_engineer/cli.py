@@ -7,7 +7,7 @@ from os import stat_result
 from pathlib import Path
 
 import click
-from mash import exporter
+from mash import connector
 from pydantic import ValidationError
 
 from . import source
@@ -19,8 +19,8 @@ class Revision:
     value: str
     activity_ns: int
 
-    def observation(self, key: str) -> exporter.Source:
-        return exporter.Source(
+    def observation(self, key: str) -> connector.Source:
+        return connector.Source(
             key=key, revision=self.value, activity_ns=self.activity_ns
         )
 
@@ -47,7 +47,7 @@ def revision(profile: Path) -> Revision:
 
 def profile_root(roots: tuple[Path, ...]) -> Path:
     if len(roots) != 1:
-        raise exporter.InvalidChat("configure exactly one Hermes profile")
+        raise connector.InvalidChat("configure exactly one Hermes profile")
     return roots[0]
 
 
@@ -63,7 +63,7 @@ class Reader:
     def __init__(self) -> None:
         self.catalog: Catalog | None = None
 
-    def discover(self, roots: tuple[Path, ...]) -> tuple[list[exporter.Source], bool]:
+    def discover(self, roots: tuple[Path, ...]) -> tuple[list[connector.Source], bool]:
         profile = profile_root(roots)
         self.catalog = None
         before = revision(profile)
@@ -73,7 +73,7 @@ class Reader:
                 origins = source.origins(profile)
             observed = [before.observation(session) for session in sessions]
         except (source.SourceError, sqlite3.Error, ValidationError) as error:
-            raise exporter.InvalidChat(
+            raise connector.InvalidChat(
                 "could not read Hermes session metadata"
             ) from error
         if revision(profile) != before:
@@ -82,8 +82,8 @@ class Reader:
         return observed, True
 
     def read(
-        self, roots: tuple[Path, ...], offered: exporter.Source
-    ) -> tuple[exporter.Source, exporter.Chat | None]:
+        self, roots: tuple[Path, ...], offered: connector.Source
+    ) -> tuple[connector.Source, connector.Chat | None]:
         profile = profile_root(roots)
         before = revision(profile)
         actual = before.observation(offered.key)
@@ -96,7 +96,7 @@ class Reader:
             or catalog.revision != before
             or offered.key not in catalog.sessions
         ):
-            raise exporter.InvalidChat("read a Hermes session from the current scan")
+            raise connector.InvalidChat("read a Hermes session from the current scan")
         try:
             with source.snapshot(profile) as db:
                 chat = convert(
@@ -106,7 +106,7 @@ class Reader:
                     catalog.sessions,
                 )
         except (source.SourceError, sqlite3.Error, ValidationError) as error:
-            raise exporter.InvalidChat("could not read this Hermes session") from error
+            raise connector.InvalidChat("could not read this Hermes session") from error
         after = revision(profile)
         return after.observation(offered.key), chat if after == before else None
 
@@ -115,4 +115,4 @@ class Reader:
 def main() -> None:
     """Read Hermes history using the roots provided by Mash over stdin."""
     reader = Reader()
-    exporter.serve(reader.discover, reader.read)
+    connector.serve(reader.discover, reader.read)

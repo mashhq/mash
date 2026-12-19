@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-from mash import exporter
+from mash import connector
 
 from mash_hermes_engineer.cli import Reader, Revision, main, revision
 
@@ -250,7 +250,7 @@ def test_unsupported_schema_and_missing_database_are_never_created_or_migrated(
     db.execute("UPDATE schema_version SET version=13")
     db.commit()
     reader = Reader()
-    with pytest.raises(exporter.InvalidChat, match="could not read Hermes"):
+    with pytest.raises(connector.InvalidChat, match="could not read Hermes"):
         reader.discover((path,))
     assert db.execute("SELECT version FROM schema_version").fetchone()[0] == 13
     missing = tmp_path / "missing"
