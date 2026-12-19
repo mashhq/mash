@@ -1,15 +1,26 @@
 //! Own the Job Object for a connector and its descendants.
+use super::{PipeInput, PipeOutput};
 use process_wrap::tokio::{ChildWrapper, CommandWrap, CommandWrapper, JobObject, KillOnDrop};
-use std::{io, process::ExitStatus, sync::Arc, time::Duration};
-use tokio::process::{ChildStdin, ChildStdout, Command};
-use win_custody::{Job, JobLimits};
+use std::{
+    io, os::windows::process::ExitStatusExt, path::Path, process::ExitStatus, sync::Arc,
+    time::Duration,
+};
+use tokio::process::Command;
+use win_custody::{AppContainerProfile, Job, JobLimits, Launch, Process};
+
+mod pipes;
 
 const MEMORY_LIMIT: usize = 4 * 1024 * 1024 * 1024;
-type Pipes = (Child, Option<ChildStdin>, Option<ChildStdout>);
+type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
 
 pub struct Child {
-    inner: Box<dyn ChildWrapper>,
-    _memory_job: Arc<Job>,
+    inner: Running,
+    _job: Arc<Job>,
+}
+
+enum Running {
+    Native(Process),
+    Script(Box<dyn ChildWrapper>),
 }
 
 #[derive(Debug)]
@@ -38,23 +49,79 @@ pub(super) fn spawn(command: Command) -> io::Result<Pipes> {
 }
 
 fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> {
-    let memory_job = Arc::new(Job::create(
+    let job = Arc::new(Job::create(
         &JobLimits::new().job_memory(bytes).kill_on_close(true),
     )?);
+    let prepared = command.as_std();
+    let program = Path::new(prepared.get_program());
+    // Rust's Command handles cmd.exe quoting for batch files. Native
+    // executables can be created directly inside the resource job.
+    if program.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    }) {
+        return spawn_script(command, job);
+    }
+    spawn_native(prepared, job, None)
+}
+
+fn spawn_native(
+    prepared: &std::process::Command,
+    job: Arc<Job>,
+    profile: Option<&AppContainerProfile>,
+) -> io::Result<Pipes> {
+    let pipes::Pipes {
+        input,
+        output,
+        child_input,
+        child_output,
+    } = pipes::Pipes::open()?;
+    let error = win_custody::null_device()?;
+    let mut launch = Launch::new(Path::new(prepared.get_program()));
+    launch.env_clear().args(prepared.get_args());
+    if let Some(directory) = prepared.get_current_dir() {
+        launch.current_dir(directory);
+    }
+    for (name, value) in prepared.get_envs() {
+        if let Some(value) = value {
+            launch.env(name, value);
+        }
+    }
+    if let Some(profile) = profile {
+        launch.app_container(profile);
+    }
+    launch
+        .stdin(&child_input)
+        .stdout(&child_output)
+        .stderr(&error);
+    let process = launch.spawn_in_job(&job)?;
+    Ok((
+        Child {
+            inner: Running::Native(process),
+            _job: job,
+        },
+        Some(input),
+        Some(output),
+    ))
+}
+
+fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
     let mut wrapped = CommandWrap::from(command);
     // JobObject starts the process suspended. It resumes the process after the
     // earlier wrapper has assigned it to the outer resource job.
     wrapped
-        .wrap(ApplyMemoryLimit(Arc::clone(&memory_job)))
+        .wrap(ApplyMemoryLimit(Arc::clone(&job)))
         .wrap(KillOnDrop)
         .wrap(JobObject);
     let mut inner = wrapped.spawn()?;
-    let input = inner.stdin().take();
-    let output = inner.stdout().take();
+    let input = inner.stdin().take().map(|pipe| Box::new(pipe) as PipeInput);
+    let output = inner
+        .stdout()
+        .take()
+        .map(|pipe| Box::new(pipe) as PipeOutput);
     Ok((
         Child {
-            inner,
-            _memory_job: memory_job,
+            inner: Running::Script(inner),
+            _job: job,
         },
         input,
         output,
@@ -63,7 +130,10 @@ fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> 
 
 impl Child {
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
-        self.inner.try_wait()
+        match &mut self.inner {
+            Running::Native(process) => Ok(process.exit_code()?.map(ExitStatus::from_raw)),
+            Running::Script(process) => process.try_wait(),
+        }
     }
 
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
@@ -81,13 +151,22 @@ impl Child {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{env, process::Stdio, thread};
-    use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+    use std::{
+        env, fs,
+        io::BufRead as _,
+        net::{TcpListener, TcpStream},
+        path::PathBuf,
+        process::Stdio,
+        thread,
+    };
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
     const ROLE: &str = "MASH_CONNECTOR_JOB_TEST_ROLE";
     const FIXTURE: &str = "platform::connector::windows::tests::connector_job_fixture";
     const READY: &str = "connector job descendant ready";
     const TEST_MEMORY_LIMIT: usize = 128 * 1024 * 1024;
+    const CONTAINER_ROOT: &str = "MASH_CONNECTOR_TEST_CONTAINER_ROOT";
+    const CONTAINER_ENDPOINT: &str = "MASH_CONNECTOR_TEST_CONTAINER_ENDPOINT";
 
     #[test]
     #[expect(
@@ -118,6 +197,7 @@ mod tests {
                     role == "memory-allowed"
                 );
             }
+            Ok("container") => container_probe(),
             _ => {}
         }
     }
@@ -132,6 +212,91 @@ mod tests {
     async fn the_connector_cannot_commit_memory_above_the_job_limit() {
         assert_memory_limit("memory-limit", TEST_MEMORY_LIMIT).await;
         assert_memory_limit("memory-allowed", TEST_MEMORY_LIMIT * 4).await;
+    }
+
+    fn container_probe() {
+        let root = PathBuf::from(env::var_os(CONTAINER_ROOT).unwrap());
+        let allowed = root.join("reader").join("visible");
+        assert_eq!(fs::read_to_string(&allowed).unwrap(), "allowed");
+        assert_eq!(
+            fs::write(&allowed, "changed").unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("private")).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        let endpoint = env::var(CONTAINER_ENDPOINT).unwrap().parse().unwrap();
+        assert!(TcpStream::connect_timeout(&endpoint, Duration::from_secs(2)).is_err());
+        let mut frame = String::new();
+        io::stdin().lock().read_line(&mut frame).unwrap();
+        assert_eq!(frame, "connector request\n");
+        println!("connector response");
+    }
+
+    #[tokio::test]
+    async fn app_container_can_use_pipes_in_the_resource_job() {
+        let fixture = tempfile::tempdir().unwrap();
+        let package = fixture.path().join("reader");
+        fs::create_dir(&package).unwrap();
+        fs::write(package.join("visible"), "allowed").unwrap();
+        fs::write(fixture.path().join("private"), "denied").unwrap();
+        let executable = package.join("fixture.exe");
+        fs::copy(env::current_exe().unwrap(), &executable).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = listener.local_addr().unwrap();
+        drop(TcpStream::connect(endpoint).unwrap());
+
+        let mut nonce = [0; 16];
+        getrandom::fill(&mut nonce).unwrap();
+        let label = blake3::hash(&nonce).to_hex();
+        let name = format!("mash.connector.test.{}", &label[..32]);
+        let profile = AppContainerProfile::create_or_open(
+            &name,
+            "Mash connector test",
+            "Private test profile",
+        )
+        .unwrap();
+        assert!(profile.was_created());
+        profile
+            .grant_path(&package, win_custody::AppContainerAccess::ReadExecute)
+            .unwrap();
+        let mut command = super::super::command(&executable);
+        command
+            .args(["--exact", FIXTURE, "--nocapture"])
+            .current_dir(&package)
+            .env(ROLE, "container")
+            .env(CONTAINER_ROOT, fixture.path())
+            .env(CONTAINER_ENDPOINT, endpoint.to_string());
+        let job = Arc::new(
+            Job::create(
+                &JobLimits::new()
+                    .job_memory(MEMORY_LIMIT)
+                    .kill_on_close(true),
+            )
+            .unwrap(),
+        );
+        let (mut child, input, output) =
+            spawn_native(command.as_std(), job, Some(&profile)).unwrap();
+        let Running::Native(process) = &child.inner else {
+            panic!("expected a native launch")
+        };
+        assert!(process.is_app_container().unwrap());
+        let mut input = input.unwrap();
+        let mut output = output.unwrap();
+        let mut report = String::new();
+        let status = tokio::time::timeout(Duration::from_secs(15), async {
+            input.write_all(b"connector request\n").await.unwrap();
+            input.flush().await.unwrap();
+            output.read_to_string(&mut report).await.unwrap();
+            child.wait().await.unwrap()
+        })
+        .await
+        .unwrap();
+        drop(child);
+        profile.delete().unwrap();
+        assert!(status.success(), "{report}");
+        assert!(report.contains("connector response"), "{report}");
     }
 
     async fn assert_memory_limit(role: &str, bytes: usize) {

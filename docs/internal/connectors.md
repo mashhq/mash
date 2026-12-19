@@ -162,10 +162,12 @@ On Linux and macOS, Mash starts each connector in a private process group.
 When the connector exits or Mash drops the connection, Mash stops descendants
 that remain in that group.
 
-On Windows, before starting the connector, Mash assigns it to a Job Object
-with a 4 GiB committed-memory ceiling shared by the connector and its child
-processes. Closing the job ends those processes, including when a failed
-scan or an expired deadline drops the connection.
+On Windows, Mash creates a native connector inside a Job Object with a 4 GiB
+committed-memory ceiling shared with its child processes. The launcher passes
+the connector its own standard pipes. For a Windows batch file, Mash uses the
+standard shell launch and assigns the suspended process before resuming it.
+Closing the job ends those processes, including when a failed scan or an
+expired deadline drops the connection.
 
 Package signatures establish publisher and content identity. On Linux, Mash
 starts separately installed packages with Bubblewrap in separate file, network and

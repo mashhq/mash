@@ -4,7 +4,7 @@ use std::{
     path::Path,
     process::{ExitStatus, Stdio},
 };
-use tokio::process::{ChildStdin, ChildStdout, Command};
+use tokio::process::Command;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod group;
@@ -21,10 +21,19 @@ pub use windows::Child;
 
 pub const PROTOCOL_VERSION: u16 = 1;
 
+#[cfg(not(windows))]
+pub type PipeInput = tokio::process::ChildStdin;
+#[cfg(not(windows))]
+pub type PipeOutput = tokio::process::ChildStdout;
+#[cfg(windows)]
+pub type PipeInput = Box<dyn tokio::io::AsyncWrite + Send + Sync + Unpin>;
+#[cfg(windows)]
+pub type PipeOutput = Box<dyn tokio::io::AsyncRead + Send + Sync + Unpin>;
+
 pub struct Spawned {
     pub child: Child,
-    pub input: ChildStdin,
-    pub output: ChildStdout,
+    pub input: PipeInput,
+    pub output: PipeOutput,
 }
 
 pub fn spawn(command: Command) -> io::Result<Spawned> {
