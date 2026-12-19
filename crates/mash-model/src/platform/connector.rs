@@ -6,15 +6,15 @@ use std::{
 };
 use tokio::process::{ChildStdin, ChildStdout, Command};
 
-#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 mod group;
 mod sandbox;
 #[cfg(windows)]
 mod windows;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use group::Child;
 pub use sandbox::{Mounts, Sandbox};
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub use tokio::process::Child;
 #[cfg(windows)]
 pub use windows::Child;
@@ -30,9 +30,9 @@ pub struct Spawned {
 pub fn spawn(command: Command) -> io::Result<Spawned> {
     #[cfg(windows)]
     let (child, input, output) = windows::spawn(command)?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let (child, input, output) = group::spawn(command)?;
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     let (child, input, output) = {
         let mut command = command;
         let mut child = command.spawn()?;

@@ -114,12 +114,9 @@ async fn dropping_a_sandboxed_connector_stops_its_descendants() {
         OsString::from("-c"),
         OsString::from("sleep 120 & printf 'ready\\n'; wait"),
     ];
-    let mut child = mounts
-        .command(Path::new("/bin/sh"), &arguments)
-        .unwrap()
-        .spawn()
-        .unwrap();
-    let mut stdout = BufReader::new(child.stdout.take().unwrap());
+    let command = mounts.command(Path::new("/bin/sh"), &arguments).unwrap();
+    let super::super::Spawned { child, output, .. } = super::super::spawn(command).unwrap();
+    let mut stdout = BufReader::new(output);
     let mut ready = String::new();
     tokio::time::timeout(Duration::from_secs(5), stdout.read_line(&mut ready))
         .await

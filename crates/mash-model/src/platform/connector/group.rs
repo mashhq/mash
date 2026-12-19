@@ -2,8 +2,9 @@ use rustix::{
     io::Errno,
     process::{Pid, Signal, WaitId, WaitIdOptions, kill_process_group, waitid},
 };
-use std::{io, process::ExitStatus, time::Duration};
+use std::{io, process::ExitStatus};
 use tokio::process::{Child as TokioChild, ChildStdin, ChildStdout, Command};
+use tokio::signal::unix::{SignalKind, signal};
 
 pub struct Child {
     inner: TokioChild,
@@ -32,6 +33,11 @@ pub(super) fn spawn(
 }
 
 impl Child {
+    #[cfg(all(test, target_os = "linux"))]
+    pub(super) fn id(&self) -> Option<u32> {
+        self.inner.id()
+    }
+
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         if let Some(group) = self.group {
             match exited(group) {
@@ -49,11 +55,16 @@ impl Child {
     }
 
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
+        // Subscribe before checking the leader so an exit between the check
+        // and the wait still wakes us without reaping the leader.
+        let mut changed = signal(SignalKind::child())?;
         loop {
             if let Some(status) = self.try_wait()? {
                 return Ok(status);
             }
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            if changed.recv().await.is_none() {
+                return Err(io::Error::other("connector child signal stream closed"));
+            }
         }
     }
 }
@@ -90,30 +101,38 @@ fn kill_group(group: Pid) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
+    use std::{path::Path, time::Duration};
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
     use tokio::time::timeout;
 
-    async fn start(role: &str) -> (Child, BufReader<ChildStdout>) {
+    async fn start(role: &str) -> (Child, ChildStdin, BufReader<ChildStdout>) {
         let mut command = super::super::command(Path::new("/bin/sh"));
         command.args([
             "-c",
             r#"
 /bin/sh -c 'printf "%s\n" descendant-ready; exec /bin/sleep 30' &
-if [ "$1" = wait ]; then wait; fi
+if [ "$1" = wait ]; then
+    wait
+else
+    read -r line || true
+fi
 "#,
             "group-fixture",
             role,
         ]);
-        let (child, _, output) = spawn(command).unwrap();
-        let mut output = BufReader::new(output.unwrap());
+        let super::super::Spawned {
+            child,
+            input,
+            output,
+        } = super::super::spawn(command).unwrap();
+        let mut output = BufReader::new(output);
         let mut line = String::new();
         timeout(Duration::from_secs(5), output.read_line(&mut line))
             .await
             .unwrap()
             .unwrap();
         assert_eq!(line, "descendant-ready\n");
-        (child, output)
+        (child, input, output)
     }
 
     async fn assert_pipe_closed(mut output: BufReader<ChildStdout>) {
@@ -127,7 +146,7 @@ if [ "$1" = wait ]; then wait; fi
 
     #[tokio::test]
     async fn dropping_the_connector_ends_its_process_group() {
-        let (mut child, output) = start("wait").await;
+        let (mut child, _input, output) = start("wait").await;
         assert!(child.try_wait().unwrap().is_none());
         drop(child);
         assert_pipe_closed(output).await;
@@ -135,12 +154,13 @@ if [ "$1" = wait ]; then wait; fi
 
     #[tokio::test]
     async fn reaping_the_leader_ends_its_remaining_process_group() {
-        let (mut child, output) = start("exit").await;
-        let status = timeout(Duration::from_secs(5), child.wait())
-            .await
-            .unwrap()
-            .unwrap();
-        assert!(status.success());
+        let (mut child, input, output) = start("exit").await;
+        assert!(child.try_wait().unwrap().is_none());
+        let (status, ()) = tokio::join!(timeout(Duration::from_secs(5), child.wait()), async {
+            tokio::task::yield_now().await;
+            drop(input);
+        });
+        assert!(status.unwrap().unwrap().success());
         assert_pipe_closed(output).await;
     }
 }
