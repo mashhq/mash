@@ -1,4 +1,4 @@
-//! The Rust-owned contract used by the inbox reader and `mash.exporter`.
+//! The Rust-owned contract used by the inbox reader and the Python connector tests.
 use crate::{AppError, NormalizedMessage, subagent::Subagent};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -164,7 +164,7 @@ mod tests {
     #[test]
     fn inbox_contract_schemas_are_current() {
         let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../exporter/src/mash/exporter/schemas");
+            .join("../../connector-sdk/src/mash/connector/schemas");
         for (name, schema) in [
             ("snapshot", schemars::schema_for!(Snapshot)),
             ("record", schemars::schema_for!(Record)),

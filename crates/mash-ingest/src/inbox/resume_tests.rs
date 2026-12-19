@@ -2,7 +2,7 @@ use super::*;
 use crate::{provider::Provider, resume::Kept};
 use std::io::Write;
 
-const LOG: &[u8] = include_bytes!("../../../../exporter/tests/fixtures/append.jsonl");
+const LOG: &[u8] = include_bytes!("../../../../connector-sdk/tests/fixtures/append.jsonl");
 
 fn paths(root: &std::path::Path) -> (std::path::PathBuf, Kept) {
     let folder = root.join("reference");

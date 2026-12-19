@@ -1,5 +1,5 @@
 [project]
-name = "mash-exporter"
+name = "mash-connector-sdk"
 version = "0.1.0"
 description = "Stream agent histories to Mash over a local connector pipe"
 requires-python = ">=3.12"

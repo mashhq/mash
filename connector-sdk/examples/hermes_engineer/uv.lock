@@ -39,7 +39,7 @@ wheels = [
 ]
 
 [[package]]
-name = "mash-exporter"
+name = "mash-connector-sdk"
 version = "0.1.0"
 source = { editable = "../../" }
 dependencies = [
@@ -63,7 +63,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
-    { name = "mash-exporter" },
+    { name = "mash-connector-sdk" },
     { name = "pydantic" },
 ]
 
@@ -77,7 +77,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8,<9" },
-    { name = "mash-exporter", editable = "../../" },
+    { name = "mash-connector-sdk", editable = "../../" },
     { name = "pydantic", specifier = ">=2.12,<3" },
 ]
 

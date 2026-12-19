@@ -42,7 +42,12 @@ pub struct Request {
     #[serde(deserialize_with = "crate::search_filter::one_or_many")]
     pub provider: Vec<Provider>,
     /// Only chats from these custom exporters; omitted selects every exporter.
-    #[arg(long)]
+    #[arg(
+        long = "connector",
+        alias = "exporter",
+        value_name = "ID",
+        help = "Only chats from the named connector (repeatable)"
+    )]
     #[serde(
         deserialize_with = "crate::search_filter::one_or_many",
         skip_serializing_if = "Vec::is_empty"

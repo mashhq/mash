@@ -232,7 +232,7 @@ this to another agent.
   on a period; measures, SQL, themes, clusters and saved reports are the
   evidence behind it (the tabs after it in the dashboard), and agents keep the
   question-answering tools (`/mash:analyze`, `query_analytics`).
-  Insights runs in the Rust service. The independent history exporter SDK
+  Insights runs in the Rust service. The independent history connector SDK
   stays separate. Preserve analytical behavior, saved reports and paid work.
   The authenticated `/v1/analytics/runtime` route serves analysis and report
   operations in the Mash server. The server checks chart hints (`ChartSpec`,
@@ -310,7 +310,7 @@ this to another agent.
 - Read upstream application databases without writing to them. Respect their
   WAL files and session identities. The connector host owns canonical identity,
   masking, checkpoints, mutations and publication. Keep the existing custom
-  inbox format and Python `mash.exporter` working until equivalent process
+  inbox format and Python `mash.connector` working until equivalent process
   connector behavior and recovery are verified. Non-agent content remains
   outside the product boundary.
 - Never download models outside the explicit `models install` command.

@@ -21,7 +21,8 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-const SDK_SNAPSHOT: &str = include_str!("../../../../../../exporter/tests/fixtures/snapshot.json");
+const SDK_SNAPSHOT: &str =
+    include_str!("../../../../../../connector-sdk/tests/fixtures/snapshot.json");
 
 fn package(path: &Path) {
     let export = inbox::decode(SDK_SNAPSHOT.as_bytes(), "reference", false).unwrap();

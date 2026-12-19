@@ -1,11 +1,11 @@
-# Mash exporter SDK
+# Mash Connector SDK
 
 Stream another agent's chats to Mash over a local pipe:
 
 ```python
-from mash import exporter
+from mash import connector
 
-exporter.serve(discover, read)
+connector.serve(discover, read)
 ```
 
 The package requires Python 3.12 or later and Pydantic.
@@ -13,14 +13,16 @@ It shares the `mash` namespace with the separately installed Insights package,
 but does not depend on Insights or install its numerical packages.
 It is developed and tested in this repository; it is not published to PyPI.
 
-See the [exporter guide](../docs/custom-agents.md#run-a-pipe-connector) for
+See the [connector guide](../docs/custom-agents.md#run-a-pipe-connector) for
 connector packaging, configuration, stable IDs and tool activity. The
 [reference CSV connector](examples/reference.py) streams a CSV history
 directly from its configured path.
 
-From the repository root, run `just exporter-check`. Python tests check that
+The checkout's `connector-sdk` directory installs the `mash-connector-sdk` distribution.
+
+From the repository root, run `just connector-sdk-check`. Python tests check that
 the rows sent through the pipe match the message records in the old inbox
 fixtures. Mash still reads those files for imports. Rust owns the legacy
-schemas in `src/mash/exporter/schemas`. Regenerate them with
+schemas in `src/mash/connector/schemas`. Regenerate them with
 `MASH_WRITE_EXPORTER_SCHEMA=1 just test mash-ingest --lib -E
 'test(inbox_contract_schemas_are_current)' --no-tests fail`.

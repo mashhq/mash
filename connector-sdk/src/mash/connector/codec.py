@@ -1,4 +1,4 @@
-"""Strict message encoding and ancestry validation for history exporters."""
+"""Strict message encoding and ancestry validation for history connectors."""
 
 # The standard codec preserves arbitrary-size JSON integers and lets the
 # decoder reject duplicate keys and nonfinite numbers.

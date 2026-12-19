@@ -4,7 +4,7 @@ from io import BytesIO
 
 import pytest
 
-from mash.exporter import Chat, InvalidChat, Message, Source, serve
+from mash.connector import Chat, InvalidChat, Message, Source, serve
 
 PREFIX = struct.Struct("<I")
 

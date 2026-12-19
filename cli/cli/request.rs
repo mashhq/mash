@@ -354,8 +354,8 @@ pub(super) struct SearchArguments {
     sort: crate::search_filter::Sort,
     #[arg(long)]
     provider: Vec<Provider>,
-    /// Only messages from a custom exporter (repeatable).
-    #[arg(long)]
+    /// Only messages from the named connector (repeatable).
+    #[arg(long = "connector", alias = "exporter", value_name = "ID")]
     exporter: Vec<String>,
     #[arg(long)]
     days: Option<u32>,

@@ -98,7 +98,7 @@ def snapshot(profile: Path) -> Generator[sqlite3.Connection]:
         db.execute("BEGIN")
         version = db.execute("SELECT version FROM schema_version").fetchall()
         if len(version) != 1 or version[0][0] != 14:
-            raise SourceError("this exporter requires Hermes history schema 14")
+            raise SourceError("this connector requires Hermes history schema 14")
         yield db
     finally:
         db.rollback()

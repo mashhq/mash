@@ -2,23 +2,23 @@ import json
 
 import pytest
 
-from mash import exporter
-from mash.exporter.connector import _batches
+from mash import connector
+from mash.connector.connector import _batches
 
 
 def test_parallel_results_keep_source_order_timestamps_and_identity() -> None:
     events = [
-        exporter.ToolCall(id="a", name="shell", arguments={}, at=100),
-        exporter.ToolCall(id="b", name="shell", arguments={}, at=101),
-        exporter.ToolResult(id="row-3", call_id="b", text="second done", at=110),
-        exporter.Message(
+        connector.ToolCall(id="a", name="shell", arguments={}, at=100),
+        connector.ToolCall(id="b", name="shell", arguments={}, at=101),
+        connector.ToolResult(id="row-3", call_id="b", text="second done", at=110),
+        connector.Message(
             id="row-4", role="assistant", text="One still running", at=111
         ),
-        exporter.ToolResult(
+        connector.ToolResult(
             id="row-5", call_id="a", text="first failed", at=120, is_error=True
         ),
     ]
-    chat = exporter.Chat(id="parallel")
+    chat = connector.Chat(id="parallel")
     for event in events:
         chat.add(event)
     rows = [json.loads(row) for batch in _batches(chat) for row in batch]
@@ -38,14 +38,14 @@ def test_parallel_results_keep_source_order_timestamps_and_identity() -> None:
 
 
 def test_separate_result_rejects_an_invalid_call_id_before_publication() -> None:
-    chat = exporter.Chat(id="invalid")
-    chat.add(exporter.ToolResult(id="row", call_id="", text="output"))
-    with pytest.raises(exporter.InvalidChat):
+    chat = connector.Chat(id="invalid")
+    chat.add(connector.ToolResult(id="row", call_id="", text="output"))
+    with pytest.raises(connector.InvalidChat):
         list(_batches(chat))
 
 
 def test_tool_execution_uses_recorded_boundaries_and_measured_duration() -> None:
-    tool = exporter.ToolCall(
+    tool = connector.ToolCall(
         id="run",
         name="shell",
         arguments={},
@@ -67,12 +67,12 @@ def test_tool_execution_uses_recorded_boundaries_and_measured_duration() -> None
         "tool_calls": [{"call_id": "run", "name": "shell", "input": {}}]
     }
     for duration in (-1, True, 2**63):
-        with pytest.raises(exporter.InvalidChat, match="duration"):
-            exporter.ToolCall(
+        with pytest.raises(connector.InvalidChat, match="duration"):
+            connector.ToolCall(
                 id="bad", name="shell", arguments={}, duration_ms=duration
             ).records()
-    with pytest.raises(exporter.InvalidChat, match="completion precedes start"):
-        exporter.ToolCall(
+    with pytest.raises(connector.InvalidChat, match="completion precedes start"):
+        connector.ToolCall(
             id="backwards",
             name="shell",
             arguments={},

@@ -6,8 +6,8 @@ use std::{fs, io::Write, time::Instant};
 #[cfg(unix)]
 mod migration;
 
-const SNAPSHOT: &str = include_str!("../../../../../exporter/tests/fixtures/snapshot.json");
-const LOG: &str = include_str!("../../../../../exporter/tests/fixtures/append.jsonl");
+const SNAPSHOT: &str = include_str!("../../../../../connector-sdk/tests/fixtures/snapshot.json");
+const LOG: &str = include_str!("../../../../../connector-sdk/tests/fixtures/append.jsonl");
 
 fn write(root: &Path, exporter: &str, file: &str, body: &str) -> std::path::PathBuf {
     let folder = root.join(exporter);

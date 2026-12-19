@@ -10,11 +10,11 @@ fn inbox_reads_the_python_sdk_files_with_stable_namespaced_identities() {
     let fixtures = [
         (
             "snapshot.json",
-            include_bytes!("../../../../exporter/tests/fixtures/snapshot.json").as_slice(),
+            include_bytes!("../../../../connector-sdk/tests/fixtures/snapshot.json").as_slice(),
         ),
         (
             "append.jsonl",
-            include_bytes!("../../../../exporter/tests/fixtures/append.jsonl").as_slice(),
+            include_bytes!("../../../../connector-sdk/tests/fixtures/append.jsonl").as_slice(),
         ),
     ];
     let mut identities = std::collections::BTreeSet::new();
