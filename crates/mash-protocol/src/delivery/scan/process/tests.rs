@@ -1,5 +1,6 @@
 use super::*;
 use crate::connectors::control::{ConnectorAction, Controls};
+use crate::connectors::manifest::{self, Catalog};
 use crate::delivery::scan::Packages;
 mod crash;
 mod current;
@@ -290,7 +291,7 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
 async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
     let root = tempfile::tempdir().unwrap();
     launcher(root.path(), "claude-code");
-    let bundled = crate::connectors::manifest::load(root.path()).unwrap();
+    let bundled = Catalog::from_readers(manifest::load(root.path()).unwrap());
     let (config, seen) =
         super::super::tests::recording_service(Some(mash_model::service_protocol::PROTOCOL), true)
             .await;

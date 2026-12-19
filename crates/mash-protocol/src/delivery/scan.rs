@@ -3,7 +3,7 @@ use super::{Checkpoint, Queue, capture};
 use crate::{
     AppError,
     config::{ConfiguredConnector, LegacyInbox, SharedConfig},
-    connectors::manifest::{self, Connector},
+    connectors::manifest::{self, Catalog},
     provider::Provider,
     shared::client::ingestion::drain,
 };
@@ -23,8 +23,10 @@ mod migration;
 mod order;
 mod process;
 mod progress;
+mod readers;
 #[cfg(test)]
 mod source;
+use readers::{load_for_scan, prepare_readers, reader_for_scan};
 
 #[derive(Debug, Default, serde::Serialize)]
 pub struct Summary {
@@ -109,11 +111,11 @@ pub async fn run(
 ) -> Result<Summary, AppError> {
     let bundled =
         if options.providers.keys().any(|provider| {
-            *provider != Provider::Custom && packages.get(provider.as_str()).is_none()
+            *provider == Provider::Custom || packages.get(provider.as_str()).is_none()
         }) {
-            crate::blocking(manifest::bundled).await?
+            crate::blocking(|| Ok(manifest::bundled())).await?
         } else {
-            Vec::new()
+            Catalog::default()
         };
     run_scan(
         config,
@@ -134,7 +136,7 @@ async fn run_scan(
     mut options: IndexOptions,
     policy: Policy,
     packages: Packages<'_>,
-    bundled: &[Connector],
+    bundled: &Catalog,
     #[cfg(test)] legacy_fixture: bool,
 ) -> Result<Summary, AppError> {
     let controls = prepare_readers(
@@ -184,7 +186,7 @@ async fn run_scan(
             continue;
         }
         let Some(connector) =
-            reader_for_scan(provider, packages, bundled, &retired_inboxes, &mut summary).await?
+            reader_for_scan(provider, packages, bundled, &retired_inboxes, &mut summary).await
         else {
             continue;
         };
@@ -234,6 +236,7 @@ pub fn legacy_inbox_watch(
     directory: &Path,
     roots: Vec<std::path::PathBuf>,
     packages: Packages<'_>,
+    bundled: &Catalog,
     authoritative: bool,
     generation: u32,
 ) -> Result<crate::connectors::pool::Spec, AppError> {
@@ -252,7 +255,7 @@ pub fn legacy_inbox_watch(
             .try_exists()
             .map_err(AppError::io)?;
     Ok(crate::connectors::pool::Spec {
-        connector: manifest::legacy_inbox(retired)?,
+        connector: bundled.inbox(retired)?,
         roots,
         authoritative: authoritative && !isolated,
         generation,
@@ -272,77 +275,6 @@ fn new_scan(
         policy: policy.clone(),
         batched: speaks_protocol_2(config),
     })
-}
-
-async fn prepare_readers(
-    directory: &Path,
-    options: &mut IndexOptions,
-    bundled: &[Connector],
-    packages: Packages<'_>,
-    #[cfg(test)] legacy_fixture: bool,
-) -> Result<crate::connectors::control::Controls, AppError> {
-    let path = directory.to_owned();
-    let controls =
-        crate::blocking(move || crate::connectors::control::Controls::load(&path)).await?;
-    options
-        .providers
-        .retain(|provider, _| controls.get(provider.as_str()).enabled);
-    for provider in options
-        .providers
-        .keys()
-        .filter(|&&provider| provider != Provider::Custom)
-    {
-        #[cfg(test)]
-        if legacy_fixture {
-            continue;
-        }
-        if packages.get(provider.as_str()).is_none() {
-            manifest::required(bundled, provider.as_str())?;
-        }
-    }
-    Ok(controls)
-}
-
-async fn reader_for_scan(
-    provider: Provider,
-    packages: Packages<'_>,
-    bundled: &[Connector],
-    retired_inboxes: &BTreeSet<String>,
-    summary: &mut Summary,
-) -> Result<Option<Connector>, AppError> {
-    if provider == Provider::Custom {
-        let retired = retired_inboxes.clone();
-        return match crate::blocking(move || manifest::legacy_inbox(retired)).await {
-            Ok(reader) => Ok(Some(reader)),
-            Err(error) => {
-                summary.incomplete_scans += 1;
-                summary.record_connector_failure(provider.as_str(), error);
-                Ok(None)
-            }
-        };
-    }
-    let id = provider.as_str();
-    if let Some(settings) = packages.get(id) {
-        return Ok(load_for_scan(id, settings, summary).await);
-    }
-    manifest::required(bundled, id).map(|connector| Some(connector.clone()))
-}
-
-async fn load_for_scan(
-    id: &str,
-    settings: &ConfiguredConnector,
-    summary: &mut Summary,
-) -> Option<Connector> {
-    let settings = settings.clone();
-    let requested = id.to_owned();
-    match crate::blocking(move || manifest::resolve(&requested, &settings)).await {
-        Ok(connector) => Some(connector),
-        Err(error) => {
-            summary.incomplete_scans += 1;
-            summary.record_connector_failure(id, error);
-            None
-        }
-    }
 }
 
 async fn prepare_custom(

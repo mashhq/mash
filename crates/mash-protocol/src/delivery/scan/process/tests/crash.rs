@@ -38,7 +38,7 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
     )]
     .into();
     let directory = root.path().join("queue");
-    let bundled = crate::connectors::manifest::load(&native).unwrap();
+    let bundled = Catalog::from_readers(manifest::load(&native).unwrap());
     let first = run_scan(
         &config,
         &directory,

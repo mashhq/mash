@@ -19,7 +19,7 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
     };
     source.revision = "1".into();
     write_frames(directory, events);
-    let bundled = crate::connectors::manifest::load(directory).unwrap();
+    let bundled = Catalog::from_readers(manifest::load(directory).unwrap());
     let (config, _) = recording_service(Some(mash_model::service_protocol::PROTOCOL), false).await;
     let options = IndexOptions {
         providers: [(Provider::ClaudeCode, vec![directory.to_owned()])].into(),
@@ -80,10 +80,48 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
             configured: Some(&overrides),
             include_custom: true,
         },
-        &[],
+        &Catalog::default(),
         false,
     )
     .await
     .unwrap();
     assert_eq!((second.uploaded_sources, second.unchanged_sources), (0, 1));
+}
+
+#[tokio::test]
+async fn a_missing_shipped_reader_does_not_stop_a_healthy_reader() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path();
+    launcher(directory, "claude-code");
+    native_frames(directory, &[("session", 2)], false);
+    let bundled = Catalog::from_readers(manifest::load(directory).unwrap());
+    let (config, _) = recording_service(Some(mash_model::service_protocol::PROTOCOL), false).await;
+    let result = run_scan(
+        &config,
+        &directory.join("queue"),
+        IndexOptions {
+            providers: [
+                (Provider::ClaudeCode, vec![directory.to_owned()]),
+                (Provider::Codex, vec![directory.to_owned()]),
+            ]
+            .into(),
+            roots_are_authoritative: false,
+            since_days: None,
+            reach: Reach::Everything,
+        },
+        Policy {
+            attachments: crate::attachments::Configuration::default(),
+            redaction: crate::redaction::Policy::ON,
+            reread: false,
+            parallel_reads: 1,
+        },
+        Packages::default(),
+        &bundled,
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.uploaded_sources, 1);
+    assert_eq!(result.incomplete_scans, 1);
+    assert_eq!(result.connector_failures[0].connector, "codex");
 }
