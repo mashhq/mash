@@ -11,6 +11,9 @@ use mash_ingest::{
 use mash_model::diagnostics::RecordIssue;
 use std::sync::Arc;
 
+#[cfg(test)]
+mod tests;
+
 pub(super) enum Outcome {
     Uploaded,
     Rejected,
@@ -279,7 +282,6 @@ async fn read_source(
 ) -> Result<VerifiedRead, ReadError> {
     let stage = Stage {
         builder: Builder::default(),
-        bytes: 0,
         custom: exporter.map(custom::Rows::new),
     };
     let (snapshot, stage) = process
@@ -363,7 +365,6 @@ async fn read_source(
 
 struct Stage {
     builder: Builder,
-    bytes: u64,
     custom: Option<custom::Rows>,
 }
 
@@ -378,8 +379,13 @@ impl Stage {
                 if let Some((custom, chat)) = self.custom.as_mut().zip(chat_id.as_deref()) {
                     custom.prepare(chat, &mut row)?;
                 }
-                self.bytes = self.bytes.saturating_add(self.builder.push(row)? as u64);
-                if self.bytes > ingestion::MAX_SOURCE_BYTES {
+                let position = self.builder.push(row)? as u64;
+                if position >= ingestion::MAX_SOURCE_MESSAGES {
+                    return Err(AppError::usage(
+                        "connector source exceeds its message limit",
+                    ));
+                }
+                if self.builder.storage_bytes() > ingestion::MAX_SOURCE_BYTES {
                     return Err(AppError::usage("connector source exceeds its byte limit"));
                 }
             }

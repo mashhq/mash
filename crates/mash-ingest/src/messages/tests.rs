@@ -33,6 +33,7 @@ fn staged() -> Messages {
     };
     for (index, message) in fixtures().into_iter().enumerate() {
         assert_eq!(builder.push(message.clone()).unwrap(), index);
+        assert!(builder.storage_bytes() >= message.content.len() as u64);
         assert_eq!(builder.get(index).unwrap().unwrap().as_ref(), &message);
     }
     assert!(builder.get(99).unwrap().is_none());

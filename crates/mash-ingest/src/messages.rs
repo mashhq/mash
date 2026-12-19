@@ -68,6 +68,15 @@ impl Builder {
         }
     }
 
+    /// Bytes held in memory or written to the private scratch file so far.
+    pub fn storage_bytes(&self) -> u64 {
+        match &self.state {
+            State::Inline { bytes, .. } => *bytes as u64,
+            State::Staged(writer) => writer.position,
+            State::Failed => 0,
+        }
+    }
+
     pub fn push(&mut self, message: NormalizedMessage) -> Result<usize, AppError> {
         let result = self.push_inner(message);
         if result.is_err() {
