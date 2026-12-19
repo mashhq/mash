@@ -11,7 +11,7 @@ use walkdir::WalkDir;
 mod session;
 mod watch;
 pub use session::Reach;
-pub use watch::history_changed;
+pub use watch::{history_changed, inbox_changed};
 
 pub struct Discovery {
     pub sources: Vec<HistorySource>,

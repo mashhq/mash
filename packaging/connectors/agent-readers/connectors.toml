@@ -29,3 +29,6 @@ arguments = ["cursor"]
 id = "antigravity"
 executable = "mash-agent-connector"
 arguments = ["antigravity"]
+
+[legacy_inbox]
+executable = "mash-agent-connector"

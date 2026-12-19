@@ -8,7 +8,7 @@ use mash_ingest::{
     IndexOptions,
     connector::{Event, ReadOutcome},
     inbox,
-    ingestion::{self, Outcome, Receipt, Upload},
+    ingestion::{self, Outcome, Receipt, Source, Upload},
 };
 use mash_model::message_context::MessageContext;
 use std::{

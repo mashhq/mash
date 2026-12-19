@@ -23,6 +23,13 @@ const MAX_PACKAGES: usize = 128;
 struct Package {
     protocol: u16,
     connectors: Vec<Declaration>,
+    legacy_inbox: Option<InboxReader>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InboxReader {
+    executable: PathBuf,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +50,7 @@ pub struct Connector {
     arguments: Vec<OsString>,
     executable_revision: ExecutableRevision,
     signed: Option<(PathBuf, SignedConnector)>,
+    retired_exporters: Option<BTreeSet<String>>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -62,7 +70,18 @@ impl Connector {
             let (path, trust, id) = (path.clone(), trust.clone(), self.id.clone());
             crate::blocking(move || super::signed::verify_installed(&path, &id, &trust)).await?;
         }
-        Process::start(&self.executable, &self.arguments, roots, authoritative).await
+        Process::start(
+            &self.executable,
+            &self.arguments,
+            roots,
+            authoritative,
+            self.retired_exporters.clone(),
+        )
+        .await
+    }
+
+    pub(crate) fn is_legacy_inbox(&self) -> bool {
+        self.retired_exporters.is_some()
     }
 }
 
@@ -74,6 +93,52 @@ pub fn bundled() -> Result<Vec<Connector>, AppError> {
         .parent()
         .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?;
     installed(bin)
+}
+
+pub fn legacy_inbox(retired_exporters: BTreeSet<String>) -> Result<Connector, AppError> {
+    let exe = std::env::current_exe().map_err(AppError::io)?;
+    let bin = exe
+        .parent()
+        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?;
+    installed_inbox(bin, retired_exporters)
+}
+
+fn installed_inbox(bin: &Path, retired_exporters: BTreeSet<String>) -> Result<Connector, AppError> {
+    let Some(directory) = installed_directory(bin)? else {
+        return Err(AppError::configuration(
+            "the legacy inbox reader package is missing",
+        ));
+    };
+    let mut reader = None;
+    for (number, package) in directory.enumerate() {
+        if number == MAX_PACKAGES {
+            return Err(AppError::configuration("too many connector packages"));
+        }
+        let package = package.map_err(AppError::io)?;
+        if !package.file_type().map_err(AppError::io)?.is_dir() {
+            continue;
+        }
+        let (directory, manifest) = read_package(&package.path())?;
+        if let Some(inbox) = manifest.legacy_inbox {
+            if reader.is_some() {
+                return Err(AppError::configuration(
+                    "more than one legacy inbox reader is installed",
+                ));
+            }
+            reader = Some(resolve_declaration(
+                &directory,
+                Declaration {
+                    id: crate::provider::Provider::Custom.as_str().into(),
+                    executable: inbox.executable,
+                    arguments: vec!["legacy-inbox".into()],
+                },
+            )?);
+        }
+    }
+    let mut reader = reader
+        .ok_or_else(|| AppError::configuration("the legacy inbox reader package is missing"))?;
+    reader.retired_exporters = Some(retired_exporters);
+    Ok(reader)
 }
 
 pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
@@ -111,6 +176,10 @@ pub fn required<'a>(connectors: &'a [Connector], id: &str) -> Result<&'a Connect
 }
 
 fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
+    installed_directory(bin)?.map_or_else(|| Ok(Vec::new()), packages)
+}
+
+fn installed_directory(bin: &Path) -> Result<Option<fs::ReadDir>, AppError> {
     let mut roots = vec![bin.join("connectors")];
     #[cfg(any(test, feature = "test-support"))]
     if let Some(profile) = test_profile(bin) {
@@ -128,12 +197,12 @@ fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
     }
     for root in roots {
         match fs::read_dir(root) {
-            Ok(directory) => return packages(directory),
+            Ok(directory) => return Ok(Some(directory)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => return Err(AppError::io(error)),
         }
     }
-    Ok(Vec::new())
+    Ok(None)
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -174,6 +243,11 @@ fn packages(directory: fs::ReadDir) -> Result<Vec<Connector>, AppError> {
 }
 
 pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
+    let (directory, manifest) = read_package(package)?;
+    declarations(&directory, manifest)
+}
+
+fn read_package(package: &Path) -> Result<(PathBuf, Package), AppError> {
     let package = package.canonicalize().map_err(AppError::io)?;
     let file = package
         .join("connectors.toml")
@@ -195,10 +269,14 @@ pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
             "connector manifest exceeds its size limit",
         ));
     }
-    parse(&package, &contents)
+    Ok((package, decode(&contents)?))
 }
 
 fn parse(package: &Path, contents: &str) -> Result<Vec<Connector>, AppError> {
+    declarations(package, decode(contents)?)
+}
+
+fn decode(contents: &str) -> Result<Package, AppError> {
     let manifest: Package = toml::from_str(contents)
         .map_err(|_| AppError::configuration("invalid connector manifest"))?;
     if manifest.protocol != connector::VERSION {
@@ -211,6 +289,10 @@ fn parse(package: &Path, contents: &str) -> Result<Vec<Connector>, AppError> {
             "invalid connector count in package",
         ));
     }
+    Ok(manifest)
+}
+
+fn declarations(package: &Path, manifest: Package) -> Result<Vec<Connector>, AppError> {
     let mut ids = BTreeSet::new();
     manifest
         .connectors
@@ -223,24 +305,29 @@ fn parse(package: &Path, contents: &str) -> Result<Vec<Connector>, AppError> {
                     "connector package contains an invalid or repeated ID",
                 ));
             }
-            let (executable, metadata) = resolve_executable(package, &connector.executable)?;
-            Ok(Connector {
-                signed: None,
-                id: connector.id,
-                executable,
-                arguments: connector
-                    .arguments
-                    .into_iter()
-                    .map(OsString::from)
-                    .collect(),
-                executable_revision: ExecutableRevision {
-                    length: metadata.len(),
-                    modified: metadata.modified().ok(),
-                    created: metadata.created().ok(),
-                },
-            })
+            resolve_declaration(package, connector)
         })
         .collect()
+}
+
+fn resolve_declaration(package: &Path, declaration: Declaration) -> Result<Connector, AppError> {
+    let (executable, metadata) = resolve_executable(package, &declaration.executable)?;
+    Ok(Connector {
+        signed: None,
+        retired_exporters: None,
+        id: declaration.id,
+        executable,
+        arguments: declaration
+            .arguments
+            .into_iter()
+            .map(OsString::from)
+            .collect(),
+        executable_revision: ExecutableRevision {
+            length: metadata.len(),
+            modified: metadata.modified().ok(),
+            created: metadata.created().ok(),
+        },
+    })
 }
 
 fn resolve_executable(package: &Path, path: &Path) -> Result<(PathBuf, fs::Metadata), AppError> {
@@ -303,6 +390,9 @@ mod tests {
         for connector in connectors {
             assert_eq!(connector.arguments, [OsString::from(connector.id)]);
         }
+        let legacy = installed_inbox(&package.path().join(bin), BTreeSet::new()).unwrap();
+        assert!(legacy.is_legacy_inbox());
+        assert_eq!(legacy.arguments, [OsString::from("legacy-inbox")]);
     }
 
     #[test]

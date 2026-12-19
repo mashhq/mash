@@ -197,7 +197,9 @@ pub(crate) fn watch_targets(
         return Err(AppError::usage("watch requires an index request"));
     };
     let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
-    let controls = Controls::load(&configuration.path.with_file_name("ingestion"))?;
+    let include_custom = reads_custom(provider);
+    let ingestion = configuration.path.with_file_name("ingestion");
+    let controls = Controls::load(&ingestion)?;
     let mut planned = Vec::new();
     let bundled = if options.providers.keys().any(|provider| {
         let id = provider.as_str();
@@ -209,14 +211,24 @@ pub(crate) fn watch_targets(
     } else {
         Vec::new()
     };
-    let mut roots = Vec::new();
     for (provider, configured_roots) in options.providers {
         let control = controls.get(provider.as_str());
         if !control.enabled {
             continue;
         }
         if provider == Provider::Custom {
-            roots.extend(configured_roots);
+            if let Ok(spec) = mash_protocol::delivery::scan::legacy_inbox_watch(
+                &ingestion,
+                configured_roots,
+                mash_protocol::delivery::scan::Packages {
+                    configured: Some(&configuration.connectors),
+                    include_custom,
+                },
+                options.roots_are_authoritative,
+                control.generation,
+            ) {
+                planned.push(spec);
+            }
         } else {
             let id = provider.as_str();
             let connector = if let Some(configured) = configuration.connectors.get(id) {
@@ -237,7 +249,7 @@ pub(crate) fn watch_targets(
             });
         }
     }
-    if reads_custom(provider) {
+    if include_custom {
         for (id, configured) in &configuration.connectors {
             if id.parse::<Provider>().is_ok() {
                 continue;
@@ -258,11 +270,9 @@ pub(crate) fn watch_targets(
             }
         }
     }
-    roots.sort();
-    roots.dedup();
     Ok((
         crate::watch::Targets {
-            roots,
+            roots: Vec::new(),
             files: vec![configuration.path],
         },
         planned,

@@ -3,10 +3,10 @@
 use crate::AppError;
 use mash_ingest::{
     NormalizedMessage,
-    connector::{self, Chat, Event, Failure, PendingRead, ReadOutcome, Request, Source},
+    connector::{self, Chat, Event, Failure, InboxFile, PendingRead, ReadOutcome, Request, Source},
 };
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     path::{Path, PathBuf},
     time::Duration,
@@ -18,6 +18,7 @@ use tokio::{
 };
 
 pub mod control;
+mod discovery;
 pub mod manifest;
 mod output;
 pub mod pool;
@@ -39,7 +40,14 @@ pub struct Process {
     watch_push: bool,
     read_batch: bool,
     read_current: bool,
+    mode: Mode,
     parse_cache: ParseCache,
+}
+
+#[derive(PartialEq, Eq)]
+enum Mode {
+    Reader,
+    Inbox,
 }
 
 enum ParseCache {
@@ -51,6 +59,7 @@ enum ParseCache {
 pub struct Discovery {
     pub sources: Vec<Source>,
     pub complete: bool,
+    pub(crate) inbox_files: BTreeMap<String, InboxFile>,
 }
 
 pub struct Snapshot {
@@ -59,6 +68,7 @@ pub struct Snapshot {
     pub outcome: ReadOutcome,
     pub malformed_records: u64,
     pub first_record_issue: Option<mash_model::diagnostics::RecordIssue>,
+    pub(crate) inbox_problem: Option<String>,
 }
 
 pub(crate) enum ReadError {
@@ -79,6 +89,7 @@ impl Process {
         args: &[OsString],
         roots: Vec<PathBuf>,
         authoritative: bool,
+        retired_exporters: Option<BTreeSet<String>>,
     ) -> Result<Self, AppError> {
         if !program.is_absolute() {
             return Err(AppError::configuration(
@@ -100,19 +111,31 @@ impl Process {
             watch_push: false,
             read_batch: false,
             read_current: false,
+            mode: if retired_exporters.is_some() {
+                Mode::Inbox
+            } else {
+                Mode::Reader
+            },
             parse_cache: ParseCache::Unsupported,
         };
-        timeout(STARTUP, process.configure(roots, authoritative))
+        let configuration = match retired_exporters {
+            Some(retired_exporters) => Request::ConfigureInbox {
+                roots,
+                authoritative,
+                retired_exporters,
+            },
+            None => Request::Configure {
+                roots,
+                authoritative,
+            },
+        };
+        timeout(STARTUP, process.configure(configuration))
             .await
             .map_err(|_| stalled())??;
         Ok(process)
     }
 
-    async fn configure(
-        &mut self,
-        roots: Vec<PathBuf>,
-        authoritative: bool,
-    ) -> Result<(), AppError> {
+    async fn configure(&mut self, configuration: Request) -> Result<(), AppError> {
         self.send(&Request::Hello {
             version: connector::VERSION,
         })
@@ -136,11 +159,7 @@ impl Process {
         if parse_cache {
             self.parse_cache = ParseCache::Available;
         }
-        self.send(&Request::Configure {
-            roots,
-            authoritative,
-        })
-        .await?;
+        self.send(&configuration).await?;
         match self.receive().await? {
             Event::Configured {} => Ok(()),
             Event::Failed { reason, .. } => Err(failed(reason)),
@@ -210,47 +229,6 @@ impl Process {
         }
     }
 
-    #[tracing::instrument(name = "connector_scan", skip_all)]
-    pub(crate) async fn scan(
-        &mut self,
-        sessions: Option<BTreeSet<String>>,
-    ) -> Result<Discovery, ScanError> {
-        let request_id = self.next_request().map_err(ScanError::Connector)?;
-        self.send(&Request::Scan {
-            request_id,
-            sessions,
-        })
-        .await
-        .map_err(ScanError::Connector)?;
-        let mut keys = BTreeSet::new();
-        let mut sources = Vec::new();
-        loop {
-            match self.receive().await.map_err(ScanError::Connector)? {
-                Event::Source {
-                    request_id: id,
-                    source,
-                } if id == request_id => {
-                    validate_source(&source).map_err(ScanError::Connector)?;
-                    if sources.len() == MAX_SOURCES || !keys.insert(source.key.clone()) {
-                        return Err(ScanError::Connector(protocol_error()));
-                    }
-                    sources.push(source);
-                }
-                Event::ScanFinished {
-                    request_id: id,
-                    complete,
-                } if id == request_id => {
-                    return Ok(Discovery { sources, complete });
-                }
-                Event::Failed {
-                    request_id: Some(id),
-                    reason,
-                } if id == request_id => return Err(ScanError::Discovery(failed(reason))),
-                _ => return Err(ScanError::Connector(protocol_error())),
-            }
-        }
-    }
-
     #[tracing::instrument(name = "connector_read_batch", skip_all, fields(sources = sources.len()))]
     pub async fn start_reads(
         &mut self,
@@ -307,6 +285,7 @@ impl Process {
     {
         let PendingRead { request_id, source } = read;
         let mut chat = None;
+        let mut inbox_problem = None;
         loop {
             match self.receive().await.map_err(ReadError::Connector)? {
                 Event::Chat {
@@ -326,6 +305,17 @@ impl Process {
                         .await
                         .map_err(ReadError::Staging)?;
                 }
+                Event::InboxReadProblem {
+                    request_id: id,
+                    reason,
+                } if id == request_id
+                    && self.mode == Mode::Inbox
+                    && chat.is_none()
+                    && inbox_problem.is_none()
+                    && reason.chars().count() <= 1024 =>
+                {
+                    inbox_problem = Some(reason);
+                }
                 Event::ReadFinished {
                     request_id: id,
                     source: observed,
@@ -337,6 +327,7 @@ impl Process {
                         || self.read_current
                             && observed.key == source.key
                             && (source.revision.is_empty() || !observed.revision.is_empty()))
+                    && (inbox_problem.is_none() || outcome == ReadOutcome::Incomplete)
                     && match outcome {
                         ReadOutcome::Complete => chat.is_some(),
                         ReadOutcome::Empty => chat.is_none(),
@@ -351,6 +342,7 @@ impl Process {
                             outcome,
                             malformed_records,
                             first_record_issue,
+                            inbox_problem,
                         },
                         staged,
                     ));

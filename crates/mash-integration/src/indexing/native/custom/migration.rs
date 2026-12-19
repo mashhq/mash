@@ -29,6 +29,8 @@ async fn native_postgres_pipe_takes_over_sdk_snapshot_and_append_sources_in_plac
     assert_eq!(fixture.index().await.unwrap().uploaded_sources, 2);
     let prior = fixture.snapshot().await;
     let prior_keys = fixture.checkpoints();
+    assert_legacy_checkpoint(&prior_keys, &snapshot);
+    assert_legacy_checkpoint(&prior_keys, &append);
 
     let config = fixture.paths.config.as_ref().unwrap();
     let original = fs::read_to_string(config).unwrap();
@@ -93,6 +95,21 @@ async fn native_postgres_pipe_takes_over_sdk_snapshot_and_append_sources_in_plac
     .unwrap();
     assert_eq!(fixture.index().await.unwrap().unchanged_sources, 3);
     fixture.cleanup().await;
+}
+
+fn assert_legacy_checkpoint(checkpoints: &std::collections::BTreeMap<String, Stamp>, path: &Path) {
+    let history = mash_ingest::HistorySource::file(path);
+    let source = mash_ingest::ingestion::Source::from_native(Provider::Custom, &history.identity);
+    let native = history.stamp().unwrap();
+    let expected = Stamp::from_native(Provider::Custom, &native).unwrap();
+    let actual = &checkpoints[&format!("custom:{}", source.key)];
+    assert_eq!(actual.size_bytes, expected.size_bytes);
+    assert_eq!(actual.modified_ns, expected.modified_ns);
+    assert_eq!(
+        actual.interpretation_version,
+        expected.interpretation_version
+    );
+    assert!(actual.fingerprint.ends_with(&expected.fingerprint));
 }
 
 fn write_package(package: &Path) {

@@ -579,21 +579,10 @@ mod tests {
     async fn changes_during_indexing_queue_a_sequential_followup() {
         let dir = tempfile::tempdir().unwrap();
         let config = dir.path().join("config.toml");
-        let root = dir.path().join("histories");
-        std::fs::create_dir(&root).unwrap();
-        std::fs::write(
-            &config,
-            toml::to_string(&toml::toml! {
-                version = 1
-                [providers.custom]
-                roots = [(root.to_str().unwrap())]
-            })
-            .unwrap(),
-        )
-        .unwrap();
+        std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
         let request = Request {
             paths: crate::core::Paths {
-                config: Some(config),
+                config: Some(config.clone()),
                 models_dir: Some(dir.path().join("models")),
             },
             operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
@@ -608,12 +597,18 @@ mod tests {
             || {
                 passes += 1;
                 let stop = stop.clone();
-                let source = root.join("new.jsonl");
+                let config = config.clone();
                 let current = passes;
                 let finished = finished.clone();
                 async move {
                     if current == 1 {
-                        std::fs::write(source, "changed while indexing").unwrap();
+                        // This mock refresh has no reader process. A change to
+                        // the node configuration exercises filesystem scheduling.
+                        std::fs::write(
+                            config,
+                            "version=1\nproviders={}\n# changed while indexing\n",
+                        )
+                        .unwrap();
                         tokio::time::sleep(Duration::from_millis(200)).await;
                         finished.lock().unwrap().push(Instant::now());
                     } else {

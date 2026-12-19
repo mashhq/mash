@@ -1,4 +1,4 @@
-use mash_ingest::discovery::{history_changed, watch_roots_for};
+use mash_ingest::discovery::{history_changed, inbox_changed, watch_roots_for};
 use mash_model::provider::Provider;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher, event::ModifyKind};
 use std::{
@@ -16,6 +16,7 @@ use std::{
 const WAIT: Duration = Duration::from_secs(10);
 
 pub(super) struct Subscription {
+    provider: Provider,
     roots: Vec<PathBuf>,
     watcher: RecommendedWatcher,
     registered: BTreeMap<PathBuf, RecursiveMode>,
@@ -72,8 +73,15 @@ impl Subscription {
         let (sender, changes) = mpsc::sync_channel(1);
         let renew = Arc::new(AtomicBool::new(false));
         let registered = registrations(&roots)?;
-        let watcher = attach(roots.clone(), &registered, sender.clone(), renew.clone())?;
+        let watcher = attach(
+            provider,
+            roots.clone(),
+            &registered,
+            sender.clone(),
+            renew.clone(),
+        )?;
         Ok(Self {
+            provider,
             roots,
             watcher,
             registered,
@@ -100,6 +108,7 @@ impl Subscription {
             return Ok(false);
         }
         let replacement = attach(
+            self.provider,
             self.roots.clone(),
             &next,
             self.sender.clone(),
@@ -112,11 +121,17 @@ impl Subscription {
 }
 
 fn attach(
+    provider: Provider,
     roots: Vec<PathBuf>,
     registered: &BTreeMap<PathBuf, RecursiveMode>,
     sender: SyncSender<()>,
     renew: Arc<AtomicBool>,
 ) -> io::Result<RecommendedWatcher> {
+    let matches_history = if provider == Provider::Custom {
+        inbox_changed
+    } else {
+        history_changed
+    };
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         if result.as_ref().map_or(true, |event| {
             event.need_rescan()
@@ -134,7 +149,7 @@ fn attach(
         }
         if result
             .as_ref()
-            .map_or(true, |event| history_changed(&roots, event))
+            .map_or(true, |event| matches_history(&roots, event))
         {
             let _ = sender.try_send(());
         }
