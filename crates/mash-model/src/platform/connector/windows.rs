@@ -87,7 +87,17 @@ fn spawn_native(
         }
     }
     if let Some(profile) = profile {
-        launch.app_container(profile);
+        // Windows locates the profile when creating the process, using the
+        // explicit environment block passed to CreateProcessW.
+        let local_app_data = std::env::var_os("LOCALAPPDATA").ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "LOCALAPPDATA is required to launch an AppContainer connector",
+            )
+        })?;
+        launch
+            .app_container(profile)
+            .env("LOCALAPPDATA", local_app_data);
     }
     launch
         .stdin(&child_input)
