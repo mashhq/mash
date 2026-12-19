@@ -3,8 +3,10 @@ use std::time::Duration;
 
 const SHELL: &str = "/bin/sh";
 const SHOW_LIMITS: &str = r#"
-ulimit -S -v
-ulimit -H -v
+if [ "$2" = linux ]; then
+    ulimit -S -v
+    ulimit -H -v
+fi
 ulimit -S -t
 ulimit -H -t
 ulimit -H -c
@@ -19,6 +21,7 @@ async fn the_connector_inherits_limits_before_its_first_command() {
             SHOW_LIMITS,
             "connector-fixture",
             "an argument; $(kept literally)",
+            std::env::consts::OS,
         ])
         .output()
         .await
@@ -26,20 +29,41 @@ async fn the_connector_inherits_limits_before_its_first_command() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
-        "4194304\n4194304\n1800\n1805\n0\nan argument; $(kept literally)\n"
+        if cfg!(target_os = "linux") {
+            "4194304\n4194304\n1800\n1805\n0\nan argument; $(kept literally)\n"
+        } else {
+            "1800\n1805\n0\nan argument; $(kept literally)\n"
+        }
     );
 }
 
 #[tokio::test]
 async fn a_connector_keeps_stricter_parent_limits() {
     let mut launch = command(Path::new(SHELL));
-    launch.args(["-c", SHOW_LIMITS, "connector-fixture", ""]);
+    launch.args([
+        "-c",
+        SHOW_LIMITS,
+        "connector-fixture",
+        "",
+        std::env::consts::OS,
+    ]);
     let launch = launch.as_std();
     let output = Command::new(SHELL)
         .args([
             "-c",
-            r#"ulimit -S -v 131072 && ulimit -H -v 131072 && ulimit -S -t 10 && ulimit -H -t 12 && exec "$@""#,
+            r#"
+set -e
+if [ "$1" = linux ]; then
+    ulimit -S -v 131072
+    ulimit -H -v 131072
+fi
+shift
+ulimit -S -t 10
+ulimit -H -t 12
+exec "$@"
+"#,
             "inherited-fixture",
+            std::env::consts::OS,
         ])
         .arg(launch.get_program())
         .args(launch.get_args())
@@ -49,7 +73,11 @@ async fn a_connector_keeps_stricter_parent_limits() {
     assert!(output.status.success());
     assert_eq!(
         String::from_utf8(output.stdout).unwrap(),
-        "131072\n131072\n10\n12\n0\n\n"
+        if cfg!(target_os = "linux") {
+            "131072\n131072\n10\n12\n0\n\n"
+        } else {
+            "10\n12\n0\n\n"
+        }
     );
 }
 
@@ -58,9 +86,10 @@ async fn the_os_terminates_a_connector_that_exhausts_its_cpu_limit() {
     let mut child = limited_command(
         Path::new(SHELL),
         Limits {
+            #[cfg(target_os = "linux")]
+            address_kib: Limits::DEFAULT.address_kib,
             cpu_soft_seconds: 1,
             cpu_hard_seconds: 2,
-            ..Limits::DEFAULT
         },
     )
     .args(["-c", "while :; do :; done"])

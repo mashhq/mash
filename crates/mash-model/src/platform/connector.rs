@@ -6,11 +6,15 @@ use std::{
 };
 use tokio::process::{ChildStdin, ChildStdout, Command};
 
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+mod group;
 mod sandbox;
 #[cfg(windows)]
 mod windows;
+#[cfg(target_os = "macos")]
+pub use group::Child;
 pub use sandbox::{Mounts, Sandbox};
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub use tokio::process::Child;
 #[cfg(windows)]
 pub use windows::Child;
@@ -26,7 +30,9 @@ pub struct Spawned {
 pub fn spawn(command: Command) -> io::Result<Spawned> {
     #[cfg(windows)]
     let (child, input, output) = windows::spawn(command)?;
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    let (child, input, output) = group::spawn(command)?;
+    #[cfg(not(any(windows, target_os = "macos")))]
     let (child, input, output) = {
         let mut command = command;
         let mut child = command.spawn()?;
@@ -47,9 +53,9 @@ pub fn spawn(command: Command) -> io::Result<Spawned> {
 /// A connector receives configuration through its pipe. Supply only the
 /// environment needed to locate its language runtime and local temporary files.
 pub fn command(program: &Path) -> Command {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let mut command = limited_command(program, Limits::DEFAULT);
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     let mut command = Command::new(program);
     command
         .env_clear()
@@ -74,7 +80,7 @@ pub fn command(program: &Path) -> Command {
 }
 
 pub fn exit_reason(status: ExitStatus) -> String {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         use std::os::unix::process::ExitStatusExt;
         if status.signal() == Some(rustix::process::Signal::XCPU.as_raw()) {
@@ -84,26 +90,28 @@ pub fn exit_reason(status: ExitStatus) -> String {
     format!("connector exited ({status})")
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[derive(Clone, Copy)]
 struct Limits {
+    #[cfg(target_os = "linux")]
     address_kib: u64,
     cpu_soft_seconds: u64,
     cpu_hard_seconds: u64,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 impl Limits {
     const DEFAULT: Self = Self {
+        #[cfg(target_os = "linux")]
         address_kib: 4 * 1024 * 1024,
         cpu_soft_seconds: 30 * 60,
         cpu_hard_seconds: 30 * 60 + 5,
     };
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn limited_command(program: &Path, limits: Limits) -> Command {
-    // Install both limits before exec, including for programs loaded through a
+    // Install the limits before exec, including for programs loaded through a
     // shebang. Keep any stricter inherited limit. The only script is this
     // constant, and the executable and its arguments remain positional data.
     const LAUNCH: &str = r#"
@@ -114,8 +122,10 @@ lower_limit() {
         ulimit "$1" "$2" "$3"
     fi
 }
-lower_limit -S -v "$1"
-lower_limit -H -v "$1"
+if [ -n "$1" ]; then
+    lower_limit -S -v "$1"
+    lower_limit -H -v "$1"
+fi
 lower_limit -S -t "$2"
 lower_limit -H -t "$3"
 lower_limit -S -c 0
@@ -124,14 +134,18 @@ shift 3
 exec "$@"
 "#;
     let mut command = Command::new("/bin/sh");
+    #[cfg(target_os = "linux")]
+    let address_kib = limits.address_kib.to_string();
+    #[cfg(target_os = "macos")]
+    let address_kib = "";
     command
         .args(["-c", LAUNCH, "mash-connector"])
-        .arg(limits.address_kib.to_string())
+        .arg(address_kib)
         .arg(limits.cpu_soft_seconds.to_string())
         .arg(limits.cpu_hard_seconds.to_string())
         .arg(program);
     command
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod tests;
