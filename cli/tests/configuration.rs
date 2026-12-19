@@ -30,9 +30,14 @@ fn legacy_provider_root_environment_variables_are_ignored() {
     std::fs::create_dir_all(&home).expect("home");
     std::fs::create_dir_all(&config_home).expect("config home");
     let injected = directory.path().join("injected");
+    std::fs::create_dir(&injected).expect("injected root");
     let output = mash_command()
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &config_home)
+        .env("XDG_DATA_HOME", directory.path().join("data-home"))
+        .env_remove("CLAUDE_CONFIG_DIR")
+        .env_remove("CODEX_HOME")
+        .env_remove("CURSOR_CONFIG_DIR")
         .env("MASH_CLAUDE_ROOTS", &injected)
         .env("MASH_CODEX_ROOTS", &injected)
         .env("MASH_OPENCODE_ROOTS", &injected)
@@ -75,18 +80,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
                 "ranking": "contextual-rerank",
                 "freshness_warnings": true
             }},
-            "providers": {
-                "claude-code": {"roots": [
-                    home.join(".claude/projects"),
-                    home.join(".config/claude/projects")
-                ]},
-                "codex": {"roots": [
-                    home.join(".codex/sessions"),
-                    home.join(".codex/thread_history_1.sqlite"),
-                    home.join(".local/share/codex/sessions"),
-                    home.join(".local/share/codex/thread_history_1.sqlite")
-                ]}
-            },
+            "providers": {},
             "index": {"since_days": 90}
         })
     );
