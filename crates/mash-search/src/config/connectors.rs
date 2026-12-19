@@ -10,6 +10,8 @@ use std::{
 pub struct ConfiguredConnector {
     pub package: PathBuf,
     pub roots: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runtime_paths: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legacy_inbox: Option<LegacyInbox>,
     #[serde(skip)]
@@ -63,6 +65,12 @@ pub(super) fn validate(connectors: &BTreeMap<String, ConfiguredConnector>) -> Re
             )));
         }
         validate_roots(&connector.roots, &format!("connector {id}"))?;
+        if !connector.runtime_paths.is_empty() {
+            validate_roots(
+                &connector.runtime_paths,
+                &format!("connector {id} runtime paths"),
+            )?;
+        }
         if let Some(inbox) = &connector.legacy_inbox {
             if !inbox.root.is_absolute() {
                 return Err(AppError::configuration(format!(

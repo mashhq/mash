@@ -72,7 +72,7 @@ fn package(path: &Path) {
             },
         ],
     );
-    launcher(path, "reference");
+    write_launcher(path, "reference", "/dev/null");
 }
 
 fn write_frames(path: &Path, events: impl IntoIterator<Item = Event>) {
@@ -85,10 +85,14 @@ fn write_frames(path: &Path, events: impl IntoIterator<Item = Event>) {
 }
 
 fn launcher(path: &Path, id: &str) {
+    write_launcher(path, id, r#""$base/requests""#);
+}
+
+fn write_launcher(path: &Path, id: &str, request_output: &str) {
     let launcher = path.join("reader");
     fs::write(
         &launcher,
-        "#!/bin/sh\nbase=$(dirname \"$0\")\ncat \"$base/frames\"\ncat >\"$base/requests\"\n",
+        format!("#!/bin/sh\nbase=$(dirname \"$0\")\ncat \"$base/frames\"\ncat >{request_output}\n"),
     )
     .unwrap();
     fs::set_permissions(launcher, fs::Permissions::from_mode(0o700)).unwrap();
@@ -150,6 +154,7 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
         crate::config::ConfiguredConnector {
             package: root.path().to_owned(),
             roots: vec![root.path().to_owned()],
+            runtime_paths: Vec::new(),
             legacy_inbox: None,
             signed: None,
         },
@@ -239,6 +244,7 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
             crate::config::ConfiguredConnector {
                 package,
                 roots: vec![root.path().to_owned()],
+                runtime_paths: Vec::new(),
                 legacy_inbox: None,
                 signed: None,
             },

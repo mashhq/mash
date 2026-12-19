@@ -58,6 +58,7 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
         crate::config::ConfiguredConnector {
             package: directory.to_owned(),
             roots: Vec::new(),
+            runtime_paths: Vec::new(),
             legacy_inbox: None,
             signed: None,
         },

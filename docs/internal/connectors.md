@@ -126,8 +126,12 @@ five CPU seconds if it keeps running. Stricter inherited limits take
 precedence. Connector health records a CPU-limit termination when the
 operating system reports it.
 
-Package signatures establish publisher and content identity. Enforcing
-approved roots, network access and limits across a process tree requires
-separate platform controls.
+Package signatures establish publisher and content identity. On Linux, Mash
+starts custom connector IDs with Bubblewrap in separate file, network and
+process namespaces. Its package, approved roots, explicit runtime paths and
+system runtime files are read-only. Scratch space is private and bounded.
+Runtime paths come from the node configuration. When a mount point changes
+identity, the watcher starts a child with the new mount. The six provider IDs
+and the legacy inbox importer use the ordinary host launch path.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.

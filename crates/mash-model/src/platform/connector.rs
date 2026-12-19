@@ -5,6 +5,9 @@ use std::{
 };
 use tokio::process::Command;
 
+mod sandbox;
+pub use sandbox::{Mounts, Sandbox};
+
 /// A connector receives configuration through its pipe. Supply only the
 /// environment needed to locate its language runtime and local temporary files.
 pub fn command(program: &Path) -> Command {

@@ -64,8 +64,16 @@ roots = ["/home/you/.my-agent/history"]
 ```
 
 Run `mash index --provider custom` and find the result with
-`mash list-chats --exporter my-agent`. Mash runs the configured executable
-with your local permissions. Reserve stdout for the protocol. Use
+`mash list-chats --exporter my-agent`. On Linux, custom connectors require
+`bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Mash
+mounts the package and history roots read-only and gives the connector a
+private network namespace. System binaries and libraries are available read-only.
+Use `runtime_paths` in the node's connector configuration to grant read-only
+access to specific extra files or directories, such as a Python environment
+or SDK checkout. The connector receives only `roots` as its history inputs.
+On macOS and Windows the executable runs with your local permissions.
+
+Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
 for attachments sent through the pipe.
 
@@ -103,7 +111,13 @@ configuration:
 [connectors.reference]
 package = "/home/you/connectors/reference"
 roots = ["/home/you/history.csv"]
+runtime_paths = ["/path/to/mash/exporter"]
 ```
+
+On Linux, point the virtual environment at an installed system Python 3.12
+or later, or add the managed Python installation directory to `runtime_paths`.
+If `.venv/bin/python` points through a version alias, use that alias in the path
+so the virtual environment can find it inside the sandbox.
 
 Keep the other histories already listed there. Then index and search:
 
@@ -143,6 +157,7 @@ In Mash's configuration, point the connector at a single Hermes profile:
 [connectors.hermes-engineer]
 package = "/home/you/connectors/hermes-engineer"
 roots = ["/home/you/.hermes/profiles/engineering"]
+runtime_paths = ["/path/to/mash/exporter"]
 ```
 
 Run `mash index --provider custom`, then list the chats with

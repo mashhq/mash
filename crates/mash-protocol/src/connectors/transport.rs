@@ -47,7 +47,7 @@ impl Process {
         ) && let Ok(Ok(status)) = timeout(Duration::from_millis(100), self.child.wait()).await
             && !status.success()
         {
-            return exit_error(status);
+            return exit_error(&self.mounts, status);
         }
         protocol_error()
     }
@@ -61,8 +61,15 @@ mod tests {
     #[tokio::test]
     async fn a_connector_that_dies_from_its_cpu_limit_reports_the_reason() {
         let arguments = [OsString::from("-c"), OsString::from(r#"kill -XCPU "$$""#)];
-        let Err(error) =
-            Process::start(Path::new("/bin/sh"), &arguments, Vec::new(), false, None).await
+        let Err(error) = Process::start(
+            Path::new("/bin/sh"),
+            &arguments,
+            Vec::new(),
+            false,
+            None,
+            mash_model::platform::connector::Mounts::default(),
+        )
+        .await
         else {
             panic!("a killed connector cannot complete its handshake");
         };
