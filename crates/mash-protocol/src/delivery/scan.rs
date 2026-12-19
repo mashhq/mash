@@ -69,20 +69,47 @@ pub struct Policy {
     pub parallel_reads: usize,
 }
 
+#[derive(Clone, Copy, Default)]
+pub struct Packages<'a> {
+    pub configured: Option<&'a BTreeMap<String, ConfiguredConnector>>,
+    pub include_custom: bool,
+}
+
+impl<'a> Packages<'a> {
+    fn get(self, id: &str) -> Option<&'a ConfiguredConnector> {
+        self.configured?.get(id)
+    }
+
+    fn custom(self) -> impl Iterator<Item = (&'a String, &'a ConfiguredConnector)> + Clone {
+        self.configured
+            .filter(|_| self.include_custom)
+            .into_iter()
+            .flatten()
+            .filter(|(id, _)| id.parse::<Provider>().is_err())
+    }
+}
+
 pub async fn run(
     config: &SharedConfig,
     directory: &Path,
     options: IndexOptions,
     policy: Policy,
-    connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
+    packages: Packages<'_>,
 ) -> Result<Summary, AppError> {
-    let bundled = crate::blocking(manifest::bundled).await?;
+    let bundled =
+        if options.providers.keys().any(|provider| {
+            *provider != Provider::Custom && packages.get(provider.as_str()).is_none()
+        }) {
+            crate::blocking(manifest::bundled).await?
+        } else {
+            Vec::new()
+        };
     run_scan(
         config,
         directory,
         options,
         policy,
-        connectors,
+        packages,
         &bundled,
         #[cfg(test)]
         false,
@@ -95,7 +122,7 @@ async fn run_scan(
     directory: &Path,
     mut options: IndexOptions,
     policy: Policy,
-    connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
+    packages: Packages<'_>,
     bundled: &[Connector],
     #[cfg(test)] legacy_fixture: bool,
 ) -> Result<Summary, AppError> {
@@ -103,20 +130,18 @@ async fn run_scan(
         directory,
         &mut options,
         bundled,
+        packages,
         #[cfg(test)]
         legacy_fixture,
     )
     .await?;
-    let active = connectors
-        .into_iter()
-        .flatten()
-        .filter(|(id, _)| controls.get(id).enabled);
+    let active = packages.custom().filter(|(id, _)| controls.get(id).enabled);
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
     let pass_count = options.providers.len() + active.clone().count();
-    let (isolated, migrated_inboxes) = prepare_custom(&queue.directory, connectors).await?;
+    let (isolated, migrated_inboxes) = prepare_custom(&queue.directory, packages).await?;
     let retired_inboxes: BTreeSet<_> = migrated_inboxes.keys().cloned().collect();
     // A delta left over from an interrupted pass is sent whole when this
     // pass reads its source: its checkpoint did not advance.
@@ -127,22 +152,20 @@ async fn run_scan(
     for (provider, roots) in options.providers {
         let authoritative =
             options.roots_are_authoritative && !(provider == Provider::Custom && isolated);
-        let scan = Scan {
-            id: identity()?,
-            cutoff,
-            recipe: recipe.clone(),
-            policy: policy.clone(),
-            batched: speaks_protocol_2(config),
-        };
+        let scan = new_scan(config, cutoff, &recipe, &policy)?;
         let legacy = provider == Provider::Custom;
         #[cfg(test)]
         let legacy = legacy || legacy_fixture;
         if !legacy {
-            let connector = manifest::required(bundled, provider.as_str())?;
+            let Some(connector) =
+                native_for_scan(provider, packages, bundled, &mut summary).await?
+            else {
+                continue;
+            };
             queue = Box::pin(process::run(
                 config,
                 queue,
-                connector,
+                &connector,
                 process::PassConfig {
                     roots,
                     authoritative,
@@ -188,13 +211,7 @@ async fn run_scan(
                 reach: &options.reach,
                 provider: Provider::Custom,
                 legacy_inbox: migrated_inboxes.get(&installed.id),
-                scan: Scan {
-                    id: identity()?,
-                    cutoff,
-                    recipe: recipe.clone(),
-                    policy: policy.clone(),
-                    batched: speaks_protocol_2(config),
-                },
+                scan: new_scan(config, cutoff, &recipe, &policy)?,
             },
             &mut summary,
         ))
@@ -203,10 +220,26 @@ async fn run_scan(
     completed(queue, summary, pass_count).await
 }
 
+fn new_scan(
+    config: &SharedConfig,
+    cutoff: Option<i64>,
+    recipe: &str,
+    policy: &Policy,
+) -> Result<Scan, AppError> {
+    Ok(Scan {
+        id: identity()?,
+        cutoff,
+        recipe: recipe.to_owned(),
+        policy: policy.clone(),
+        batched: speaks_protocol_2(config),
+    })
+}
+
 async fn prepare_readers(
     directory: &Path,
     options: &mut IndexOptions,
     bundled: &[Connector],
+    packages: Packages<'_>,
     #[cfg(test)] legacy_fixture: bool,
 ) -> Result<crate::connectors::control::Controls, AppError> {
     let path = directory.to_owned();
@@ -224,9 +257,24 @@ async fn prepare_readers(
         if legacy_fixture {
             continue;
         }
-        manifest::required(bundled, provider.as_str())?;
+        if packages.get(provider.as_str()).is_none() {
+            manifest::required(bundled, provider.as_str())?;
+        }
     }
     Ok(controls)
+}
+
+async fn native_for_scan(
+    provider: Provider,
+    packages: Packages<'_>,
+    bundled: &[Connector],
+    summary: &mut Summary,
+) -> Result<Option<Connector>, AppError> {
+    let id = provider.as_str();
+    if let Some(settings) = packages.get(id) {
+        return Ok(load_for_scan(id, settings, summary).await);
+    }
+    manifest::required(bundled, id).map(|connector| Some(connector.clone()))
 }
 
 async fn load_for_scan(
@@ -248,12 +296,11 @@ async fn load_for_scan(
 
 async fn prepare_custom(
     directory: &Path,
-    connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
+    packages: Packages<'_>,
 ) -> Result<(bool, BTreeMap<String, LegacyInbox>), AppError> {
-    let configured = connectors.is_some_and(|connectors| !connectors.is_empty());
-    let migrated = connectors
-        .into_iter()
-        .flatten()
+    let configured = packages.custom().next().is_some();
+    let migrated = packages
+        .custom()
         .filter_map(|(id, connector)| Some((id.clone(), connector.legacy_inbox.clone()?)))
         .collect();
     let directory = directory.to_owned();

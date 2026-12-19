@@ -1,0 +1,11 @@
+id = "codex"
+revision = 1
+
+[files."connectors.toml"]
+blake3 = "0d5b257d79cfa96bec0e010d1847df216ecdb4e2fe829d13c9149c8e24045699"
+bytes = 68
+
+[files."reader.exe"]
+blake3 = "e87b065684e1003950e1996781ed3cf0a6c88751726df8b9963694f204905b3d"
+bytes = 17
+executable = true

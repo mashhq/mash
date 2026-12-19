@@ -61,10 +61,15 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
                     .to_hex()
                     .to_string(),
             });
-        readers.insert(
-            id.clone(),
-            (connector.roots.clone(), error, package_release),
-        );
+        let roots = match id.parse::<Provider>() {
+            Ok(provider) => configuration
+                .providers
+                .get(&provider)
+                .cloned()
+                .unwrap_or_default(),
+            Err(_) => connector.roots.clone(),
+        };
+        readers.insert(id.clone(), (roots, error, package_release));
     }
     readers
         .into_iter()

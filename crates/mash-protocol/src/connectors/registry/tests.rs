@@ -80,3 +80,51 @@ fn install_and_update_require_the_pinned_publisher_and_intact_payload() {
     fs::write(current.package.join("connectors.toml"), "protocol = 1").unwrap();
     assert!(manifest::resolve(ID, &current).is_err());
 }
+
+#[test]
+fn a_shipped_reader_can_pin_an_independent_package_without_claiming_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let key = root.join("native.pub");
+    fs::write(&key, include_str!("fixtures/native.pub")).unwrap();
+    let queue = root.join("ingestion");
+    for (revision, release, signature) in [
+        (
+            1,
+            include_str!("fixtures/native-1.toml"),
+            include_str!("fixtures/native-1.toml.minisig"),
+        ),
+        (
+            2,
+            include_str!("fixtures/native-2.toml"),
+            include_str!("fixtures/native-2.toml.minisig"),
+        ),
+    ] {
+        let package = root.join(format!("native-{revision}"));
+        fs::create_dir(&package).unwrap();
+        fs::write(
+            package.join("connectors.toml"),
+            MANIFEST.replace(ID, "codex"),
+        )
+        .unwrap();
+        fs::write(package.join("reader.exe"), READER).unwrap();
+        fs::write(package.join("package.toml"), release).unwrap();
+        fs::write(package.join("package.toml.minisig"), signature).unwrap();
+        if revision == 1 {
+            assert!(install(&queue, &package, &key, vec![root.join("history")]).is_err());
+            assert_eq!(
+                install(&queue, &package, &key, Vec::new())
+                    .unwrap()
+                    .revision,
+                1
+            );
+        } else {
+            assert_eq!(update(&queue, "codex", &package).unwrap().revision, 2);
+        }
+    }
+    let registry = merge(&queue, BTreeMap::new()).unwrap();
+    let reader = &registry["codex"];
+    assert_eq!(reader.roots, Vec::<PathBuf>::new());
+    assert_eq!(reader.signed.as_ref().unwrap().revision, 2);
+    assert_eq!(manifest::resolve("codex", reader).unwrap().id, "codex");
+}

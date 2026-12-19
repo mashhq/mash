@@ -50,6 +50,11 @@ Mash verifies the package before activating it. An update keeps the same
 source folders and indexed history. A running watcher picks up the new
 revision on its next pass.
 
+To replace a shipped reader, install a package signed for its existing ID,
+such as `codex`. Omit `--root`. Mash uses the folders already configured for
+that provider and preserves its history identity. Once installed, update it
+with the same `mash connectors update` command.
+
 These flags apply to one run. To change the age limit for future indexing,
 [change the history range in Settings](dashboard-settings.md#change-the-history-range)
 or [edit the configuration file](configuration.md#choose-histories-and-an-age-limit).

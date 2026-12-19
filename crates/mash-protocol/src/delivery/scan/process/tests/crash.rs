@@ -43,7 +43,10 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
         &directory,
         options.clone(),
         policy.clone(),
-        Some(&connectors),
+        Packages {
+            configured: Some(&connectors),
+            include_custom: true,
+        },
         &bundled,
         false,
     )
@@ -65,7 +68,10 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
         &directory,
         options,
         policy,
-        Some(&connectors),
+        Packages {
+            configured: Some(&connectors),
+            include_custom: true,
+        },
         &bundled,
         false,
     )

@@ -9,7 +9,7 @@ IDs remain part of stored history and the public API.
 
 ## Signed packages
 
-A separately installed package has a `connectors.toml` declaring one custom
+A separately installed package has a `connectors.toml` declaring one
 connector and a `package.toml` declaring its ID, an increasing integer
 `revision`, and every payload file. Keys in `files` are relative paths with
 forward slashes. Each entry supplies `bytes` and the lowercase hexadecimal
@@ -24,6 +24,13 @@ installed reader. Updates require a higher signed revision for the same ID
 and key. Mash stages and verifies the files before updating the registry,
 then verifies installed files before it starts a child. Older revisions stay
 on disk so an in-flight child can finish using the files it started with.
+An installed package for an existing provider ID replaces that reader from
+the distribution. Its roots and canonical identity still come from the
+provider configuration. Custom connectors take their roots at installation.
+Use `bash tools/sign-connector-reader.sh READER_EXECUTABLE ID REVISION
+MINISIGN_KEY OUTPUT_DIRECTORY` to package one shipped reader from its built
+`mash-agent-connector` executable. The executable and package are specific
+to the target OS and architecture.
 
 ## Process and data boundaries
 

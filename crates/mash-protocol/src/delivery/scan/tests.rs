@@ -14,7 +14,16 @@ async fn run(
 ) -> Result<Summary, AppError> {
     // Keep exercising legacy capture helpers with the fixtures they were
     // written for. The application entry point always requires a package.
-    super::run_scan(config, directory, options, policy, None, &[], true).await
+    super::run_scan(
+        config,
+        directory,
+        options,
+        policy,
+        Packages::default(),
+        &[],
+        true,
+    )
+    .await
 }
 
 #[tokio::test]
@@ -40,9 +49,17 @@ async fn missing_reader_package_fails_before_opening_the_ingestion_queue() {
         reread: false,
         parallel_reads: 1,
     };
-    let error = super::run_scan(&config, &queue, options, policy, None, &[], false)
-        .await
-        .unwrap_err();
+    let error = super::run_scan(
+        &config,
+        &queue,
+        options,
+        policy,
+        Packages::default(),
+        &[],
+        false,
+    )
+    .await
+    .unwrap_err();
     assert!(
         error
             .error

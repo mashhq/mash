@@ -77,7 +77,7 @@ async fn run() -> Result<(), AppError> {
         reread: false,
         parallel_reads: parallel,
     };
-    let summary = scan::run(&config, queue, options, policy, None).await?;
+    let summary = scan::run(&config, queue, options, policy, scan::Packages::default()).await?;
     let elapsed = started.elapsed();
     let log = log.lock().map_err(|_| AppError::internal("log poisoned"))?;
     let mut commits = log.commits.clone();

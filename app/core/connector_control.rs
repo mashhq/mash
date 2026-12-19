@@ -23,10 +23,12 @@ pub async fn change(
     crate::blocking(move || {
         let mut configuration = config::load(paths.config.as_deref())?;
         load_packages(&mut configuration)?;
-        let configured = configuration.connectors.contains_key(&id)
-            || id.parse::<Provider>().is_ok_and(|provider| {
+        let configured = match id.parse::<Provider>() {
+            Ok(provider) => {
                 provider != Provider::Custom && configuration.providers.contains_key(&provider)
-            });
+            }
+            Err(_) => configuration.connectors.contains_key(&id),
+        };
         if !configured {
             return Err(AppError::configuration(
                 "connector has no configured source folders",
