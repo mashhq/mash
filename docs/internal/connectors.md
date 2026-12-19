@@ -76,6 +76,10 @@ span measures checkpoint planning. Within `connector_capture`,
 `ingestion_drain` covers delivery and acknowledgement, with an
 `ingestion_upload` span per attempt and a nested HTTP request span. The worker
 can parse later sources while the host delivers an earlier one.
+The HTTP trace ID connects that attempt to the server's admission, body decode
+and `service_ingestion` spans. The latter records the command kind and separates
+the machine lock, PostgreSQL transaction stages, and search coverage checks and
+publication. The spans omit source and message payloads.
 
 The shipped Claude Code and Codex readers can keep a disposable parse cache
 for append-only JSONL files. Mash gives them a private directory under the

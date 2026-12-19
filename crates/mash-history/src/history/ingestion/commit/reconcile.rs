@@ -10,6 +10,7 @@ use crate::{
 use mash_ingest::{NormalizedMessage, ingestion::Chat};
 use sqlx::{PgConnection, types::Json};
 
+#[tracing::instrument(name = "history_reconcile_chat", skip_all)]
 pub(super) async fn chat(
     connection: &mut PgConnection,
     identity: &Identity,

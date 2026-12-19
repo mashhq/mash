@@ -3,6 +3,7 @@ use super::{HistoryStore, database};
 use crate::{AppError, shared::server::Identity};
 use mash_ingest::ingestion::{Receipt, Upload};
 use sqlx::{PgConnection, types::Json};
+use tracing::Instrument as _;
 
 const MAX_TRANSACTION_ATTEMPTS: u8 = 8;
 
@@ -34,12 +35,17 @@ mod sources;
 mod tests;
 
 impl HistoryStore {
+    #[tracing::instrument(name = "history_ingest", skip_all)]
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
         let mut attempts = 0;
         loop {
             upload.validate()?;
             let mut transaction = self
                 .write_bulk(identity)
+                .instrument(tracing::info_span!(
+                    "history_ingest_begin",
+                    attempt = attempts + 1
+                ))
                 .await
                 .map_err(|error| phase(error, "admission", attempts + 1))?;
             attempts += 1;
@@ -49,7 +55,13 @@ impl HistoryStore {
                 }
                 accept(&mut transaction, identity, upload).await
             };
-            let receipt = match accepted.await {
+            let receipt = match accepted
+                .instrument(tracing::info_span!(
+                    "history_ingest_apply",
+                    attempt = attempts
+                ))
+                .await
+            {
                 Ok(receipt) => receipt,
                 Err(error) => {
                     // A deadlock may abort CommitSource's inner savepoint.
@@ -57,6 +69,10 @@ impl HistoryStore {
                     // the immutable command and its receipt checks.
                     transaction
                         .rollback()
+                        .instrument(tracing::info_span!(
+                            "history_ingest_rollback",
+                            attempt = attempts
+                        ))
                         .await
                         .map_err(database)
                         .map_err(|error| phase(error, "rollback", attempts))?;
@@ -81,6 +97,10 @@ impl HistoryStore {
             // Commit and transport errors have no automatic retry path.
             transaction
                 .commit()
+                .instrument(tracing::info_span!(
+                    "history_ingest_commit",
+                    attempt = attempts
+                ))
                 .await
                 .map_err(database)
                 .map_err(|error| phase(error, "commit", attempts))?;
