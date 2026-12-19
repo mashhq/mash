@@ -98,14 +98,14 @@ impl Process {
                 "connector executable must be an absolute path",
             ));
         }
-        let (command, scratch) = mounts
-            .command(program, args)
-            .map_err(|error| AppError::configuration(error.to_string()))?;
-        let Spawned {
-            child,
-            input,
-            output,
-        } = platform_process::spawn(command).map_err(|error| {
+        let (
+            Spawned {
+                child,
+                input,
+                output,
+            },
+            scratch,
+        ) = mounts.spawn(program, args).await.map_err(|error| {
             AppError::configuration(format!("could not start the installed connector: {error}"))
         })?;
         let mut process = Self {

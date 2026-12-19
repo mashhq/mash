@@ -1,4 +1,4 @@
-use super::grants::GrantTarget;
+use super::grants::{Access, FileIdentity, GrantTarget};
 use crate::{file_lock::FileLock, platform::durable};
 use std::{
     fs, io,
@@ -6,13 +6,13 @@ use std::{
 };
 use win_custody::AppContainerProfile;
 
-#[cfg(test)]
 mod journal;
 
 /// One `AppContainer` profile owned by a connector launch.
 pub(super) struct OwnedProfile {
     profile: Option<AppContainerProfile>,
     record: PathBuf,
+    coordination: PathBuf,
     lock: Option<FileLock>,
     targets: Vec<GrantTarget>,
 }
@@ -20,10 +20,14 @@ pub(super) struct OwnedProfile {
 impl OwnedProfile {
     #[cfg(test)]
     pub(super) fn create(root: &Path) -> io::Result<(Self, String)> {
+        Self::register(root, root)
+    }
+
+    pub(super) fn register(root: &Path, coordination: &Path) -> io::Result<(Self, String)> {
         durable::directory(root)?;
         // Serialize registration and recovery. Once registered, the per-profile
         // lock identifies the launch that still owns it.
-        let _admission = registration_lock(root)?;
+        let _admission = registration_lock(coordination)?;
         recover_abandoned(root)?;
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).map_err(io::Error::other)?;
@@ -52,6 +56,7 @@ impl OwnedProfile {
             Self {
                 profile: Some(profile),
                 record,
+                coordination: coordination.to_owned(),
                 lock: Some(lock),
                 targets: Vec::new(),
             },
@@ -61,16 +66,30 @@ impl OwnedProfile {
 
     #[cfg(test)]
     pub(super) fn grant_history(&mut self, path: &Path) -> io::Result<()> {
-        let _admission = registration_lock(self.record.parent().expect("profile directory"))?;
         let path = path.canonicalize()?;
-        let target = GrantTarget::open(&path)?;
+        self.grant(&path, FileIdentity::of(&path)?, Access::Read)
+    }
+
+    pub(super) fn grant(
+        &mut self,
+        path: &Path,
+        expected: FileIdentity,
+        access: Access,
+    ) -> io::Result<()> {
+        let _admission = registration_lock(&self.coordination)?;
+        let target = GrantTarget::open(path)?;
+        if target.identity()? != expected {
+            return Err(io::Error::other(
+                "connector grant target changed before launch",
+            ));
+        }
         let sid = self.get().sid_string()?;
-        journal::record(&self.record, path, target.identity()?)?;
+        journal::record(&self.record, path.to_owned(), expected)?;
         self.targets.push(target);
         self.targets
             .last()
             .expect("registered target")
-            .grant_read(&sid)
+            .grant(&sid, access)
     }
 
     pub(super) fn get(&self) -> &AppContainerProfile {
@@ -97,7 +116,7 @@ impl Drop for OwnedProfile {
 
 impl OwnedProfile {
     fn release_grants(&self, profile: &AppContainerProfile) -> io::Result<()> {
-        let _admission = registration_lock(self.record.parent().expect("profile directory"))?;
+        let _admission = registration_lock(&self.coordination)?;
         let sid = profile.sid_string()?;
         for target in self.targets.iter().rev() {
             target.revoke_read(&sid)?;
@@ -123,7 +142,6 @@ fn journal_path(record: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-#[cfg(test)]
 fn recover_abandoned(root: &Path) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;

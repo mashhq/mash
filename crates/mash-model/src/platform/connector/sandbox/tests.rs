@@ -55,7 +55,7 @@ with socket.socket() as connection:
     else:
         raise AssertionError("sandbox reached a listener on the host")
 "#;
-    let mounts = Sandbox::new(package.clone(), vec![runtime.clone()])
+    let mounts = Sandbox::new("fixture", package.clone(), vec![runtime.clone()])
         .mounts(std::slice::from_ref(&history))
         .unwrap();
     let host_cache = fixture.path().join("reader-cache");
@@ -92,7 +92,7 @@ with socket.socket() as connection:
 #[test]
 fn an_appearing_or_replaced_root_needs_a_new_mount() {
     let fixture = tempfile::tempdir().unwrap();
-    let sandbox = Sandbox::new(fixture.path().join("package"), Vec::new());
+    let sandbox = Sandbox::new("fixture", fixture.path().join("package"), Vec::new());
     let file = fixture.path().join("history.jsonl");
     let roots = std::slice::from_ref(&file);
     let absent = sandbox.mounts(roots).unwrap();
@@ -109,7 +109,7 @@ fn an_appearing_or_replaced_root_needs_a_new_mount() {
 #[tokio::test]
 async fn dropping_a_sandboxed_connector_stops_its_descendants() {
     let package = tempfile::tempdir().unwrap();
-    let mounts = Sandbox::new(package.path().to_owned(), Vec::new())
+    let mounts = Sandbox::new("fixture", package.path().to_owned(), Vec::new())
         .mounts(&[])
         .unwrap();
     let arguments = [

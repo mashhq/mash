@@ -49,6 +49,12 @@ pub fn spawn(command: Command) -> io::Result<Spawned> {
         let output = child.stdout.take();
         (child, input, output)
     };
+    with_pipes((child, input, output))
+}
+
+fn with_pipes(
+    (child, input, output): (Child, Option<PipeInput>, Option<PipeOutput>),
+) -> io::Result<Spawned> {
     let (Some(input), Some(output)) = (input, output) else {
         return Err(io::Error::other("connector process has no protocol pipes"));
     };
