@@ -199,6 +199,57 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
 }
 
 #[tokio::test]
+async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
+    let root = tempfile::tempdir().unwrap();
+    let reference = root.path().join("reference");
+    let broken = root.path().join("broken");
+    fs::create_dir(&reference).unwrap();
+    fs::create_dir(&broken).unwrap();
+    package(&reference);
+    fs::write(broken.join("connectors.toml"), "invalid manifest").unwrap();
+    let connectors = [("broken", broken), ("reference", reference)]
+        .into_iter()
+        .map(|(id, package)| {
+            (
+                id.to_owned(),
+                crate::config::ConfiguredConnector {
+                    package,
+                    roots: vec![root.path().to_owned()],
+                    legacy_inbox: None,
+                },
+            )
+        })
+        .collect();
+    let (config, _) = super::super::tests::recording_service(None, false).await;
+    let result = super::super::run(
+        &config,
+        &root.path().join("queue"),
+        IndexOptions {
+            providers: crate::provider::ProviderRoots::new(),
+            roots_are_authoritative: true,
+            since_days: None,
+            reach: Reach::Everything,
+        },
+        super::super::Policy {
+            attachments: crate::attachments::Configuration::default(),
+            redaction: crate::redaction::Policy::ON,
+            reread: false,
+            parallel_reads: 1,
+        },
+        Some(&connectors),
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.uploaded_sources, 1);
+    assert_eq!(result.incomplete_scans, 1);
+    assert_eq!(result.connector_failures[0].connector, "broken");
+    assert_eq!(
+        result.connector_failures[0].reason,
+        "invalid connector manifest"
+    );
+}
+
+#[tokio::test]
 async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
     let root = tempfile::tempdir().unwrap();
     launcher(root.path(), "claude-code");

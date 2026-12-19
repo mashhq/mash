@@ -197,14 +197,17 @@ pub(crate) fn watch_targets(
     }
     if reads_custom(provider) {
         for (id, configured) in &configuration.connectors {
-            planned.push(Spec {
-                connector: mash_protocol::connectors::manifest::configured(
-                    id,
-                    &configured.package,
-                )?,
-                roots: configured.roots.clone(),
-                authoritative: false,
-            });
+            // The index pass reports invalid packages and still runs the
+            // readers that could be loaded.
+            if let Ok(connector) =
+                mash_protocol::connectors::manifest::configured(id, &configured.package)
+            {
+                planned.push(Spec {
+                    connector,
+                    roots: configured.roots.clone(),
+                    authoritative: false,
+                });
+            }
         }
     }
     roots.sort();
