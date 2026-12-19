@@ -54,6 +54,36 @@ fn watch_targets_keep_a_healthy_connector_when_another_manifest_is_invalid() {
     assert_eq!(plan[0].connector.id, "healthy");
 }
 
+#[test]
+fn index_options_select_connector_ids_instead_of_provider_groups() {
+    let mut configuration = test_configuration(true, true, Some(90));
+    configuration.connectors.insert(
+        "my-agent".into(),
+        config::ConfiguredConnector {
+            package: configuration.path.with_file_name("package"),
+            roots: vec![configuration.path.with_file_name("history")],
+            runtime_paths: Vec::new(),
+            legacy_inbox: None,
+            signed: None,
+        },
+    );
+    let mut request = IndexRequest {
+        connector: vec!["codex".into(), "my-agent".into()],
+        ..IndexRequest::default()
+    };
+    let options = requested_index_options(&configuration, &request).unwrap();
+    assert_eq!(
+        options.providers.keys().copied().collect::<Vec<_>>(),
+        [Provider::Codex]
+    );
+    assert_eq!(
+        packages_for(&configuration, &request).only,
+        ["codex", "my-agent"]
+    );
+    request.connector.push("unknown".into());
+    assert!(requested_index_options(&configuration, &request).is_err());
+}
+
 fn test_configuration(
     claude_enabled: bool,
     codex_enabled: bool,

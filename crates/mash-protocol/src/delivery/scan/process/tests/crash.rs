@@ -47,6 +47,7 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
         Packages {
             configured: Some(&connectors),
             include_custom: true,
+            ..Packages::default()
         },
         &bundled,
         false,
@@ -72,6 +73,7 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
         Packages {
             configured: Some(&connectors),
             include_custom: true,
+            ..Packages::default()
         },
         &bundled,
         false,

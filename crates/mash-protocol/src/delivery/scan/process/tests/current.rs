@@ -79,6 +79,7 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
         Packages {
             configured: Some(&overrides),
             include_custom: true,
+            ..Packages::default()
         },
         &Catalog::default(),
         false,

@@ -40,6 +40,7 @@ pub enum Reading {
 pub struct IndexRequest {
     pub full: bool,
     pub provider: Vec<Provider>,
+    pub connector: Vec<String>,
     pub since_days: Option<u32>,
     pub all_history: bool,
     pub reading: Reading,

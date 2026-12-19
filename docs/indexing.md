@@ -25,6 +25,10 @@ mash index --provider codex
 The provider names are `claude-code`, `codex`, `opencode`, `copilot`, `cursor`
 and `antigravity`.
 
+To select installed readers by their IDs, use `mash index --connector ID`.
+Repeat `--connector` to select multiple readers. The same selection works
+with `mash index --watch`.
+
 Indexing uploads accepted history to your configured Mash service. Start the
 [Compose stack](local-search.md) first and check the command's final result for
 errors. Your original history files stay with their agents.
@@ -36,7 +40,7 @@ key through a channel you trust. Choose the folders it should read.
 
 ```sh
 mash connectors install ./connector-package --key ./publisher.pub --root /absolute/history/folder
-mash index --provider custom
+mash index --connector CONNECTOR_ID
 ```
 
 Check the installed connector in `mash status` or on the dashboard's **Agents**

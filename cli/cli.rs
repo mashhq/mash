@@ -275,6 +275,37 @@ mod tests {
     }
 
     #[test]
+    fn index_accepts_repeatable_connector_ids_for_the_watcher() {
+        let request = Cli::try_parse_from([
+            "mash",
+            "index",
+            "--watch",
+            "--connector",
+            "reference",
+            "--connector",
+            "codex",
+        ])
+        .unwrap()
+        .into_request()
+        .unwrap();
+        let Operation::Index(index) = request.operation else {
+            panic!("index request");
+        };
+        assert_eq!(index.connector, ["reference", "codex"]);
+        assert!(
+            Cli::try_parse_from([
+                "mash",
+                "index",
+                "--connector",
+                "codex",
+                "--provider",
+                "codex"
+            ])
+            .is_err()
+        );
+    }
+
+    #[test]
     fn cli_preserves_typed_request_ranking_without_inventing_defaults() {
         for (flag, expected) in [
             (None, None),
