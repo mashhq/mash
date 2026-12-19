@@ -169,18 +169,19 @@ async fn qdrant_ingestion_commits_history_before_views_and_retry_repairs() {
     .await
     .unwrap();
     let uploads = fixture.uploads(2, "second");
-    // Stage without canonical changes before injecting the publication failure.
+    // Stage without canonical changes before injecting the post-commit failure.
     ingest(&fixture.server, &fixture.identity, uploads[..3].to_vec())
         .await
         .unwrap();
     let interrupted = fixture
         .serve(fixture.store.clone())
         .with_views_interruption();
-    let committed = interrupted
-        .ingest(&fixture.identity, &uploads[3])
-        .await
-        .unwrap();
-    assert_eq!(committed.history_revision, 2);
+    assert!(
+        interrupted
+            .ingest(&fixture.identity, &uploads[3])
+            .await
+            .is_err()
+    );
     assert_eq!(
         fixture
             .history
@@ -200,20 +201,9 @@ async fn qdrant_ingestion_commits_history_before_views_and_retry_repairs() {
             .iter()
             .all(|message| message.content.contains("second"))
     );
-    let error = interrupted
-        .search(&fixture.identity, fixture.query())
-        .await
-        .unwrap_err();
-    assert_eq!(error.error.message, protocol::SEARCH_INDEX_STALE);
-    let error = interrupted
-        .ingest(&fixture.identity, &uploads[4])
-        .await
-        .unwrap_err();
-    assert_eq!(error.error.message, "injected views certification failure");
     let server = reconnect(&fixture).await;
     assert!(!server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
-    let finish = server.ingest(&fixture.identity, &uploads[4]).await.unwrap();
-    assert_eq!(finish.history_revision, 2);
+    ingest(&server, &fixture.identity, uploads).await.unwrap();
     assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
     let results = server
         .search(&fixture.identity, fixture.query())

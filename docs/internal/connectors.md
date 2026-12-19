@@ -205,9 +205,10 @@ the platform's connector sandbox where available.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.
 
-The lexical-only fixture creates 24 Codex chats with 12,000 messages. It
-measures first index, a no-change pass and a one-message append, and verifies
-history and lexical search after each write. Configure
+The lexical-only fixtures create 12,000 Codex messages in either 24 or 96
+chats. They measure first index, a no-change pass and a one-message append,
+and verify history and lexical search after each write. Compare them to
+measure how per-chat work scales at the same message count. Configure
 [disposable PostgreSQL and Qdrant](verification.md#postgresql-and-qdrant-service-acceptance)
 before running it. On Xenia, run the Cargo commands through `agent-test`.
 
@@ -217,6 +218,8 @@ bash tools/stage-connector-readers.sh "${CARGO_TARGET_DIR:-target}/debug"
 cargo nextest run --locked -p mash-integration --lib --run-ignored ignored-only \
   --nocapture -E 'test(=indexing::native::backfill_measure::benchmark_cold_and_incremental_codex_index)'
 ```
+
+Add `_many_chats` to the test name for the 96-chat workload.
 
 Set `MASH_TRACE=1` for a separate diagnostic run. Use the same build profile
 and trace settings on both revisions when comparing elapsed times.

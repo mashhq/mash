@@ -10,10 +10,6 @@ use mash_ingest::{
 };
 use tracing::Instrument as _;
 
-// Make progress on search during a long scan without rebuilding the node's
-// search metadata for every committed source.
-const SCAN_REFRESH_INTERVAL: i64 = 32;
-
 impl Store {
     /// A replayed command reuses its durable receipt and repairs any unfinished
     /// search work. The node lock spans the canonical commit and index writes.
@@ -41,23 +37,22 @@ impl Store {
             self.events.announce_all(identity, revision, false);
         }
         let coverage = head.as_ref().and_then(|head| head.source_coverage.as_ref());
-        // A pending head cannot serve search. Publish committed sources in
-        // groups to amortize node-wide work and limit what the final request
-        // has to build. FinishScan still checks certification, and replays
-        // repair a publication that failed after its canonical commit.
+        // Opening a scan, staging data and observing unchanged sources leave
+        // the projection input alone. The pending head gates search readiness.
+        // Replays still repair a prior publication that may have failed after commit.
         if origin == ReceiptOrigin::Accepted
+            && revision == before
             && coverage.is_some_and(|source| source.completeness == Completeness::Pending)
-            && match upload.command {
-                Command::CommitSource { .. } => revision % SCAN_REFRESH_INTERVAL != 0,
+            && matches!(
+                upload.command,
                 Command::StartScan { .. }
-                | Command::ObserveSource { .. }
-                | Command::ObserveSources { .. }
-                | Command::BeginSource { .. }
-                | Command::AppendMessages { .. }
-                | Command::AppendAttachment { .. }
-                | Command::AppendLineage { .. } => revision == before,
-                _ => false,
-            }
+                    | Command::ObserveSource { .. }
+                    | Command::ObserveSources { .. }
+                    | Command::BeginSource { .. }
+                    | Command::AppendMessages { .. }
+                    | Command::AppendAttachment { .. }
+                    | Command::AppendLineage { .. }
+            )
         {
             return Ok(receipt);
         }

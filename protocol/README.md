@@ -584,12 +584,12 @@ already stand for that comparison, and making versions per agent changed no
 model. A one-agent change starts with only that agent's sources stale, one of
 the initial states the model checks.
 
-`ObserveSources` (protocol 2) carries a bounded batch of unchanged sources.
+`ObserveSources` (protocol 2) carries up to 1024 unchanged sources.
 `scans::observe_batch` checks the active scan and joins the supplied keys and
 stamps to committed contributions inside the command's one `Apply` transaction.
-Every source is seen, or a mismatch fails the whole command. It is a run of the model's
-validated observations taken without interleaving, so it adds no modeled
-step or state and allows fewer interleavings, not more; no model changes.
+Every source is seen, or a mismatch fails the whole command. The model
+represents this as consecutive validated observations with one transaction
+boundary. Its state and step definitions already cover that execution.
 The client queues a batch without a checkpoint, because a batch names only
 sources whose checkpoint already holds that stamp, and before `FinishScan` in
 the same durable queue, so the scan cannot finish before the batch applies.
@@ -607,12 +607,6 @@ its separately awaited Qdrant metadata write. `Current` maps to
 certificate to permit views. Complete and incomplete current-version sources
 permit certification. Pending and unverified sources do not. Canonical history
 reads remain available throughout these transitions.
-
-While a scan is pending, new source commits refresh the projection every 32
-canonical revisions. `FinishScan` still checks the final projection, and
-receipt replays can still repair unfinished work. The model already permits
-skipping preparation between source changes. The schedule leaves `Prepare`,
-`Stamp` and `Current` under the same eligibility checks.
 
 The model permits source changes between preparation and the Qdrant write.
 Its 72 bounded states cover two canonical revisions and the four source

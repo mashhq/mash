@@ -330,27 +330,32 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
 /// differs is refused whole, leaving none of its sources seen.
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one authoritative scan sequence checks the largest batch and its rollback"
+)]
 async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
     use mash_ingest::ingestion::{Observation, Source, Stamp};
     let (store, identity) = fixture("observation-batch").await;
-    let observed = |key: char, size| Observation {
+    let observed = |key: usize, size| Observation {
         source: Source {
             provider: Provider::Codex,
-            key: key.to_string().repeat(64),
+            key: format!("{key:064x}"),
         },
         stamp: Stamp {
             size_bytes: size,
             modified_ns: 100,
             fingerprint: "source".into(),
             interpretation_version: mash_ingest::certificate::interpretation_version(
-                Provider::ClaudeCode,
+                Provider::Codex,
             ),
         },
     };
-    let sources = [observed('a', 10), observed('b', 20)];
+    let limit = mash_ingest::ingestion::MAX_OBSERVATIONS;
+    let sources: Vec<_> = (0..limit).map(|key| observed(key, 10)).collect();
     let mut sequence = 0;
     apply(&store, &identity, &mut sequence, start("first")).await;
-    for kept in &sources {
+    for kept in &sources[..2] {
         apply(
             &store,
             &identity,
@@ -368,6 +373,18 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
         complete: true,
     };
     apply(&store, &identity, &mut sequence, finish("first")).await;
+    // Seed the rest directly to exercise the protocol's largest batch
+    // without measuring a separate upload for each fixture source.
+    let stamp = &sources[0].stamp;
+    let keys: Vec<_> = sources[2..]
+        .iter()
+        .map(|row| row.source.key.as_str())
+        .collect();
+    sqlx::query("INSERT INTO mash.source_contributions(group_id,node_id,provider,source_key,stamp,modified_ns,interpretation_version)
+                 SELECT $1,$2,'codex',key,$3,$4,$5 FROM unnest($6::text[]) AS keys(key)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(sqlx::types::Json(stamp))
+        .bind(stamp.modified_ns).bind(i64::from(stamp.interpretation_version)).bind(keys)
+        .execute(&store.pool).await.unwrap();
     apply(&store, &identity, &mut sequence, start("second")).await;
     let batch = |scan: &str, sources: Vec<Observation>| Command::ObserveSources {
         scan: scan.into(),
@@ -388,7 +405,7 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
         &store,
         &identity,
         &mut sequence,
-        batch("second", sources.to_vec()),
+        batch("second", sources.clone()),
     )
     .await;
     apply(&store, &identity, &mut sequence, finish("second")).await;
@@ -404,14 +421,16 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
         }
     };
     let contributions = "SELECT count(*) FROM mash.source_contributions WHERE group_id=$1";
-    assert_eq!(count(contributions).await, 2);
+    assert_eq!(count(contributions).await, i64::try_from(limit).unwrap());
     assert_eq!(
         count("SELECT count(*) FROM mash.source_rejections WHERE group_id=$1").await,
         0
     );
 
     apply(&store, &identity, &mut sequence, start("third")).await;
-    let changed = batch("third", vec![sources[0].clone(), observed('b', 21)]);
+    let mut changed = sources;
+    changed[limit - 1] = observed(limit - 1, 21);
+    let changed = batch("third", changed);
     sequence += 1;
     assert!(
         store
@@ -421,7 +440,7 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
     );
     let seen = "SELECT count(*) FROM mash.scan_sources WHERE group_id=$1 AND scan_id='third'";
     assert_eq!(count(seen).await, 0);
-    assert_eq!(count(contributions).await, 2);
+    assert_eq!(count(contributions).await, i64::try_from(limit).unwrap());
     sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)
