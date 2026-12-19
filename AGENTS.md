@@ -13,12 +13,14 @@ Use “Mash server”, “history database”, “search index” and machine fi
 product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 
-- Do not add provider traits, registries, compatibility
-  shims, alternate output modes, or a TUI. Portable canonical export/import
+- Keep connector discovery in the supervised process framework. Do not add
+  in-process provider plugins, alternate output modes, or a TUI. Portable canonical export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
 
-- Unsafe Rust is forbidden.
+- Unsafe Rust is forbidden except for the single Win32 call that configures
+  Windows connector Job Objects in `mash-model`. Keep that call behind a safe
+  interface and document its safety invariants.
 
 ## Find the applicable guide
 
@@ -33,7 +35,7 @@ From a repository-root session, open the relevant guides as you enter those area
 | `site/` | [Website](site/AGENTS.md) |
 | `desktop/` | [Desktop](desktop/AGENTS.md) |
 | `raycast/` | [Raycast](raycast/AGENTS.md) |
-| `crates/mash-ingest/`, `exporter/`, native history adapters | [History readers](crates/mash-ingest/AGENTS.md) |
+| `crates/mash-ingest/`, `connector-sdk/`, history connectors | [History readers](crates/mash-ingest/AGENTS.md) |
 | `crates/mash-history/`, migrations and canonical data | [PostgreSQL history](crates/mash-history/AGENTS.md) |
 | `crates/mash-server/`, HTTP/API, Insights, model gateway | [Mash service](crates/mash-server/AGENTS.md) |
 | `crates/mash-search/`, Qdrant and models | [Search](crates/mash-search/AGENTS.md) |

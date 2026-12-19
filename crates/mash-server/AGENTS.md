@@ -47,7 +47,7 @@ field an older client refuses). Raise the number only to branch on it; see
   on a period; measures, SQL, themes, clusters and saved reports are the
   evidence behind it (the tabs after it in the dashboard), and agents keep the
   question-answering tools (`/mash:analyze`, `query_analytics`).
-  Insights runs in the Rust service. The independent history exporter SDK
+  Insights runs in the Rust service. The independent history connector SDK
   stays separate. Preserve analytical behavior, saved reports and paid work.
   The authenticated `/v1/analytics/runtime` route serves analysis and report
   operations in the Mash server. The server checks chart hints (`ChartSpec`,

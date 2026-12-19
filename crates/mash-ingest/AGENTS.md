@@ -9,19 +9,14 @@ Read the root guide first. For durable history publishing and receipts, also rea
   systemd/launchd supervision for `index --watch`; local setup never installs it.
   Superseded long-lived
   runtimes refuse new writes; already admitted operations may finish.
-- Use concrete, enum-selected history adapters with typed input models. The
-  provider set includes Claude Code, Codex, OpenCode, GitHub Copilot, Cursor,
-  and Antigravity, plus one concrete `custom` inbox adapter for agent chats
-  exported by other agents. Its versioned Rust contract admits only normalized
-  chats and messages: atomic JSON snapshots or committed JSONL prefixes under
-  per-exporter folders in `~/.mash/inbox`. Keep exporter identities namespaced,
-  incomplete sources retained, and files, messages and diagnostics bounded.
-  The independent Python `mash.exporter` package writes this contract, using
-  Pydantic and filelock without depending on `mash-insights`;
-  Rust-generated schema and fixtures are tested from both languages. It is not
-  a service client, a daemon or a registry of third-party adapters. Non-agent
-  content remains outside the product boundary.
-  Read upstream application databases without writing to them; respect their
-  WAL files and session identities. Keep provider settings in the enum-keyed
-  collection shared by configuration, routing, watching, and ingestion. Do not
-  add provider traits, registries, plugin systems, or guessed format aliases.
+- Discover and configure readers through the supervised [process connector
+  framework](../../docs/internal/connectors.md). Distributions include Claude
+  Code, Codex, OpenCode, GitHub Copilot, Cursor and Antigravity. Use the same
+  manifests and wire protocol for every package. Keep provider-specific source
+  parsing and watch logic in the connector programs. Preserve the six historical
+  provider IDs and existing source identities at the canonical boundary.
+- Read upstream application databases without writing to them. Respect their
+  WAL files and session identities. Mash owns canonical identity, masking,
+  checkpoints, mutations and publication. Keep the existing custom inbox and
+  Python `mash.connector` working through upgrades. Non-agent content remains
+  outside the product boundary.

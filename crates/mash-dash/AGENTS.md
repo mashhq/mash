@@ -2,6 +2,13 @@
 
 Read the root guide first. The [dashboard frontend](../../dashboard/AGENTS.md) owns rendering and the [Mash service](../mash-server/AGENTS.md) owns model requests and annotations.
 
+Connector controls apply to configured reader IDs. Enable, disable and restart
+use the generation the page read and preserve checkpoints and history. The
+dashboard can activate only reviewed signed packages staged by the operator
+under the node's `connector-inbox`. Requests identify the package and its review.
+Updates use the registry's pinned publisher. Require sign-in and the request's
+own origin for both endpoints. Beyond loopback require a services configuration.
+
 Fleet management is developer tooling only: keep the canonical
 `tools/fleet.sh` Ansible workflow and its private inventory under development
 tooling. Do not ship fleet configuration, multi-machine controls or fleet API
