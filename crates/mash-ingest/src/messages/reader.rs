@@ -183,13 +183,25 @@ impl Records {
     }
 }
 
-pub fn records(path: &Path, offsets: Arc<[u64]>, length: u64) -> Result<Records, AppError> {
-    let file = File::open(path).map_err(AppError::io)?;
+pub fn records(
+    path: &Path,
+    offsets: Arc<[u64]>,
+    length: u64,
+    index: usize,
+) -> Result<Records, AppError> {
+    let mut file = File::open(path).map_err(AppError::io)?;
+    if index != 0 {
+        if file.metadata().map_err(AppError::io)?.len() != length {
+            return Err(invalid());
+        }
+        let start = offsets.get(index).copied().unwrap_or(length);
+        file.seek(SeekFrom::Start(start)).map_err(AppError::io)?;
+    }
     Ok(Records {
         reader: BufReader::new(file),
         offsets,
         length,
-        index: 0,
+        index,
     })
 }
 

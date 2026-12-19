@@ -82,6 +82,31 @@ fn staged_messages_have_independent_repeatable_reads_and_owned_cleanup() {
 }
 
 #[test]
+fn suffix_reads_preserve_record_boundaries_and_check_the_staged_length() {
+    let rows = fixtures();
+    let inline = Messages::stage(rows.clone()).unwrap();
+    let staged = staged();
+    for messages in [&inline, &staged] {
+        for start in 0..=rows.len() {
+            let suffix = messages
+                .rows_from(start)
+                .unwrap()
+                .map(|row| row.unwrap().into_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(suffix, &rows[start..]);
+        }
+        assert!(messages.rows_from(rows.len() + 1).is_err());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path(&staged))
+        .unwrap()
+        .set_len(0)
+        .unwrap();
+    assert!(staged.rows_from(rows.len()).is_err());
+}
+
+#[test]
 fn truncated_corrupt_extra_and_missing_scratch_data_fail_explicitly() {
     for bytes in [b"".as_slice(), b"{broken", b"{}"] {
         let messages = staged();
