@@ -1,13 +1,11 @@
+use std::{fs::File, io, os::windows::io::AsRawHandle as _};
+#[cfg(test)]
 use std::{
-    fs::File,
-    io,
-    os::windows::{
-        fs::{MetadataExt as _, OpenOptionsExt as _},
-        io::AsRawHandle as _,
-    },
+    os::windows::fs::{MetadataExt as _, OpenOptionsExt as _},
     path::Path,
 };
 use windows_acl::acl::{ACL, AceType};
+#[cfg(test)]
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
     FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, READ_CONTROL, WRITE_DAC,
@@ -17,10 +15,12 @@ use windows_sys::Win32::Storage::FileSystem::{
 /// could find a different object after a rename or a reparse point change.
 pub(super) struct GrantTarget {
     file: File,
+    #[cfg(test)]
     inherit: bool,
 }
 
 impl GrantTarget {
+    #[cfg(test)]
     pub(super) fn open(path: &Path) -> io::Result<Self> {
         let file = File::options()
             .access_mode(READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES)
@@ -41,6 +41,7 @@ impl GrantTarget {
         })
     }
 
+    #[cfg(test)]
     pub(super) fn grant_read(&self, sid: &str) -> io::Result<()> {
         let mut acl = self.acl()?;
         if acl.all().map_err(os_error)?.is_empty() {
@@ -72,6 +73,39 @@ impl GrantTarget {
     fn acl(&self) -> io::Result<ACL> {
         ACL::from_file_handle(self.file.as_raw_handle().cast(), false).map_err(os_error)
     }
+
+    #[cfg(test)]
+    pub(super) fn identity(&self) -> io::Result<FileIdentity> {
+        let info = winapi_util::file::information(&self.file)?;
+        let created = info
+            .creation_time()
+            .filter(|_| info.file_index() != 0)
+            .ok_or_else(|| io::Error::other("could not identify the connector grant target"))?;
+        Ok(FileIdentity {
+            volume: info.volume_serial_number(),
+            index: info.file_index(),
+            created,
+        })
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_read(&self, sid: &str) -> io::Result<bool> {
+        let mut words = sid_words(sid)?;
+        let entries = self
+            .acl()?
+            .get(words.as_mut_ptr().cast(), Some(AceType::AccessAllow))
+            .map_err(os_error)?;
+        Ok(!entries.is_empty())
+    }
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct FileIdentity {
+    volume: u64,
+    index: u64,
+    created: u64,
 }
 
 fn os_error(value: u32) -> io::Error {

@@ -8,7 +8,6 @@ use std::{
 use tokio::process::Command;
 use win_custody::{Job, JobLimits, Launch, Process};
 
-#[cfg(test)]
 mod grants;
 mod pipes;
 mod profile;
