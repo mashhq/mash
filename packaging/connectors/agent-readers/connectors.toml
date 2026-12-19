@@ -62,4 +62,5 @@ history_roots = [
 
 [legacy_inbox]
 executable = "mash-agent-connector"
+arguments = ["legacy-inbox"]
 history_roots = [{ base = "home", path = ".mash/inbox" }]

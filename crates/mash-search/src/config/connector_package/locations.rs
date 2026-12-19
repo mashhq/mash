@@ -174,6 +174,22 @@ mod tests {
             detect_in(package(), &home, |_| Some(PathBuf::from("relative")))[&Provider::Codex],
             [default]
         );
+        let inbox = home.join(".mash/inbox");
+        fs::create_dir_all(&inbox).unwrap();
+        let migration = decode(
+            r#"protocol = 1
+[legacy_inbox]
+executable = "mash-agent-connector"
+arguments = ["legacy-inbox"]
+history_roots = [{ base = "home", path = ".mash/inbox" }]
+"#,
+        )
+        .unwrap();
+        let found = detect_in(vec![(directory.clone(), migration)], &home, |_| None);
+        assert_eq!(
+            found,
+            ProviderRoots::from([(Provider::Custom, vec![inbox])])
+        );
         fs::remove_file(directory.join(reader)).unwrap();
         assert!(detect_in(package(), &home, |_| None).is_empty());
     }

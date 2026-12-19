@@ -73,7 +73,7 @@ impl Catalog {
                     directory,
                     crate::provider::Provider::Custom.as_str().into(),
                     &inbox.executable,
-                    vec!["legacy-inbox".into()],
+                    inbox.arguments,
                 )
                 .map_err(|error| error.error.message)
             });

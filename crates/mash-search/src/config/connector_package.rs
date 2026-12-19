@@ -18,6 +18,7 @@ const MAX_PACKAGES: usize = 128;
 #[serde(deny_unknown_fields)]
 pub struct Package {
     protocol: u16,
+    #[serde(default)]
     pub connectors: Vec<Declaration>,
     pub legacy_inbox: Option<InboxReader>,
 }
@@ -26,6 +27,8 @@ pub struct Package {
 #[serde(deny_unknown_fields)]
 pub struct InboxReader {
     pub executable: PathBuf,
+    #[serde(default)]
+    pub arguments: Vec<String>,
     #[serde(default)]
     history_roots: Vec<locations::Root>,
 }
@@ -49,7 +52,9 @@ pub fn decode(contents: &str) -> Result<Package, AppError> {
             "connector protocol version does not match Mash",
         ));
     }
-    if !(1..=32).contains(&manifest.connectors.len()) {
+    if manifest.connectors.len() > 32
+        || (manifest.connectors.is_empty() && manifest.legacy_inbox.is_none())
+    {
         return Err(AppError::configuration(
             "invalid connector count in package",
         ));

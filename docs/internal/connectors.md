@@ -5,6 +5,9 @@ the host. The manifest declares each reader's executable and arguments and the
 package's protocol version. Node configuration supplies the history roots.
 Separately installed packages use the same process protocol. Existing provider
 IDs remain part of stored history and the public API.
+The distribution's legacy inbox migration reader uses the same executable
+and argument fields under `[legacy_inbox]`. A distribution may place that
+entry in a package of its own.
 [Issue #458](https://github.com/mashhq/mash/issues/458)
 
 ## Signed packages
