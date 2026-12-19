@@ -20,6 +20,8 @@ const PREFIX: &str = "release-";
 const MAX_BYTES: usize = 512 * 1024;
 const MAX_PACKAGES: usize = 128;
 
+pub mod staged;
+
 #[cfg(test)]
 mod tests;
 
@@ -39,7 +41,7 @@ struct Entry {
     roots: Vec<PathBuf>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Installed {
     pub id: String,
     pub revision: u32,
@@ -102,7 +104,20 @@ pub fn install(
 ) -> Result<Installed, AppError> {
     let key = signed::public_key(key_path)?;
     let release = signed::metadata(source, &key)?;
-    match release.id.parse::<Provider>() {
+    validate_roots(&release.id, &roots)?;
+    let store = queue.join(DIRECTORY);
+    let _lock = lock(&store)?;
+    let registry = read(&store)?;
+    if registry.packages.contains_key(&release.id) {
+        return Err(AppError::conflict(
+            "connector is already installed; use connectors update",
+        ));
+    }
+    activate(&store, source, &release.id, key, roots, registry, None)
+}
+
+fn validate_roots(id: &str, roots: &[PathBuf]) -> Result<(), AppError> {
+    match id.parse::<Provider>() {
         Ok(Provider::Custom) => {
             return Err(AppError::configuration("custom is a reserved connector ID"));
         }
@@ -122,20 +137,7 @@ pub fn install(
         }
         _ => {}
     }
-    let store = queue.join(DIRECTORY);
-    let _lock = lock(&store)?;
-    let registry = read(&store)?;
-    if registry.packages.contains_key(&release.id) {
-        return Err(AppError::conflict(
-            "connector is already installed; use connectors update",
-        ));
-    }
-    if registry.packages.len() >= MAX_PACKAGES {
-        return Err(AppError::configuration(
-            "too many installed connector packages",
-        ));
-    }
-    activate(&store, source, &release.id, key, roots, registry)
+    Ok(())
 }
 
 pub fn update(queue: &Path, id: &str, source: &Path) -> Result<Installed, AppError> {
@@ -153,6 +155,7 @@ pub fn update(queue: &Path, id: &str, source: &Path) -> Result<Installed, AppErr
         installed.publisher_key.clone(),
         installed.roots.clone(),
         registry,
+        None,
     )
 }
 
@@ -170,12 +173,23 @@ fn activate(
     publisher_key: String,
     roots: Vec<PathBuf>,
     mut registry: Registry,
+    reviewed_digest: Option<&str>,
 ) -> Result<Installed, AppError> {
+    if !registry.packages.contains_key(id) && registry.packages.len() >= MAX_PACKAGES {
+        return Err(AppError::configuration(
+            "too many installed connector packages",
+        ));
+    }
     let staged = tempfile::Builder::new()
         .prefix(PREFIX)
         .tempdir_in(store)
         .map_err(AppError::io)?;
     let (release, metadata_digest) = signed::stage(source, staged.path(), &publisher_key)?;
+    if reviewed_digest.is_some_and(|expected| expected != metadata_digest) {
+        return Err(AppError::conflict(
+            "staged package changed; review it again",
+        ));
+    }
     if release.id != id {
         return Err(AppError::configuration(
             "package declares a different connector ID",

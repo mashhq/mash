@@ -48,7 +48,15 @@ These controls keep history already indexed. From the terminal, use
 `mash connectors enable ID`, `mash connectors disable ID`, or
 `mash connectors restart ID`.
 Installed signed connectors also show their package revision and publisher key
-fingerprint. Install or update packages with [the connector CLI](indexing.md#install-a-signed-history-connector).
+fingerprint. For a dashboard install, place the signed package in a folder named
+for its connector ID under `connector-inbox`, next to this machine's
+`config.toml`. Include the publisher's trusted public key as `publisher.pub`.
+For a new custom connector, include `source-folders.toml` with a `roots` array
+of absolute history folders. Shipped readers take their folders from the node
+configuration. Use **Check again** on **Agents**, review the signed revision,
+publisher fingerprint, and folders under **Staged connector packages**, then
+choose **Install** or **Update**. Updates use the already pinned key and
+configured folders. [Install from the terminal](indexing.md#install-a-signed-history-connector).
 
 ## Set up Mash from the dashboard
 

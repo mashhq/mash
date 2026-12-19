@@ -1128,6 +1128,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/services/connector-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review staged signed connector packages on this machine. */
+        get: operations["getApiServicesConnectorPackages"];
+        put?: never;
+        /** Activate a reviewed signed connector package. */
+        post: operations["postApiServicesConnectorPackages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services/connectors": {
         parameters: {
             query?: never;
@@ -3338,6 +3356,16 @@ export interface components {
             /** Format: uint32 */
             generation: number;
         };
+        ConnectorOffer: {
+            id: string;
+            /** Format: uint32 */
+            installed_revision?: number | null;
+            publisher_fingerprint: string;
+            review: string;
+            /** Format: uint32 */
+            revision: number;
+            roots: string[];
+        };
         ConnectorPackageRelease: {
             publisher_fingerprint: string;
             /** Format: uint32 */
@@ -4811,6 +4839,12 @@ export interface components {
             id: string;
             node: string;
         };
+        Installed: {
+            id: string;
+            /** Format: uint32 */
+            revision: number;
+            roots: string[];
+        };
         Intent: "related-discussion" | "exact-mention";
         Interruptions: {
             /** Format: uint64 */
@@ -5338,6 +5372,15 @@ export interface components {
         Os: "macos" | "linux" | "windows";
         /** @description Where the chat got to. */
         Outcome: "done" | "partly" | "abandoned" | "blocked" | "unclear";
+        PackageOffers: {
+            editable: boolean;
+            packages: components["schemas"]["ConnectorOffer"][];
+            rejected: components["schemas"]["RejectedConnectorOffer"][];
+        };
+        PackageReview: {
+            id: string;
+            review: string;
+        };
         Page: {
             next_cursor?: components["schemas"]["Cursor"] | null;
             /** Format: uint */
@@ -6477,6 +6520,10 @@ export interface components {
         };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
+        RejectedConnectorOffer: {
+            id: string;
+            reason: string;
+        };
         /** @enum {string} */
         Relation: "supersedes" | "supports" | "contradicts";
         RepeatKind: "instruction" | "similar";
@@ -11492,6 +11539,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiServicesConnectorPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOffers"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServicesConnectorPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageReview"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Installed"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

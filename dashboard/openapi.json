@@ -6203,6 +6203,46 @@
         ],
         "type": "object"
       },
+      "ConnectorOffer": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "installed_revision": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "publisher_fingerprint": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "roots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "roots",
+          "publisher_fingerprint",
+          "review"
+        ],
+        "type": "object"
+      },
       "ConnectorPackageRelease": {
         "properties": {
           "publisher_fingerprint": {
@@ -10590,6 +10630,30 @@
         ],
         "type": "object"
       },
+      "Installed": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "roots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "roots"
+        ],
+        "type": "object"
+      },
       "Intent": {
         "oneOf": [
           {
@@ -12186,6 +12250,47 @@
             "type": "string"
           }
         ]
+      },
+      "PackageOffers": {
+        "properties": {
+          "editable": {
+            "type": "boolean"
+          },
+          "packages": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorOffer"
+            },
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedConnectorOffer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "packages",
+          "rejected",
+          "editable"
+        ],
+        "type": "object"
+      },
+      "PackageReview": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "review": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "review"
+        ],
+        "type": "object"
       },
       "Page": {
         "properties": {
@@ -15418,6 +15523,21 @@
           "on_open"
         ],
         "type": "string"
+      },
+      "RejectedConnectorOffer": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason"
+        ],
+        "type": "object"
       },
       "Relation": {
         "enum": [
@@ -25555,6 +25675,100 @@
           }
         },
         "summary": "Point Mashy at a model service and save its API key on this machine."
+      }
+    },
+    "/api/services/connector-packages": {
+      "get": {
+        "operationId": "getApiServicesConnectorPackages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageOffers"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Review staged signed connector packages on this machine."
+      },
+      "post": {
+        "operationId": "postApiServicesConnectorPackages",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackageReview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Installed"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Activate a reviewed signed connector package."
       }
     },
     "/api/services/connectors": {
