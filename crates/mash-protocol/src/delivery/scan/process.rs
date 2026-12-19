@@ -1,9 +1,6 @@
 //! Index history emitted by a shipped connector without reading its source in Mash.
 
-use super::{
-    Checkpoint, ConnectorFailure, Queue, Scan, Summary, capture, command, identity, observe,
-    progress,
-};
+use super::{Checkpoint, Queue, Scan, Summary, capture, command, identity, observe, progress};
 use crate::{
     AppError,
     config::{LegacyInbox, SharedConfig},
@@ -61,14 +58,14 @@ pub(super) async fn run(
             Ok(opened) => opened,
             Err(error) => {
                 summary.incomplete_scans += 1;
-                record_failure(summary, connector, error);
+                summary.record_connector_failure(&connector.id, error);
                 return Ok(queue);
             }
         };
     if sessions.is_some() && discovered.sources.is_empty() {
         if let Err(error) = lease.finish().await {
             summary.incomplete_scans += 1;
-            record_failure(summary, connector, error);
+            summary.record_connector_failure(&connector.id, error);
         }
         return Ok(queue);
     }
@@ -108,7 +105,7 @@ pub(super) async fn run(
             Err(ScanError::Connector(error)) => failure = Some(error),
             Err(ScanError::Discovery(error)) => {
                 complete = false;
-                record_failure(summary, connector, error);
+                summary.record_connector_failure(&connector.id, error);
             }
         }
     }
@@ -119,7 +116,7 @@ pub(super) async fn run(
     }
     if let Some(error) = failure {
         complete = false;
-        record_failure(summary, connector, error);
+        summary.record_connector_failure(&connector.id, error);
     }
     summary.incomplete_scans += u64::from(!complete);
     finish(config, queue, scan.id, observed, complete).await
@@ -155,18 +152,6 @@ async fn discover(
         return Err(error);
     }
     Ok((lease, discovered))
-}
-
-fn record_failure(summary: &mut Summary, connector: &Connector, error: AppError) {
-    let reason = error.error.message.clone();
-    tracing::warn!(connector = %connector.id, %reason, "connector scan interrupted");
-    summary.connector_failures.push(ConnectorFailure {
-        connector: connector.id.clone(),
-        reason,
-    });
-    if summary.first_connector_error.is_none() {
-        summary.first_connector_error = Some(error);
-    }
 }
 
 async fn finish(

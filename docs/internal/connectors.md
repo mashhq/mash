@@ -83,6 +83,8 @@ It reports the latest failure and applies minimum restart delays of one,
 two, four and eight seconds while other readers continue. Five failures
 within five minutes stop that reader until the watcher restarts or its
 connector specification changes. An interrupted scan stays incomplete.
+An invalid custom package is reported in the scan result while the other
+readers continue.
 
 Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately.
 

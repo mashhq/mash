@@ -1,5 +1,59 @@
 use super::*;
 
+#[test]
+fn watch_targets_keep_a_healthy_connector_when_another_manifest_is_invalid() {
+    let directory = tempfile::tempdir().unwrap();
+    let healthy = directory.path().join("healthy");
+    let broken = directory.path().join("broken");
+    std::fs::create_dir(&healthy).unwrap();
+    std::fs::create_dir(&broken).unwrap();
+    let executable = if cfg!(windows) {
+        "reader.exe"
+    } else {
+        "reader"
+    };
+    std::fs::write(healthy.join(executable), b"").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(
+            healthy.join(executable),
+            std::fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+    }
+    std::fs::write(
+        healthy.join("connectors.toml"),
+        format!("protocol = 1\n[[connectors]]\nid = 'healthy'\nexecutable = {executable:?}\n"),
+    )
+    .unwrap();
+    std::fs::write(broken.join("connectors.toml"), "invalid manifest").unwrap();
+    let configuration = directory.path().join("config.toml");
+    let root = directory.path();
+    std::fs::write(
+        &configuration,
+        format!(
+            "version = 1\nproviders = {{}}\n\
+             [connectors.healthy]\npackage = {healthy:?}\nroots = [{root:?}]\n\
+             [connectors.broken]\npackage = {broken:?}\nroots = [{root:?}]\n"
+        ),
+    )
+    .unwrap();
+    let (_, plan) = watch_targets(&Request {
+        paths: super::super::Paths {
+            config: Some(configuration),
+            ..Default::default()
+        },
+        operation: Operation::Index(IndexRequest {
+            provider: vec![Provider::Custom],
+            ..Default::default()
+        }),
+    })
+    .unwrap();
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].connector.id, "healthy");
+}
+
 fn test_configuration(
     claude_enabled: bool,
     codex_enabled: bool,

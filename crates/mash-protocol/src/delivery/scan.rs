@@ -46,6 +46,20 @@ pub struct ConnectorFailure {
     pub reason: String,
 }
 
+impl Summary {
+    fn record_connector_failure(&mut self, connector: &str, error: AppError) {
+        let reason = error.error.message.clone();
+        tracing::warn!(%connector, %reason, "connector scan interrupted");
+        self.connector_failures.push(ConnectorFailure {
+            connector: connector.to_owned(),
+            reason,
+        });
+        if self.first_connector_error.is_none() {
+            self.first_connector_error = Some(error);
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Policy {
     pub attachments: crate::attachments::Configuration,
@@ -158,9 +172,9 @@ async fn run_scan(
         .await?;
     }
     for (id, connector) in connectors.into_iter().flatten() {
-        let package = connector.package.clone();
-        let id = id.clone();
-        let installed = crate::blocking(move || manifest::configured(&id, &package)).await?;
+        let Some(installed) = load_for_scan(id, &connector.package, &mut summary).await else {
+            continue;
+        };
         queue = Box::pin(process::run(
             config,
             queue,
@@ -186,6 +200,19 @@ async fn run_scan(
         .await?;
     }
     completed(queue, summary, pass_count).await
+}
+
+async fn load_for_scan(id: &str, package: &Path, summary: &mut Summary) -> Option<Connector> {
+    let package = package.to_owned();
+    let requested = id.to_owned();
+    match crate::blocking(move || manifest::configured(&requested, &package)).await {
+        Ok(connector) => Some(connector),
+        Err(error) => {
+            summary.incomplete_scans += 1;
+            summary.record_connector_failure(id, error);
+            None
+        }
+    }
 }
 
 async fn prepare_custom(
