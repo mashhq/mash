@@ -230,7 +230,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
     // transaction commits. Reopening must still expose the previous state.
     let before = store.head(&identity).await.unwrap().unwrap();
     let mut transaction = store.write(&identity).await.unwrap();
-    let interrupted = super::accept(&mut transaction, &identity, &command)
+    let (interrupted, _) = super::accept(&mut transaction, &identity, &command)
         .await
         .unwrap();
     assert!(matches!(

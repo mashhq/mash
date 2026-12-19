@@ -26,6 +26,7 @@ mod head;
 mod supported;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
+pub(crate) use ingestion::ReceiptOrigin;
 mod interpretation;
 mod locks;
 mod model_requests;
