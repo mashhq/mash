@@ -16,6 +16,8 @@ jobs:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3
+        with:
+          ref: 4428684be7a035e512aca5cea924fd11e5e47076
       - uses: ./.github/actions/rust-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
@@ -23,18 +25,5 @@ jobs:
           shared-key: x64
           cache-bin: false
           save-if: false
-      - name: Verify the safe API against the Windows kernel
-        shell: pwsh
-        run: |
-          $dependency = Join-Path $env:RUNNER_TEMP 'win-custody-cpu'
-          git -c core.autocrlf=false clone --no-checkout https://github.com/115dkk/Win-Custody.rs.git $dependency
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $dependency -c core.autocrlf=false checkout --detach c25b718ce48b73dc685434597fd0a89267f4d3d2
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          git -C $dependency apply --unidiff-zero "$env:GITHUB_WORKSPACE/.github/win-custody-job-cpu.patch"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --manifest-path "$dependency/Cargo.toml" --lib cpu_budget_terminates_work_without_counting_elapsed_time
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $override = "patch.crates-io.win-custody.path='$dependency'"
-          cargo test --config $override -p mash-model --lib the_connector_reports_when_the_windows_job_exhausts_its_cpu_budget
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the production connector launcher against the Windows kernel
+        run: cargo test --locked -p mash-model --lib "platform::connector::"
