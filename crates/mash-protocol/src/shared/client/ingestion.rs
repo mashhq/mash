@@ -124,6 +124,7 @@ pub(crate) async fn drain_with(
     loop {
         let grouped = supports_batches(config);
         let (returned, pending) = crate::blocking(move || {
+            queue.commit_seal_group()?;
             let mut pending = if grouped {
                 queue.batch()?
             } else {

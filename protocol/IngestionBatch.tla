@@ -1,23 +1,28 @@
 ---------------------------- MODULE IngestionBatch ----------------------------
 EXTENDS Naturals
 
-\* Two independently sealed source commits, transmitted singly or together.
+\* Two source jobs, sealed and transmitted singly or together.
 \* Statement failure before PostgreSQL COMMIT leaves the old durable state.
 \* The local receipt transaction advances the whole returned prefix together.
-CONSTANT SplitBatch
+CONSTANT SplitBatch, SendBeforeSeal
 VARIABLE state
 vars == <<state>>
 
-Init == state = [sealed |-> 0, ack |-> 0, head |-> 0, sent |-> 0,
+Init == state = [staged |-> 0, sealed |-> 0, ack |-> 0, head |-> 0, sent |-> 0,
                  reply |-> 0, history |-> 0, atomic |-> TRUE, stable |-> FALSE]
 
+Stage ==
+    /\ state.staged < 2
+    /\ state' = [state EXCEPT !.staged = @ + 1]
+
 Seal ==
-    /\ state.sealed < 2
-    /\ state' = [state EXCEPT !.sealed = @ + 1]
+    /\ state.sealed < state.staged
+    /\ state' = [state EXCEPT !.sealed = state.staged]
 
 Send ==
-    /\ state.ack < state.sealed /\ state.sent = 0 /\ state.reply = 0
-    /\ \E last \in (state.ack + 1)..state.sealed:
+    /\ state.sent = 0 /\ state.reply = 0
+    /\ LET available == IF SendBeforeSeal THEN state.staged ELSE state.sealed
+       IN \E last \in (state.ack + 1)..available:
         state' = [state EXCEPT !.sent = last]
 
 Apply ==
@@ -38,18 +43,19 @@ Acknowledge ==
 
 Crash ==
     /\ ~state.stable
-    /\ state' = [state EXCEPT !.sent = 0, !.reply = 0]
+    /\ state' = [state EXCEPT !.sent = 0, !.reply = 0, !.staged = state.sealed]
 
 Stabilize ==
     /\ ~state.stable
     /\ state' = [state EXCEPT !.stable = TRUE]
 
 Done == state.ack = 2 /\ UNCHANGED vars
-Next == Seal \/ Send \/ Apply \/ Replay \/ Acknowledge \/ Crash \/ Stabilize \/ Done
+Next == Stage \/ Seal \/ Send \/ Apply \/ Replay \/ Acknowledge \/ Crash \/ Stabilize \/ Done
 Spec == Init /\ [][Next]_vars
-        /\ WF_vars(Seal) /\ WF_vars(Send) /\ WF_vars(Apply)
+        /\ WF_vars(Stage) /\ WF_vars(Seal) /\ WF_vars(Send) /\ WF_vars(Apply)
         /\ WF_vars(Replay) /\ WF_vars(Acknowledge)
 ReceiptAndHistoryAgree == state.ack <= state.head /\ state.head = state.history
+DurableBeforeSend == state.sent <= state.sealed /\ state.head <= state.sealed
 AtomicBatch == state.atomic
 EventuallyDelivered == state.stable ~> (state.ack = 2)
 =============================================================================

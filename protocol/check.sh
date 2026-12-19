@@ -210,6 +210,7 @@ for model in "${models[@]}"; do
             ;;
         IngestionBatch)
             check IngestionBatch IngestionBatchSplit AtomicBatch
+            check IngestionBatch IngestionBatchEarlySend DurableBeforeSend
             ;;
         SourceIngestion)
             check SourceIngestion SourceIngestionEarlyCheckpoint CheckpointHasReceipt

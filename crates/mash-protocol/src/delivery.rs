@@ -1,8 +1,8 @@
 //! Durable pending uploads and acknowledged source checkpoints.
 //!
 //! The queue is one SQLite database (`store`), owned by one ingestion
-//! client at a time through `writer.lock`. Sealing a job commits its
-//! immutable commands in one transaction. Acknowledging a request commits
+//! client at a time through `writer.lock`. Sealing one or more whole jobs
+//! commits their immutable commands before delivery. Acknowledging a request commits
 //! its receipts, deletes its commands and advances the checkpoints and
 //! bases of finished jobs, in one transaction. An interruption leaves
 //! the queue as its last commit: what was sent and not acknowledged is sent
@@ -255,6 +255,7 @@ impl Queue {
     }
 
     pub fn front(&self) -> Result<Option<Upload>, AppError> {
+        self.require_sealed()?;
         let sequence = self
             .delivery
             .acknowledged

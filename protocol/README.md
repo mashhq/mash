@@ -194,8 +194,9 @@ has no durable effect.
 
 The command and receipt types live in `crates/mash-ingest/src/ingestion.rs`.
 `Enqueue` and `Acknowledge` map to the client's upload queue, one SQLite
-database (`delivery/store.rs`). `Queue::seal` (`delivery/sealing.rs`) commits
-a job's commands in one transaction before any is sent. `Queue::acknowledge`
+database (`delivery/store.rs`). `Queue::seal` and `Queue::commit_seal_group`
+(`delivery/sealing.rs`) commit every job before any of its commands is sent.
+`Queue::acknowledge`
 (`delivery/acknowledging.rs`) records the receipt, deletes the acknowledged command and,
 with a job's last command, advances its source checkpoint in one
 transaction, which is the model's one `Acknowledge` action; earlier releases
@@ -206,9 +207,13 @@ and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
 
-`IngestionBatch` collapses each source to its final commit, with two sealed
-source jobs. The client can transmit either a single commit or a contiguous
-group. `Queue::acknowledge_sent` records all receipts in one SQLite transaction.
+`IngestionBatch` collapses each source to its final commit, with two source
+jobs. The client can stage and seal jobs independently or together. `Stage`
+adds a whole job under a SQLite savepoint. `Seal` commits the group.
+`Queue::front` and `Queue::batch` expose commands only after the commit.
+`IngestionBatchEarlySend` checks that exposing staged jobs violates
+`DurableBeforeSend`. The client can transmit either a single commit or a
+contiguous group. `Queue::acknowledge_sent` records all receipts in one SQLite transaction.
 After a crash, the queue retains either the entire unacknowledged request or
 the committed checkpoint prefix. Reopening can replay a shorter request. The
 receipt head abstracts the digest-bound receipts already covered by

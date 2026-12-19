@@ -164,7 +164,15 @@ async fn publish_source(
             if grouped && may_delta {
                 queue = drain(config, queue).await?;
             }
-            queue = enqueue(queue, scan, &job, Arc::clone(&snapshot), false).await?;
+            queue = enqueue(
+                queue,
+                scan,
+                &job,
+                Arc::clone(&snapshot),
+                false,
+                grouped && more_reads && !may_delta,
+            )
+            .await?;
             if grouped && more_reads && !may_delta {
                 let (returned, full) = crate::blocking(move || {
                     let full = queue.pending_batch_full()?;
@@ -180,7 +188,7 @@ async fn publish_source(
             if queue.take_rejected_delta().is_some() {
                 // Retry from the same verified snapshot. Another request on
                 // the pipe could race outstanding replies in this batch.
-                queue = enqueue(queue, scan, &job, snapshot, true).await?;
+                queue = enqueue(queue, scan, &job, snapshot, true, false).await?;
             }
             Outcome::Uploaded
         }
@@ -231,6 +239,7 @@ async fn enqueue(
     job: &Checkpoint,
     snapshot: Arc<capture::Snapshot>,
     whole: bool,
+    grouped: bool,
 ) -> Result<Queue, AppError> {
     let id = scan.id.clone();
     let policy = scan.policy.clone();
@@ -238,6 +247,9 @@ async fn enqueue(
     let stamp = job.stamp.clone();
     let deltas = scan.batched && !policy.reread && !whole;
     crate::blocking(move || {
+        if grouped {
+            queue.begin_seal_group()?;
+        }
         let base = deltas
             .then(|| queue.base(&snapshot.source))
             .flatten()

@@ -7,6 +7,7 @@ impl Queue {
     /// Keep a delta job separate from other jobs, even on queue recovery.
     #[tracing::instrument(name = "delivery_read_batch", skip_all)]
     pub(crate) fn batch(&self) -> Result<UploadBatch, AppError> {
+        self.require_sealed()?;
         let mut uploads = Vec::new();
         let mut statement = self
             .connection
