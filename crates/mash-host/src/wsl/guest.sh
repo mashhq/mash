@@ -26,24 +26,17 @@ case "$1" in
         ;;
     hold)
         # WSL stops the distribution once its last Windows invocation exits.
-        # Hold a single invocation open while the native owner or startup
-        # holds its lock, then let WSL stop the guest on its own schedule.
-        mkdir -p "$service_home"
+        # Stay attached to the native owner without taking its lifecycle locks.
         exec 8>"$service_home/wsl.lock"
-        if flock -n -E 75 8; then
-            idle=0
-            while [ "$idle" -lt 30 ]; do
-                busy=0
-                for lock in "$native/start.lock" "$native/owner.lock"; do
-                    if [ -f "$lock" ]; then
-                        status=0
-                        flock -n -E 75 "$lock" true || status=$?
-                        if [ "$status" -eq 75 ]; then busy=1; fi
-                    fi
-                done
-                if [ "$busy" -eq 1 ]; then idle=0; else idle=$((idle + 1)); fi
-                sleep 1
-            done
+        if flock -w 5 -E 75 8; then
+            # Only the top-level PID in the native owner's state, before
+            # the more deeply indented entries for its child processes.
+            pid=$(sed -n 's/^  "pid": \([0-9][0-9]*\),$/\1/p' "$native/state.json")
+            if [ -z "$pid" ]; then
+                echo "Cannot find the native Mash service owner in WSL 2." >&2
+                exit 1
+            fi
+            exec tail --pid="$pid" -f /dev/null
         else
             [ "$?" -eq 75 ]
         fi
