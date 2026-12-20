@@ -16581,7 +16581,7 @@
             "additionalProperties": false,
             "properties": {
               "accelerated": {
-                "description": "Rerank through a managed GPU worker. Windows defaults to\n`DirectML`. Apple Silicon can opt in to experimental Core ML.\nSearches use the CPU while the worker is unavailable.",
+                "description": "Rerank through a managed GPU worker. Windows prefers Windows ML,\nthen `DirectML`. Apple Silicon can opt in to experimental Core ML.\nSearches use the CPU while the worker is unavailable.",
                 "type": "boolean"
               },
               "backend": {

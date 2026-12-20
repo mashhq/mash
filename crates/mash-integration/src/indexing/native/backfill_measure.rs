@@ -1,4 +1,4 @@
-//! A repeatable, lexical-only Codex workload for comparing index passes.
+//! A repeatable Codex workload for comparing index passes.
 
 use super::{Fixture, Provider};
 use mash_app::shared::protocol;
@@ -103,11 +103,34 @@ async fn search(fixture: &Fixture, query: &str) -> bool {
 #[tokio::test]
 #[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
 async fn benchmark_cold_and_incremental_codex_index() {
+    benchmark(None).await;
+}
+
+#[tokio::test]
+#[ignore = "manual timing on disposable PostgreSQL and Qdrant with installed model assets"]
+async fn benchmark_dense_codex_backfill() {
+    let models = PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());
+    benchmark(Some(&models)).await;
+}
+
+async fn benchmark(models: Option<&Path>) {
     mash_search::observability::initialize();
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("sessions");
     let append_to = fixture_files(&root);
-    let fixture = Fixture::new(directory.path(), Provider::Codex, &root).await;
+    let fixture = if let Some(models) = models {
+        let service =
+            mash_server::test_support::Service::start_with_models(directory.path(), models).await;
+        Fixture::configured(
+            directory.path(),
+            Provider::Codex,
+            &root,
+            service,
+            Some(models),
+        )
+    } else {
+        Fixture::new(directory.path(), Provider::Codex, &root).await
+    };
     let cold = Instant::now();
     let result = fixture.index().await.unwrap();
     let cold_index_ms = cold.elapsed().as_millis();
@@ -125,6 +148,11 @@ async fn benchmark_cold_and_incremental_codex_index() {
     assert!(search(&fixture, FIRST_QUERY).await);
     let cold_search_ms = cold.elapsed().as_millis();
     assert_eq!(fixture.rows().await.len() as u64, CHATS * MESSAGES);
+    let cold_semantic_search_ms = if models.is_some() {
+        Some(semantic_search(&fixture).await)
+    } else {
+        None
+    };
 
     let noop = Instant::now();
     assert_eq!(fixture.index().await.unwrap().unchanged_sources, CHATS);
@@ -157,11 +185,43 @@ async fn benchmark_cold_and_incremental_codex_index() {
     let warm_search_ms = warm.elapsed().as_millis();
     assert_eq!(chats.len() as u64, CHATS);
     let report = json!({
-        "chats":CHATS,"initial_messages":CHATS * MESSAGES,
+        "chats":CHATS,"initial_messages":CHATS * MESSAGES,"dense":models.is_some(),
         "cold_index_ms":cold_index_ms,"cold_history_ms":cold_history_ms,"cold_search_ms":cold_search_ms,
+        "cold_semantic_search_ms":cold_semantic_search_ms,
         "noop_ms":noop_ms,
         "warm_index_ms":warm_index_ms,"warm_history_ms":warm_history_ms,"warm_search_ms":warm_search_ms,
     });
     println!("{report}");
     fixture.cleanup().await;
+}
+
+async fn semantic_search(fixture: &Fixture) -> u128 {
+    let started = Instant::now();
+    let mash_app::core::Response::Search(response) =
+        mash_app::core::execute(mash_app::core::Request {
+            paths: fixture.paths.clone(),
+            operation: mash_app::core::Operation::Search {
+                fusion: mash_app::views::config::FusionOverrides::default(),
+                ranking: None,
+                vector_search: None,
+                diagnostics: true,
+                query: "How do I reconcile the edited invoice with the import report?".into(),
+                intent: Some(mash_app::views::exact::Intent::RelatedDiscussion),
+                limit: Some(5),
+                offset: 0,
+                unit: Some(mash_app::search_results::SearchUnit::Messages),
+                filters: Box::default(),
+            },
+        })
+        .await
+        .unwrap()
+    else {
+        panic!("search response");
+    };
+    assert!(response.shared && response.shared_error.is_none());
+    assert!(matches!(
+        response.results,
+        mash_app::search_results::Results::Messages(ref hits) if !hits.is_empty()
+    ));
+    started.elapsed().as_millis()
 }

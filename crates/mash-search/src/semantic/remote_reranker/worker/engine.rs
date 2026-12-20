@@ -12,7 +12,7 @@ pub struct Engine {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     accelerated: Option<crate::semantic::coreml::reranker::Pool>,
     #[cfg(windows)]
-    accelerated: Option<fastembed::TextRerank>,
+    accelerated: Option<(fastembed::TextRerank, &'static str)>,
     _assets_lease: Option<mash_model::file_lock::FileLock>,
 }
 
@@ -35,10 +35,10 @@ impl Engine {
         // The same model the CPU runs, on the GPU. A machine without a
         // DirectX 12 card fails here, once.
         #[cfg(windows)]
-        let accelerated = match crate::semantic::directml::load_reranker(&assets) {
-            Ok(model) => Some(model),
+        let accelerated = match crate::semantic::windows_gpu::load_accelerated_reranker(&assets) {
+            Ok(model_and_engine) => Some(model_and_engine),
             Err(error) => {
-                tracing::warn!(reason = %error.error.message, "DirectML reranking is unavailable; this worker uses CPU");
+                tracing::warn!(reason = %error.error.message, "Windows GPU reranking is unavailable; this worker uses CPU");
                 None
             }
         };
@@ -59,20 +59,25 @@ impl Engine {
     /// Whether scores come from the GPU engine and not the CPU model.
     pub const fn accelerated(&self) -> bool {
         #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
-        if self.accelerated.is_some() {
-            return true;
+        {
+            self.accelerated.is_some()
         }
-        false
+        #[cfg(not(any(windows, all(target_os = "macos", target_arch = "aarch64"))))]
+        {
+            false
+        }
     }
 
     pub const fn name(&self) -> &'static str {
-        if !self.accelerated() {
-            "cpu"
-        } else if cfg!(windows) {
-            "directml"
-        } else {
-            "core-ml"
+        #[cfg(windows)]
+        if let Some((_, engine)) = &self.accelerated {
+            return engine;
         }
+        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+        if self.accelerated() {
+            return "core-ml";
+        }
+        "cpu"
     }
 
     pub fn scores(&mut self, query: &str, documents: &[&str]) -> Result<Vec<f32>, AppError> {
@@ -105,11 +110,11 @@ impl Engine {
             }
         }
         #[cfg(windows)]
-        if let Some(model) = &mut self.accelerated {
+        if let Some((model, engine)) = &mut self.accelerated {
             match model_scores(model, query, documents) {
                 Ok(scores) => return Ok(scores),
                 Err(error) => {
-                    tracing::warn!(reason = %error.error.message, "DirectML reranking failed; this worker now uses CPU");
+                    tracing::warn!(reason = %error.error.message, engine = *engine, "Windows GPU reranking failed; this worker now uses CPU");
                     // Do not retry a failing device on every batch.
                     self.accelerated = None;
                 }

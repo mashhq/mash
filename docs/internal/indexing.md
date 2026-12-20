@@ -108,8 +108,8 @@ quantized ONNX CPU model. After upgrading an existing Mac installation, rerun
 cache.
 
 Contextual reranking uses the FP32 ONNX model. Windows prefers its managed
-DirectML worker when it is ready. The CPU is the fallback and the default
-elsewhere. Local CPU reranking runs in batches of at most four candidates of
+GPU worker when it is ready, with Windows ML and then DirectML. The CPU is the
+fallback and the default elsewhere. Local CPU reranking runs in batches of at most four candidates of
 similar length and can load while retrieval runs. Search never downloads
 model assets.
 

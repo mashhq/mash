@@ -29,7 +29,7 @@ tempfile = "3.27.0"
 blake3 = "1.8.5"
 clap = { version = "4.6.1", features = ["derive"] }
 directories = "6.0.0"
-fastembed = { version = "6.0.1", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
+fastembed = { version = "=7.8.2", default-features = false, features = ["hf-hub-rustls-tls", "ort-download-binaries-rustls-tls"] }
 hf-hub = { version = "0.5.0", default-features = false, features = ["ureq", "rustls-tls"] }
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 prost = "0.14.4"
@@ -40,13 +40,20 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"
 walkdir = "2.5.0"
-tokenizers = { version = "0.22.2", default-features = false, features = ["onig"] }
+tokenizers = { version = "0.23.2", default-features = false, features = ["onig"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-ort = { version = "2.0.0-rc.13", default-features = false, features = ["coreml"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["coreml"] }
 
 [target.'cfg(windows)'.dependencies]
-ort = { version = "2.0.0-rc.13", default-features = false, features = ["directml"] }
+fastembed = { version = "=7.8.2", default-features = false, features = ["directml"] }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["directml"] }
+
+[target.'cfg(all(windows, target_arch = "x86_64", target_env = "msvc"))'.dependencies]
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["blocking"] }
+sha2 = "0.11"
+zip = { version = "=8.0.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [build-dependencies]
 cc = "1.2"
@@ -57,7 +64,7 @@ mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-ingest = { path = "../mash-ingest", features = ["test-support"] }
 tonic-prost = "0.14.9"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-ort = { version = "2.0.0-rc.13", default-features = false }
+ort = { version = "=2.0.0-rc.15", default-features = false }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 
 [lints.rust]

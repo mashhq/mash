@@ -5,8 +5,6 @@ mod analytical;
 mod cleanup_experiment;
 #[cfg(any(test, all(target_os = "macos", target_arch = "aarch64")))]
 mod coreml;
-#[cfg(windows)]
-mod directml;
 mod embeddings;
 pub use analytical::{chunks as analytical_chunks, cpu_vectors};
 mod models;
@@ -17,6 +15,10 @@ mod retrieval;
 pub mod test_embeddings;
 #[cfg(test)]
 mod tests;
+#[cfg(windows)]
+mod windows_gpu;
+#[cfg(windows)]
+mod windows_runtime;
 
 use fastembed::{EmbeddingModel, RerankerModel};
 

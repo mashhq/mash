@@ -34,8 +34,8 @@ without opening provider files.
 
 Search clients compute query embeddings and call the authenticated service.
 Candidate fusion and bounded reranking use the common application core.
-Windows tries its managed DirectML worker first. The CPU handles searches
-while the worker is unavailable and is the default elsewhere. Configured
+Windows tries its managed GPU worker first, with Windows ML and then DirectML.
+The CPU handles searches while the worker is unavailable and is the default elsewhere. Configured
 embedding or reranking workers use the existing authenticated, bounded
 inference contracts. Experimental Core ML reranking requires explicit
 configuration.

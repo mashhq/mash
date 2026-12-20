@@ -165,7 +165,7 @@ impl EmbeddingPool {
         // The GPU is chosen here, before any batch runs, and never mid-index.
         #[cfg(windows)]
         let fallback = if accelerated {
-            match super::directml::load(root) {
+            match super::windows_gpu::load(root) {
                 Ok(model) => {
                     return Ok(Self {
                         backend: EmbeddingPoolBackend::DirectMl(Box::new(model)),
@@ -210,7 +210,7 @@ impl EmbeddingPool {
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             EmbeddingPoolBackend::CoreMl(embedding) => embedding.embed(groups),
             #[cfg(windows)]
-            EmbeddingPoolBackend::DirectMl(model) => super::directml::embed(model, groups),
+            EmbeddingPoolBackend::DirectMl(model) => super::windows_gpu::embed(model, groups),
         }
     }
 }

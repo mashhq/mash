@@ -89,7 +89,7 @@ walkdir = "2.5.0"
 mash-ingest = { path = "crates/mash-ingest", features = ["test-support"] }
 tonic-prost = "0.14.9"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-ort = { version = "2.0.0-rc.13", default-features = false }
+ort = { version = "=2.0.0-rc.15", default-features = false }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 assert_cmd = "2.2.2"
 predicates = "3.1.4"

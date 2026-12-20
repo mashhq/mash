@@ -1,13 +1,8 @@
 //! Explicit model installation, asset validation, and cached search backends.
 use super::embeddings::EmbeddingPool;
-use super::{
-    EMBEDDING_MODEL, EMBEDDING_REPOSITORY, MARKER_NAME, RERANKER_MODEL, RERANKER_REPOSITORY,
-};
+use super::{EMBEDDING_MODEL, EMBEDDING_REPOSITORY, MARKER_NAME, RERANKER_MODEL};
 use crate::AppError;
-use fastembed::{
-    InitOptionsUserDefined, RerankInitOptionsUserDefined, TextEmbedding, TextRerank,
-    UserDefinedEmbeddingModel, UserDefinedRerankingModel,
-};
+use fastembed::TextEmbedding;
 use mash_model::file_lock::FileLock;
 use serde::Serialize;
 use std::fs;
@@ -20,9 +15,11 @@ mod downloads;
 mod generations;
 pub mod indexer;
 mod install;
+mod local;
 mod reranker;
 use assets::InstallMarker;
 pub(super) use assets::{leased_assets, read_model_file, read_tokenizer_files, snapshot};
+pub(super) use local::{load_local_embedding, load_reranker};
 
 pub struct Models {
     root: PathBuf,
@@ -271,27 +268,6 @@ impl Models {
     }
 }
 
-pub(super) fn load_reranker(root: &Path) -> Result<TextRerank, AppError> {
-    load_reranker_with_threads(root, None)
-}
-
-fn load_reranker_with_threads(root: &Path, threads: Option<usize>) -> Result<TextRerank, AppError> {
-    let reranker_snapshot = snapshot(root, RERANKER_REPOSITORY)?;
-    let reranker_info = TextRerank::get_model_info(&RERANKER_MODEL);
-    let reranker_model = UserDefinedRerankingModel::new(
-        reranker_snapshot.join(reranker_info.model_file),
-        read_tokenizer_files(&reranker_snapshot)?,
-    );
-    let reranker = TextRerank::try_new_from_user_defined(
-        reranker_model,
-        threads.map_or_else(RerankInitOptionsUserDefined::default, |threads| {
-            RerankInitOptionsUserDefined::default().with_intra_threads(threads)
-        }),
-    )
-    .map_err(|error| AppError::model(format!("failed to load reranking model: {error}")))?;
-    Ok(reranker)
-}
-
 impl Backend {
     fn download_and_load(root: &Path) -> Result<Self, AppError> {
         downloads::local(root)?;
@@ -450,36 +426,6 @@ impl Backend {
         let refs = windows.iter().map(AsRef::as_ref).collect::<Vec<_>>();
         self.rerank(query, &refs)
     }
-}
-
-pub(super) fn load_local_embedding(
-    root: &Path,
-    intra_threads: Option<usize>,
-) -> Result<TextEmbedding, AppError> {
-    let options = intra_threads.map_or_else(InitOptionsUserDefined::default, |threads| {
-        InitOptionsUserDefined::default().with_intra_threads(threads)
-    });
-    load_local_embedding_with_options(root, options)
-}
-
-fn load_local_embedding_with_options(
-    root: &Path,
-    options: InitOptionsUserDefined,
-) -> Result<TextEmbedding, AppError> {
-    let embedding_snapshot = snapshot(root, EMBEDDING_REPOSITORY)?;
-    let embedding_info = TextEmbedding::get_model_info(&EMBEDDING_MODEL)
-        .map_err(|error| AppError::model(format!("unknown embedding model: {error}")))?;
-    let mut embedding_model = UserDefinedEmbeddingModel::new(
-        read_model_file(&embedding_snapshot.join(&embedding_info.model_file))?,
-        read_tokenizer_files(&embedding_snapshot)?,
-    )
-    .with_quantization(TextEmbedding::get_quantization_mode(&EMBEDDING_MODEL));
-    embedding_model.pooling = TextEmbedding::get_default_pooling_method(&EMBEDDING_MODEL);
-    embedding_model
-        .output_key
-        .clone_from(&embedding_info.output_key);
-    TextEmbedding::try_new_from_user_defined(embedding_model, options)
-        .map_err(|error| AppError::model(format!("failed to load embedding model: {error}")))
 }
 
 pub(super) const fn coreml_embedding_enabled() -> bool {

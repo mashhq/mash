@@ -1,7 +1,6 @@
-use super::super::{
-    EMBEDDING_MODEL, RERANKER_MODEL, RERANKER_REPOSITORY, coreml_embedding_enabled,
-};
+use super::super::{EMBEDDING_MODEL, RERANKER_MODEL, coreml_embedding_enabled};
 use super::*;
+use crate::semantic::RERANKER_REPOSITORY;
 
 fn marker(root: &Path) -> InstallMarker {
     let path = root.join(RERANKER_REPOSITORY).join("refs/main");

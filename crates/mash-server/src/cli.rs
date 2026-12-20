@@ -74,9 +74,9 @@ struct Arguments {
     )]
     server_config: Option<PathBuf>,
     /// Experimental. Serve search reranking for this machine at this address, for example
-    /// 127.0.0.1:8000, instead of the shared index. Uses Core ML on Apple
-    /// Silicon, DirectML on Windows and the CPU elsewhere. It takes its token from
-    /// MASH_RERANKING_TOKEN. Point a node's [reranking] at
+    /// 127.0.0.1:8000, instead of the history service. Uses Core ML on Apple
+    /// Silicon, Windows ML or DirectML on supported Windows GPUs, and CPU
+    /// elsewhere. It takes its token from MASH_RERANKING_TOKEN. Point a node's [reranking] at
     /// http://ADDRESS/rerank.
     // Help text, shown as written.
     #[allow(clippy::doc_markdown)]

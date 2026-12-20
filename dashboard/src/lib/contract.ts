@@ -6819,8 +6819,8 @@ export interface components {
         RerankerFallback: "timeout" | "unavailable" | "invalid-response" | "credential-missing" | "recipe-mismatch" | "input-limit";
         Reranking: {
             /**
-             * @description Rerank through a managed GPU worker. Windows defaults to
-             *     `DirectML`. Apple Silicon can opt in to experimental Core ML.
+             * @description Rerank through a managed GPU worker. Windows prefers Windows ML,
+             *     then `DirectML`. Apple Silicon can opt in to experimental Core ML.
              *     Searches use the CPU while the worker is unavailable.
              */
             accelerated?: boolean;
