@@ -76,10 +76,7 @@ fn the_environment_decides_only_for_a_service_not_set_up_and_no_named_runtime() 
 #[test]
 fn native_is_refused_where_no_programs_are_pinned() {
     let windows = refused(Platform::Windows, Choice::Native, None, "");
-    assert!(
-        windows.contains("needs a container runtime on WSL 2 for now"),
-        "{windows}"
-    );
+    assert!(windows.contains("--runtime wsl"), "{windows}");
     // Asking for containers there is what `auto` does anyway.
     assert_eq!(
         chosen(Platform::Windows, Choice::Docker, None, ""),
@@ -88,6 +85,22 @@ fn native_is_refused_where_no_programs_are_pinned() {
             save: true
         }
     );
+}
+
+#[test]
+fn wsl_is_explicit_and_saved_on_windows() {
+    let windows = Platform::Windows;
+    let wsl = format!("{SET_UP}MASH_RUNTIME=wsl\n");
+    assert_eq!(chosen(windows, Choice::Wsl, None, ""), Selected::Wsl);
+    assert_eq!(
+        chosen(windows, Choice::Auto, Some("docker"), &wsl),
+        Selected::Wsl
+    );
+    assert!(refused(windows, Choice::Docker, None, &wsl).contains("was set up with WSL 2"));
+    assert!(
+        refused(windows, Choice::Wsl, None, SET_UP).contains("was set up with a container runtime")
+    );
+    assert!(refused(Platform::LinuxX86_64, Choice::Wsl, None, "").contains("requires Windows"));
 }
 
 #[test]

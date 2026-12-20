@@ -8,6 +8,32 @@ pub fn current_executable() -> Result<std::path::PathBuf, AppError> {
     std::env::current_exe().map_err(AppError::io)
 }
 
+/// Start a Windows process that keeps running after the caller exits.
+#[cfg(windows)]
+pub fn start_background(
+    executable: &Path,
+    arguments: &[OsString],
+    log: &Path,
+) -> Result<(), AppError> {
+    use std::os::windows::process::CommandExt;
+
+    let output = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log)
+        .map_err(AppError::io)?;
+    std::process::Command::new(executable)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(output.try_clone().map_err(AppError::io)?)
+        .stderr(output)
+        // CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+        .creation_flags(0x0000_0200 | 0x0800_0000)
+        .spawn()
+        .map_err(AppError::io)?;
+    Ok(())
+}
+
 /// Send one input and close stdin, then collect one bounded output. A timeout,
 /// rejected output, or dropped future terminates the child. No shell is used.
 pub async fn exchange(

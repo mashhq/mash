@@ -40,6 +40,8 @@ pub mod sizes;
 pub mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(windows)]
+mod wsl;
 pub use annotation::NodeAssistant;
 #[cfg(all(test, unix))]
 use containers::NEW_DATABASE;
@@ -133,7 +135,9 @@ impl Host {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum StartOutcome {
     /// Credentials were generated and the service started for the first time.
@@ -258,6 +262,13 @@ async fn begin(host: &Host, choice: Choice, again: &str) -> Result<StartResponse
                 "no service without containers on this system",
             ));
         }
+        #[cfg(windows)]
+        Selected::Wsl => {
+            let (outcome, settings) = wsl::start(host).await?;
+            (outcome, Runtime::Wsl, settings)
+        }
+        #[cfg(not(windows))]
+        Selected::Wsl => return Err(AppError::internal("WSL 2 requires Windows")),
         Selected::Containers { only, save } => {
             containers::start(host, only, save, again, began).await?
         }
@@ -295,6 +306,9 @@ fn native(host: &Host) -> bool {
 /// Where the history of the service set up here is, and what deletes it:
 /// `mash uninstall` says so, because it never deletes it.
 pub fn history_kept(host: &Host) -> String {
+    if selection::saved(&saved_settings(host)) == Some(Runtime::Wsl) {
+        return "The Mash service's history and credentials are in the Linux distribution selected for Mash. Unregistering that distribution deletes its data.".to_owned();
+    }
     #[cfg(unix)]
     if native(host) {
         return format!(
@@ -334,6 +348,10 @@ pub async fn lingering(host: &Host) -> Option<(String, &'static str)> {
 /// without containers: stop it and remove its registration and downloaded
 /// programs; its data directory and settings stay.
 pub async fn remove(host: &Host) -> Result<(), AppError> {
+    #[cfg(windows)]
+    if selection::saved(&saved_settings(host)) == Some(Runtime::Wsl) {
+        return wsl::stop(host).await;
+    }
     #[cfg(unix)]
     if native(host) {
         return native::remove(host).await;
@@ -357,7 +375,16 @@ pub async fn stop(host: &Host) -> Result<StopResponse, AppError> {
             directory: Some(host.directory.clone()),
         });
     }
-    containers::stop(host, selection::saved(&saved_settings(host))).await?;
+    let runtime = selection::saved(&saved_settings(host));
+    #[cfg(windows)]
+    if runtime == Some(Runtime::Wsl) {
+        wsl::stop(host).await?;
+        return Ok(StopResponse {
+            outcome: StopOutcome::Stopped,
+            directory: Some(host.directory.clone()),
+        });
+    }
+    containers::stop(host, runtime).await?;
     Ok(StopResponse {
         outcome: StopOutcome::Stopped,
         directory: Some(host.directory.clone()),

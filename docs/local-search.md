@@ -15,7 +15,7 @@ How the service runs depends on the computer:
 | Computer | A new service runs | Needs |
 | --- | --- | --- |
 | Linux (x86-64 or arm64), Apple-silicon macOS | [Without containers](#without-containers), as ordinary programs of your user | Nothing installed beforehand |
-| Windows | [In containers](#in-containers) | Docker or Podman with Compose, both on WSL 2 |
+| Windows | [In containers](#in-containers) by default, or in [WSL 2 without containers](#windows-with-wsl-2) | WSL 2, plus Docker or Podman with Compose for the default |
 
 Mash releases through 0.4 ran the service in containers everywhere. A
 service that one of them set up stays in containers after you upgrade:
@@ -31,7 +31,7 @@ the service: the dashboard never does.
 A terminal shows the step under way on one line that updates in place, with
 the time so far. Output that is not a terminal gets one line as each step
 ends, on standard error, and the JSON result's `elapsed_ms` is how long the
-start took and its `runtime` is `native`, `docker` or `podman`.
+start took and its `runtime` is `native`, `docker`, `podman`, or `wsl`.
 
 Run `mash services start` again whenever the service is stopped, and after
 upgrading Mash: it moves the service to the release of the `mash` you run and
@@ -178,9 +178,41 @@ not running. With Podman, install a Compose provider as well, such as the
 and Podman run on WSL 2:
 [turn it on first](installation.md#start-the-mash-service).
 
+## Windows with WSL 2
+
+The experimental WSL 2 runtime runs Mash Server, PostgreSQL and Qdrant as
+Linux processes. The Mash desktop app, CLI and agent readers still run on
+Windows and connect over Windows loopback.
+
+1. Enable WSL 2 and install a Linux distribution with a regular default
+   user and a home directory on the distribution's Linux filesystem. On
+   Ubuntu 24.04, install the `musl` package for the pinned PostgreSQL build.
+2. In that distribution, install the Linux release of Mash that matches
+   the Windows release. Use the Linux installer without `--setup` or
+   `--dashboard`, so it only installs the binaries in `~/.local/bin`.
+3. In Windows PowerShell, select the distribution by its name in
+   `wsl.exe --list --verbose` and start the service.
+
+   ```powershell
+   $env:MASH_WSL_DISTRO = 'Ubuntu-24.04'
+   mash services start --runtime wsl
+   ```
+
+Run `mash init` on Windows to connect. Mash saves your distribution and
+Linux user on first start. Later, use `mash services start` or
+`mash services stop` from Windows. Update the Linux binaries to match before
+starting with a new Windows release.
+
+The guest's `~/.mash/windows-service/.mash/service` holds the history and its
+credentials. Stopping or uninstalling Mash on Windows leaves those files
+and the distribution available. Back up your history before removing the
+distribution. If Windows cannot connect, check WSL localhost forwarding and
+port conflicts. For this runtime, change `MASH_PORT` in the guest service's
+`.env` file before restarting.
+
 ## A service keeps its runtime
 
-`--runtime` takes `auto` (the default), `native`, `docker` or `podman`. It
+`--runtime` takes `auto` (the default), `native`, `docker`, `podman`, or `wsl`. It
 decides only the first start. That start saves the runtime as `MASH_RUNTIME`
 in `~/.mash/service/.env`, and every later start uses it: the history lives
 in that runtime's storage, and Mash never switches or mixes runtimes by
@@ -192,9 +224,8 @@ itself.
 - Asking for a different runtime than the service has is refused, with
   nothing changed.
 - A service set up by Mash 0.4 or earlier is a container service and stays
-  one; `--runtime native` is refused for it.
-- `--runtime native` is refused on Windows, which needs a container runtime
-  on WSL 2 for now.
+  one.
+- On Windows, use `--runtime wsl` for the experimental WSL 2 option.
 - On an Intel Mac every runtime is refused: Mash supports
   [macOS on Apple silicon only](installation.md#start-the-mash-service).
 
