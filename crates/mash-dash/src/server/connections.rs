@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const LOCAL_REQUESTS_LIMIT: usize = 16;
-const LOCAL_REQUEST_LIFETIME: Duration = Duration::from_secs(10 * 60);
+const LOCAL_REQUEST_LIFETIME: Duration = Duration::from_mins(10);
 static REQUESTS: Mutex<Vec<LocalRequest>> = Mutex::new(Vec::new());
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {

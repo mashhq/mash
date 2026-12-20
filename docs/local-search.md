@@ -266,6 +266,19 @@ On each additional computer, open Mash Setup and choose **Connect to an existing
 server**. Enter its address and request approval from the server's operator.
 [Connect another computer](shared-index.md#join-and-review-each-computer)
 
+For a machine that your operator already registered, you can also configure
+the connection by hand. Set `MASH_NODE_TOKEN` to that machine's token in the
+environment where Mash runs, then add its server address, group and machine
+name to your configuration.
+
+```toml
+[server]
+api_url = "https://mash.example.internal:8787"
+group_id = "personal"
+node_id = "laptop"
+token_env = "MASH_NODE_TOKEN"
+```
+
 ## Check or restart the service
 
 Check the client connection with `mash status` or `mash doctor`. The latter

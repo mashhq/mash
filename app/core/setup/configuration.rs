@@ -4,6 +4,25 @@ use std::path::{Path, PathBuf};
 use super::InitPlan;
 use crate::AppError;
 
+/// Write setup choices on a blocking worker, checking the local service there.
+pub(super) async fn save(
+    path: PathBuf,
+    semantic: bool,
+    plan: Option<InitPlan>,
+    connecting_only: bool,
+) -> Result<(crate::provider::ProviderRoots, Option<PathBuf>), AppError> {
+    crate::blocking(move || {
+        write_configuration(
+            &path,
+            semantic,
+            plan.as_ref(),
+            super::local_service(),
+            connecting_only,
+        )
+    })
+    .await
+}
+
 /// `local` is the service `mash services start` runs on this computer, when it has
 /// set one up: a first configuration written without a plan connects to it.
 pub(super) fn write_configuration(

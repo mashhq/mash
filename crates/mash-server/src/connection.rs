@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use aide::axum::ApiRouter;
 use aide::axum::routing::{get, post_with};
+use aide::transform::TransformOperation;
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Extension, State};
@@ -29,19 +30,22 @@ pub(crate) struct Inbox(Arc<tokio::sync::Mutex<BTreeMap<String, Request>>>);
 
 pub(crate) fn routes() -> ApiRouter<App> {
     ApiRouter::new()
-        .api_route(
-            "/v1/connect/request",
-            post_with(start, |op| op.input::<Json<Start>>()),
-        )
+        .api_route("/v1/connect/request", post_with(start, json_input::<Start>))
         .api_route(
             "/v1/connect/status",
-            post_with(status, |op| op.input::<Json<Receipt>>()),
+            post_with(status, json_input::<Receipt>),
         )
         .api_route("/v1/admin/connections", get(pending))
         .api_route(
             "/v1/admin/connections/approve",
-            post_with(approve, |op| op.input::<Json<Approval>>()),
+            post_with(approve, json_input::<Approval>),
         )
+}
+
+fn json_input<T: schemars::JsonSchema>(
+    operation: TransformOperation<'_>,
+) -> TransformOperation<'_> {
+    operation.input::<Json<T>>()
 }
 
 fn not_offered() -> ApiError {

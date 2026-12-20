@@ -211,7 +211,7 @@ impl Service {
             topic_changes: Arc::default(),
             live: None,
             joins: Arc::new(tokio::sync::Semaphore::new(4)),
-            connections: Default::default(),
+            connections: super::connection::Inbox::default(),
             uploads: mutations.clone(),
             waiters: waiters.clone(),
             presence: presence::Presence::default(),
