@@ -184,12 +184,12 @@ pub(super) async fn start(host: &Host) -> Result<(StartOutcome, String), AppErro
     if let Some(existing) = setting(&previous, TOKEN) {
         check_identity(&wsl, host, user, existing).await?;
     }
+    let output = wsl.run(host, Some(user), "start", START).await?;
     process::start_background(
         &wsl.executable,
         &wsl.arguments(Some(user), "hold"),
         &host.directory.join("wsl.log"),
     )?;
-    let output = wsl.run(host, Some(user), "start", START).await?;
     let result: GuestStart = serde_json::from_str(&output)
         .map_err(|_| AppError::internal("WSL 2 did not report the native Mash service address"))?;
     let port = result

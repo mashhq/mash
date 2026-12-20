@@ -27,10 +27,16 @@ pub fn start_background(
         .stdin(Stdio::null())
         .stdout(output.try_clone().map_err(AppError::io)?)
         .stderr(output)
-        // CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
-        .creation_flags(0x0000_0200 | 0x0800_0000)
+        // CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW.
+        // A console-less child can still belong to a Windows OpenSSH session's
+        // job. The WSL invocation must outlive that job to keep the guest up.
+        .creation_flags(0x0000_0200 | 0x0100_0000 | 0x0800_0000)
         .spawn()
-        .map_err(AppError::io)?;
+        .map_err(|error| {
+            AppError::configuration(format!(
+                "The background process could not detach from this Windows session ({error}). Try a regular Windows terminal."
+            ))
+        })?;
     Ok(())
 }
 

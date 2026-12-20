@@ -200,8 +200,9 @@ Windows and connect over Windows loopback.
 
 Run `mash init` on Windows to connect. Mash saves your distribution and
 Linux user on first start. Later, use `mash services start` or
-`mash services stop` from Windows. Update the Linux binaries to match before
-starting with a new Windows release.
+`mash services stop` from Windows. Stop Mash before terminating its WSL
+distribution so PostgreSQL can finish shutting down. Update the Linux
+binaries to match before starting with a new Windows release.
 
 The guest's `~/.mash/windows-service/.mash/service` holds the history and its
 credentials. Stopping or uninstalling Mash on Windows leaves those files
