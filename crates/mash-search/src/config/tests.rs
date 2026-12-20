@@ -675,12 +675,35 @@ fn redaction_switches_default_on_and_reach_the_service() {
 }
 
 #[test]
+fn local_reranking_defaults_to_directml_on_windows_and_honors_opt_out() {
+    let prefix = "version = 1\n[providers]\n";
+    let default = Reranking::Local {
+        accelerated: cfg!(windows),
+    };
+    for config in [
+        prefix.to_owned(),
+        format!("{prefix}[reranking]\nbackend = 'local'\n"),
+    ] {
+        assert_eq!(
+            parse_document(config.as_bytes()).unwrap().reranking,
+            default
+        );
+    }
+    let disabled = format!("{prefix}[reranking]\nbackend = 'local'\naccelerated = false\n");
+    let disabled = parse_document(disabled.as_bytes()).unwrap().reranking;
+    assert_eq!(disabled, Reranking::Local { accelerated: false });
+    let status = serde_json::to_value(disabled).unwrap();
+    assert_eq!(
+        status
+            .get("accelerated")
+            .and_then(serde_json::Value::as_bool),
+        cfg!(windows).then_some(false)
+    );
+}
+
+#[test]
 fn remote_reranking_is_explicit_strict_and_keeps_credentials_unresolved() {
     let prefix = "version = 1\n[providers]\n";
-    assert_eq!(
-        parse_document(prefix.as_bytes()).unwrap().reranking,
-        Reranking::Local { accelerated: false }
-    );
     let base = format!(
         "{prefix}[reranking]\nbackend = 'remote'\nurl = 'https://example.com/rerank'\ntoken_env = 'MASH_TEST_NOT_PRESENT'\n"
     );

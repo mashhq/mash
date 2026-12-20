@@ -7,12 +7,12 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "backend", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Reranking {
     Local {
-        /// Experimental. Rerank on the GPU through a worker that Mash starts
-        /// when a search needs it and that exits when idle: Core ML on Apple
-        /// Silicon, `DirectML` on Windows. Searches use the CPU until it is
-        /// ready. Off unless set; ignored on other machines.
-        // Left out of status output while off, as before the setting existed.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        /// Rerank through a managed GPU worker. Windows defaults to
+        /// `DirectML`. Apple Silicon can opt in to experimental Core ML.
+        /// Searches use the CPU while the worker is unavailable.
+        #[serde(default = "accelerated_by_default")]
+        #[cfg_attr(windows, serde(skip_serializing_if = "Clone::clone"))]
+        #[cfg_attr(not(windows), serde(skip_serializing_if = "std::ops::Not::not"))]
         accelerated: bool,
     },
     Remote {
@@ -27,8 +27,14 @@ pub enum Reranking {
 
 impl Default for Reranking {
     fn default() -> Self {
-        Self::Local { accelerated: false }
+        Self::Local {
+            accelerated: accelerated_by_default(),
+        }
     }
+}
+
+const fn accelerated_by_default() -> bool {
+    cfg!(windows)
 }
 
 const fn default_timeout() -> u32 {

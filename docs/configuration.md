@@ -408,13 +408,12 @@ accelerated = false
 - Search-query embeddings stay on the CPU.
 - The setting does nothing on other systems.
 
-## Faster reranking on your GPU (experimental)
+## GPU reranking
 
-Searches rerank their best candidates on your CPU by default, on every
-machine. Mash can rerank on the GPU instead: through Core ML on an Apple
-Silicon Mac, and through DirectML on Windows with any DirectX 12 graphics
-card. This is experimental and off unless you turn it on: it has been measured
-on few machines, and its setting and behaviour may change.
+Windows uses DirectML by default for reranking on a compatible DirectX 12 GPU.
+To use the CPU on Windows, set `accelerated = false` under `[reranking]`
+with `backend = "local"`. On Apple silicon, the CPU is the default and you
+can opt in to experimental Core ML reranking.
 
 ```toml
 [reranking]
@@ -456,8 +455,8 @@ and secret joined by a period, and use its emitted endpoint URL.
 
 Alternatively, start Mash's own worker with
 `mash-server --reranking-worker 127.0.0.1:8000`: it uses Core ML on Apple Silicon,
-DirectML on Windows with a usable GPU, and CPU elsewhere. Accelerated workers
-remain experimental. See
+DirectML on Windows with a usable GPU, and CPU elsewhere. The standalone
+worker is experimental. See
 `deployment/reranking/README.md` in the source repository. A worker on the
 same machine uses a loopback address such as
 `url = "http://127.0.0.1:8000/rerank"`, with the port you started it on. To reach

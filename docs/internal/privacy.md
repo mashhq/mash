@@ -15,8 +15,8 @@ stay on the service. Machine bearer tokens authorize access to one group and
 writes owned by that machine.
 
 Embedding inference runs where configured. Service view generation uses its
-local assets or an explicit authenticated worker. Query embedding and default
-CPU reranking run on the client. The optional dashboard assistant receives
+local assets or an explicit authenticated worker. Query embedding and local
+reranking stay on the client machine. The optional dashboard assistant receives
 bounded evidence only when enabled with its configured model service.
 
 The dashboard's default listener is loopback. Portable backups preserve

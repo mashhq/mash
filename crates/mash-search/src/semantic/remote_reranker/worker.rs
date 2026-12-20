@@ -14,159 +14,22 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use std::io::Read;
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const TOKEN_ENV: &str = "MASH_RERANKING_TOKEN";
 // Published in deployment/reranking/openapi.json.
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
-const BATCH: usize = 4;
+
+mod engine;
+pub use engine::Engine;
 
 #[cfg(test)]
 mod tests;
 
 /// One raw logit per document, in input order.
 pub(super) type Scorer = Arc<dyn Fn(&str, &[&str]) -> Result<Vec<f32>, AppError> + Send + Sync>;
-
-pub struct Engine {
-    root: PathBuf,
-    /// Held only while the CPU does the scoring: with Core ML working it
-    /// would be a second copy of the model in memory.
-    cpu: Option<fastembed::TextRerank>,
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    accelerated: Option<crate::semantic::coreml::reranker::Pool>,
-    #[cfg(windows)]
-    accelerated: Option<fastembed::TextRerank>,
-}
-
-impl Engine {
-    pub fn load(root: &Path) -> Result<Self, AppError> {
-        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-        let accelerated = {
-            let mut pool = crate::semantic::coreml::reranker::Pool::new(root);
-            // Compile and load every input shape now. A search waits at most
-            // its short time bound, and compiling a shape takes much longer.
-            match pool.warm() {
-                Ok(()) => Some(pool),
-                Err(error) => {
-                    tracing::warn!(reason = %error.error.message, "Core ML reranking is unavailable; this worker uses CPU");
-                    None
-                }
-            }
-        };
-        // The same model the CPU runs, on the GPU. A machine without a
-        // DirectX 12 card fails here, once.
-        #[cfg(windows)]
-        let accelerated = match crate::semantic::directml::load_reranker(root) {
-            Ok(model) => Some(model),
-            Err(error) => {
-                tracing::warn!(reason = %error.error.message, "DirectML reranking is unavailable; this worker uses CPU");
-                None
-            }
-        };
-        let mut engine = Self {
-            root: root.to_path_buf(),
-            cpu: None,
-            #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
-            accelerated,
-        };
-        if !engine.accelerated() {
-            engine.cpu = Some(crate::semantic::models::load_reranker(root)?);
-        }
-        engine.scores("warm up", &["warm up"])?;
-        Ok(engine)
-    }
-
-    /// Whether scores come from the GPU engine and not the CPU model.
-    pub const fn accelerated(&self) -> bool {
-        #[cfg(any(windows, all(target_os = "macos", target_arch = "aarch64")))]
-        if self.accelerated.is_some() {
-            return true;
-        }
-        false
-    }
-
-    pub const fn name(&self) -> &'static str {
-        if !self.accelerated() {
-            "cpu"
-        } else if cfg!(windows) {
-            "directml"
-        } else {
-            "core-ml"
-        }
-    }
-
-    pub fn scores(&mut self, query: &str, documents: &[&str]) -> Result<Vec<f32>, AppError> {
-        let mut order = (0..documents.len()).collect::<Vec<_>>();
-        // Similar lengths share a batch, so short candidates are not padded to a long one.
-        order.sort_by_key(|&index| documents[index].len());
-        let mut scores = vec![f32::NEG_INFINITY; documents.len()];
-        for indices in order.chunks(BATCH) {
-            let batch = indices
-                .iter()
-                .map(|&index| documents[index])
-                .collect::<Vec<_>>();
-            for (&index, score) in indices.iter().zip(self.batch(query, &batch)?) {
-                scores[index] = score;
-            }
-        }
-        Ok(scores)
-    }
-
-    fn batch(&mut self, query: &str, documents: &[&str]) -> Result<Vec<f32>, AppError> {
-        #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-        if let Some(pool) = &mut self.accelerated {
-            match pool.run(query, documents) {
-                Ok(scores) => return Ok(scores),
-                Err(error) => {
-                    tracing::warn!(reason = %error.error.message, "Core ML reranking failed; this worker now uses CPU");
-                    // Do not retry compilation or a failing device on every batch.
-                    self.accelerated = None;
-                }
-            }
-        }
-        #[cfg(windows)]
-        if let Some(model) = &mut self.accelerated {
-            match model_scores(model, query, documents) {
-                Ok(scores) => return Ok(scores),
-                Err(error) => {
-                    tracing::warn!(reason = %error.error.message, "DirectML reranking failed; this worker now uses CPU");
-                    // Do not retry a failing device on every batch.
-                    self.accelerated = None;
-                }
-            }
-        }
-        let cpu = match &mut self.cpu {
-            Some(cpu) => cpu,
-            // The GPU engine has just failed; the CPU model was never loaded.
-            empty => empty.insert(crate::semantic::models::load_reranker(&self.root)?),
-        };
-        model_scores(cpu, query, documents)
-    }
-}
-
-/// One raw logit per document, in input order.
-fn model_scores(
-    model: &mut fastembed::TextRerank,
-    query: &str,
-    documents: &[&str],
-) -> Result<Vec<f32>, AppError> {
-    let results = model
-        .rerank(query, documents, false, Some(BATCH))
-        .map_err(|error| AppError::model(format!("reranking inference failed: {error}")))?;
-    let mut scores = vec![None; documents.len()];
-    for result in results {
-        *scores
-            .get_mut(result.index)
-            .ok_or_else(|| AppError::model("reranker returned an invalid document index"))? =
-            Some(result.score);
-    }
-    scores
-        .into_iter()
-        .collect::<Option<_>>()
-        .ok_or_else(|| AppError::model("reranker returned too few scores"))
-}
 
 /// Serve `POST /rerank` until the process ends. Plain HTTP, so loopback only;
 /// the client refuses plain HTTP anywhere else.

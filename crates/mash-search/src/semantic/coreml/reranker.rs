@@ -33,7 +33,8 @@ struct Session {
 }
 
 pub(crate) struct Pool {
-    root: PathBuf,
+    assets: PathBuf,
+    cache: PathBuf,
     /// Measures a batch to choose its shape. Taken from the first session
     /// loaded, so the CPU model is never loaded only to supply it.
     tokenizer: Option<tokenizers::Tokenizer>,
@@ -41,9 +42,10 @@ pub(crate) struct Pool {
 }
 
 impl Pool {
-    pub(crate) fn new(root: &Path) -> Self {
+    pub(crate) fn new(assets: &Path, root: &Path) -> Self {
         Self {
-            root: root.to_path_buf(),
+            assets: assets.to_path_buf(),
+            cache: root.join(COREML_CACHE_DIRECTORY),
             tokenizer: None,
             sessions: HashMap::new(),
         }
@@ -65,7 +67,7 @@ impl Pool {
         Ok(match self.sessions.entry(sequence) {
             std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
             std::collections::hash_map::Entry::Vacant(entry) => {
-                entry.insert(load(&self.root, sequence)?)
+                entry.insert(load(&self.assets, &self.cache, sequence)?)
             }
         })
     }
@@ -141,11 +143,9 @@ impl Pool {
     }
 }
 
-fn load(root: &Path, sequence: usize) -> Result<Session, AppError> {
-    let directory = root
-        .join(COREML_CACHE_DIRECTORY)
-        .join(format!("reranker-batch-{BATCH}-sequence-{sequence}"));
-    let (model, lease) = cache::load(&directory, |directory| build(root, sequence, directory))?;
+fn load(assets: &Path, cache: &Path, sequence: usize) -> Result<Session, AppError> {
+    let directory = cache.join(format!("reranker-batch-{BATCH}-sequence-{sequence}"));
+    let (model, lease) = cache::load(&directory, |directory| build(assets, sequence, directory))?;
     Ok(Session {
         model,
         _lease: lease,
