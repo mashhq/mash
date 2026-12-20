@@ -141,9 +141,25 @@ pub(super) fn validate_files(root: &Path, marker: &InstallMarker) -> Result<(), 
 }
 
 /// Keep the installed assets available to an independently running worker.
+/// Managed workers are keyed by generation. Validate it through the installation
+/// marker and keep its lease for as long as the worker holds the model.
 pub(in crate::semantic) fn leased_assets(
     root: &Path,
 ) -> Result<(PathBuf, Option<FileLock>), AppError> {
+    if let Some(parent) = root.parent()
+        && root
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .is_some_and(|name| name.starts_with(super::generations::PREFIX))
+    {
+        let selected = super::generations::select(parent)?;
+        if selected.root != root {
+            return Err(AppError::model(
+                "reranking model generation changed before startup",
+            ));
+        }
+        return Ok((selected.root, selected.lease));
+    }
     let selected = super::generations::select(root)?;
     Ok((selected.root, selected.lease))
 }

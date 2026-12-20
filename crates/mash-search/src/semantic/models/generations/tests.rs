@@ -49,6 +49,24 @@ fn failed_stage_preserves_active_assets_and_marker() {
 }
 
 #[test]
+fn worker_can_lease_the_generation_that_started_it() {
+    let root = tempfile::tempdir().unwrap();
+    let first = StagedAssets::new(root.path()).unwrap();
+    let value = marker(first.root());
+    let generation = first.root().to_path_buf();
+    first.publish(root.path(), value).unwrap();
+    let (assets, lease) = assets::leased_assets(&generation).unwrap();
+    assert_eq!(assets, generation);
+    assert!(lease.is_some());
+
+    let second = StagedAssets::new(root.path()).unwrap();
+    let value = marker(second.root());
+    second.publish(root.path(), value).unwrap();
+    assert!(generation.is_dir());
+    assert!(assets::leased_assets(&generation).is_err());
+}
+
+#[test]
 fn publication_pins_readers_and_collects_unleased_generations() {
     let root = tempfile::tempdir().unwrap();
     let first = StagedAssets::new(root.path()).unwrap();

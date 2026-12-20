@@ -190,9 +190,14 @@ pub fn warm_up_task(
             return;
         }
         if matches!(configuration.reranking, Reranking::Local { .. }) {
+            let Ok((assets, _lease)) =
+                crate::blocking(move || super::models::leased_assets(&models)).await
+            else {
+                return;
+            };
             // Starts Mash's own worker if there is none; a running one counts
             // the request as use and stays loaded.
-            if let Some(Ok(client)) = connect(&configuration.reranking, &models) {
+            if let Some(Ok(client)) = connect(&configuration.reranking, &assets) {
                 let _ = client.send(&Request::new("", &[]), client.timeout).await;
             }
         } else {
