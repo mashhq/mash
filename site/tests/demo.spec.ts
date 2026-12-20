@@ -228,9 +228,10 @@ test("the old shared search bookmark leads to remote access and a chat from anot
   await page.goto("/shared-index/#search");
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("#search")).toBeAttached();
-  await guide.getByRole("link", { name: "Join and review this computer" }).click();
+  await guide.getByRole("link", { name: "Connect and review this computer" }).click();
   await expect(page).toHaveURL("/shared-index/#join-and-review-each-computer");
-  await expect(guide.locator("pre").filter({ hasText: "JOIN_STRING_FROM_SERVER" })).toBeVisible();
+  await expect(guide.getByText("Connect to an existing server", { exact: true })).toBeVisible();
+  await expect(guide.getByText("Machines → Connection requests", { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL("/shared-index/#search");
   await guide.locator('a[href="/search-across-machines/"]').last().click();
