@@ -33,19 +33,25 @@ python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries \
 cp desktop/src-tauri/binaries/*.dll desktop/src-tauri/binaries/connectors/agent-readers/
 ```
 
-The CEF evaluation needs CMake and Ninja on macOS and Windows. On Debian
+The CEF build needs CMake and Ninja on macOS and Windows. On Debian
 and Ubuntu, install `libgtk-4-dev libayatana-appindicator3-dev librsvg2-dev
 libxdo-dev`. The first build downloads the pinned Chromium distribution.
-For Windows testing, use a debug build with the `cef-windows-preview` feature
-in a disposable profile with synthetic history. [CEF evaluation and release requirements](../docs/internal/desktop-app.md#chromium-evaluation)
-
-Build the installer from the desktop workspace.
+Build the installer from the desktop workspace on macOS or Linux.
 
 ```sh
 cd desktop && pnpm install && pnpm tauri build
 ```
 
-While developing, `pnpm tauri dev` runs the app, and `MASH_DESKTOP_ENGINE`
+On Windows, the build script packages the sandboxed CEF launcher and the
+desktop library together. Use `-Profile debug` for a faster development installer.
+
+```powershell
+cd desktop
+pnpm install --frozen-lockfile
+pwsh -NoProfile -File ./build-windows.ps1
+```
+
+On macOS and Linux, `pnpm tauri dev` runs the app. `MASH_DESKTOP_ENGINE`
 names a `mash` binary to use instead of the bundled one. Run the unit tests
 with `cargo test` in `src-tauri/`.
 

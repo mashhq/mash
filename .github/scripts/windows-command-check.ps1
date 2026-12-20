@@ -3,6 +3,7 @@
 # mash command"). Run one step at a time, as the user the app is installed for:
 #
 #   install    install silently; the copy and its PATH entry are there
+#   sandbox    start the CEF app and check its renderer process tokens
 #   probe      `mash` runs from cmd, from PowerShell, and when started with no
 #              shell at all, which is how an agent starts `mash mcp`
 #   uninstall  uninstall with the registered quiet uninstall command, as
@@ -15,7 +16,7 @@
 # registry, which is what CI can do. Nothing here reads or writes Mash data:
 # `mash mcp` answers `initialize` before it opens an index.
 param(
-    [Parameter(Mandatory)] [ValidateSet('install', 'probe', 'uninstall', 'gone')] [string] $Step,
+    [Parameter(Mandatory)] [ValidateSet('install', 'sandbox', 'probe', 'uninstall', 'gone')] [string] $Step,
     [string] $Installer,
     [string] $Product = 'Mash',
     [string] $Node = 'node',
@@ -71,6 +72,55 @@ switch ($Step) {
         $quiet = (Get-ItemProperty -LiteralPath $uninstallKey).QuietUninstallString
         if ($quiet -ne "`"$app\uninstall.exe`" /S") { Fail "the quiet uninstall command is '$quiet'" }
         Pass "the quiet uninstall command is $quiet"
+    }
+    'sandbox' {
+        Add-Type @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+public static class MashRendererToken {
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [DllImport("advapi32.dll")]
+    static extern bool IsTokenRestricted(IntPtr token);
+    public static bool Restricted(int pid) {
+        var process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (process == IntPtr.Zero) throw new Win32Exception();
+        try {
+            IntPtr token;
+            if (!OpenProcessToken(process, 0x0008, out token)) throw new Win32Exception(); // TOKEN_QUERY
+            try { return IsTokenRestricted(token); }
+            finally { CloseHandle(token); }
+        } finally { CloseHandle(process); }
+    }
+}
+'@
+        $app = App-Folder
+        $env:MASH_DESKTOP_ENGINE = Join-Path $app 'sandbox-test-no-engine.exe'
+        $process = Start-Process -FilePath (Join-Path $app 'mash-desktop.exe') -PassThru
+        try {
+            $deadline = (Get-Date).AddSeconds(30)
+            do {
+                if ($process.HasExited) { Fail "the CEF launcher exited with $($process.ExitCode)" }
+                $renderers = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)" |
+                    Where-Object { $_.CommandLine -match '\s--type=renderer(?:\s|$)' })
+                if (!$renderers.Count) { Start-Sleep -Milliseconds 250 }
+            } until ($renderers.Count -or (Get-Date) -ge $deadline)
+            if (!$renderers.Count) { Fail 'the installed CEF app started no renderer' }
+            foreach ($renderer in $renderers) {
+                if ($renderer.CommandLine -match '\s--no-sandbox(?:\s|$)' -or
+                    ![MashRendererToken]::Restricted($renderer.ProcessId)) {
+                    Fail "CEF renderer $($renderer.ProcessId) is not sandboxed"
+                }
+            }
+            Pass "CEF sandbox verified for $($renderers.Count) renderer process(es)"
+        } finally {
+            if (!$process.HasExited) { taskkill.exe /PID $process.Id /T /F | Out-Null }
+        }
     }
     'probe' {
         Write-Output "PATH: $env:Path"

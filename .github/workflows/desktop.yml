@@ -207,7 +207,11 @@ jobs:
             channel=(--config "{\"version\":\"$CHANNEL_VERSION\",\"bundle\":{\"createUpdaterArtifacts\":true}}")
           fi
           # The test step above already holds Cargo to the lock file.
-          pnpm exec tauri build --ci "${channel[@]}"
+          if [ "${{ runner.os }}" = Windows ]; then
+            pwsh -NoProfile -File build-windows.ps1
+          else
+            pnpm exec tauri build --ci "${channel[@]}"
+          fi
       # The installer brings the `mash` command, a new session runs it from
       # cmd, PowerShell and with no shell (`mash mcp` answers initialize), and
       # the uninstaller takes it away (docs/internal/desktop-app.md).
@@ -216,7 +220,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*-setup.exe).FullName
-          foreach ($step in 'install', 'probe', 'uninstall', 'gone') {
+          foreach ($step in 'install', 'sandbox', 'probe', 'uninstall', 'gone') {
             powershell -NoProfile -ExecutionPolicy Bypass -File .github/scripts/windows-command-check.ps1 -Step $step -Installer $installer -FreshPath
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }

@@ -2,7 +2,7 @@
 
 Read the root guide first and keep dashboard behavior in the [dashboard frontend](../dashboard/AGENTS.md) and [dashboard server](../crates/mash-dash/AGENTS.md).
 
-The desktop app (`desktop/`, Tauri 2) is a window onto `mash dash`: it bundles
+The desktop app (`desktop/`, Tauri 3 with CEF) is a window onto `mash dash`: it bundles
 the `mash` binary, runs the dashboard on loopback and loads it like a browser
 would. Keep it that thin. Never give it pages, API routes or behaviour of its
 own; change the dashboard instead. It adds only engine start and stop,

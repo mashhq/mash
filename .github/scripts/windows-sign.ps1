@@ -7,7 +7,10 @@
 # AZURE_SIGNING_PROFILE (where its certificate lives). The release calls it for
 # the command-line programs, and Tauri calls it for each file of the desktop
 # app and for its installer.
-param([Parameter(Mandatory, ValueFromRemainingArguments)][string[]] $Files)
+param(
+  [switch] $PreserveValidSignature,
+  [Parameter(Mandatory, ValueFromRemainingArguments)][string[]] $Files
+)
 $ErrorActionPreference = 'Stop'
 
 $needed = 'AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET',
@@ -23,6 +26,12 @@ if (-not (Get-Module -ListAvailable -Name TrustedSigning)) {
   Install-Module -Name TrustedSigning -Scope CurrentUser -Force -Repository PSGallery
 }
 $paths = @($Files | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+if ($PreserveValidSignature) {
+  $paths = @($paths | Where-Object {
+    (Get-AuthenticodeSignature -LiteralPath $_).Status -ne 'Valid'
+  })
+  if (!$paths.Count) { exit 0 }
+}
 Invoke-TrustedSigning -Endpoint $env:AZURE_SIGNING_ENDPOINT `
   -CodeSigningAccountName $env:AZURE_SIGNING_ACCOUNT `
   -CertificateProfileName $env:AZURE_SIGNING_PROFILE `

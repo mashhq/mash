@@ -1,6 +1,6 @@
 # Desktop app
 
-`desktop/` holds the Mash desktop app: a Tauri 2 window that shows the Mash
+`desktop/` holds the Mash desktop app: a Tauri 3 window that shows the Mash
 dashboard. It exists so people who never run `mash dash` still find the
 dashboard, and so a page of it can be linked from anywhere with `mash://`.
 
@@ -537,30 +537,28 @@ uninstalls it again (`.github/scripts/windows-command-check.ps1`, which also
 runs by hand on a Windows machine, one step per new session). RPM and MSI refuse a version such as `0.1.1-alpha`, so they are
 left out while releases are pre-releases.
 
-### Chromium evaluation
+### Chromium runtime
 
-The target for [#439](https://github.com/mashhq/mash/issues/439) is the same
-bundled Chromium runtime on macOS, Windows and Linux. The evaluation uses
-`tauri-runtime-cef` on Tauri 3 alpha. The desktop app still runs the loopback
-dashboard and uses Tauri's native window, menu and update APIs.
+The desktop app bundles Chromium on macOS, Windows and Linux using
+`tauri-runtime-cef` on Tauri 3 alpha. It runs the loopback dashboard and uses
+Tauri's native window, menu and update APIs. [Runtime migration](https://github.com/mashhq/mash/issues/439)
 
 - **macOS.** Build an `.app` with CMake and Ninja. Chromium runs the renderer
   and GPU processes through helper apps in the bundle. The Apple-silicon
   debug evaluation built a 459 MiB app, with 328 MiB under `Contents/Frameworks`.
   The ad hoc signature passed `codesign --verify --deep --strict`. Verify
   Developer ID signing, notarization and the updater before release.
-- **Windows.** Use a debug test build with `cef-windows-preview` and a
-  disposable test profile containing synthetic history. The alpha runtime
-  cannot initialize the Chromium sandbox broker on Windows, so the standard
-  build requires a sandbox and refuses to start until the runtime supports it.
+- **Windows.** `desktop/build-windows.ps1` bundles Chromium's bootstrap
+  executable with Mash's desktop DLL. The pinned Tauri fork passes the
+  bootstrap's sandbox information to CEF in both the browser and its child
+  processes. Startup requires the sandbox. The release script signs the
+  launcher and DLL with the same certificate before Tauri bundles them.
 - **Linux.** Validate the sandbox with both distribution formats. Debian
   packages can install the Chromium sandbox helper. AppImage needs working
   unprivileged user namespaces.
 
 The bundle carries a specific Chromium version. Updating that version means
-rebuilding and publishing the desktop installers through the existing
-channels. Record resize captures, installed size and combined memory for the
-app and its helpers before promoting the runtime.
+rebuilding and publishing the desktop installers through the existing channels.
 [Tauri CEF setup, sandbox and packaging](https://v3.tauri.app/develop/cef/)
 
 ## Releases and signing
