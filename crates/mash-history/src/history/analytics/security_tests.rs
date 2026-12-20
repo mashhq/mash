@@ -15,6 +15,7 @@ async fn assert_forbidden_sql(store: &HistoryStore, group: &str, nodes: &[String
         "SELECT * FROM mash.message_analytics",
         "SELECT * FROM mash.authorized_message_analytics",
         "SELECT * FROM mash.message_payloads",
+        "SELECT * FROM mash.message_payload_values",
         "SELECT * FROM mash.analytics_context",
         "SELECT * FROM mash.analytics_identity",
         "UPDATE mash.analytics_context SET nodes=ARRAY['analytics']",

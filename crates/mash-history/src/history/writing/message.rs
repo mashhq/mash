@@ -22,18 +22,20 @@ pub(super) struct Row<'a> {
     role: &'a str,
     context_parent: Option<&'a str>,
     content: &'a str,
-    projection: &'a str,
+    projection: Option<&'a str>,
     created_at: Option<i64>,
     tools: &'a crate::tools::Activity,
     attachments: &'a [crate::attachments::Metadata],
-    display_content: String,
-    display_projection: String,
+    display_content: Option<String>,
+    display_projection: Option<String>,
     display_tools: serde_json::Value,
     display_attachments: serde_json::Value,
     content_fingerprint: String,
     analytical_nul: bool,
     origin: &'a str,
     source: &'a Option<mash_model::provenance::MessageSource>,
+    dialogue_characters: i64,
+    has_dialogue: bool,
 }
 
 impl<'a> Row<'a> {
@@ -63,6 +65,12 @@ impl<'a> Row<'a> {
         policy.tools(&mut display_tools);
         let mut display_attachments = message.attachments.clone();
         policy.attachments(&mut display_attachments);
+        let display_content = analytical(&policy.text(&message.content));
+        let display_projection = analytical(&policy.projection(&message.projection));
+        let dialogue_characters = i64::try_from(display_projection.chars().count())
+            .map_err(|_| AppError::usage("message dialogue exceeds the supported size"))?;
+        // PostgreSQL btrim(text) trims only ASCII spaces by default.
+        let has_dialogue = !display_projection.trim_matches(' ').is_empty();
         Ok(Self {
             message,
             chat_id: &chat.id,
@@ -70,12 +78,14 @@ impl<'a> Row<'a> {
             role: message.role.as_str(),
             context_parent: message.context.parent(),
             content: &message.content,
-            projection: &message.projection,
+            projection: (message.projection != message.content)
+                .then_some(message.projection.as_str()),
             created_at: message.created_at,
             tools: &message.tools,
             attachments: &message.attachments,
-            display_content: analytical(&policy.text(&message.content)),
-            display_projection: analytical(&policy.projection(&message.projection)),
+            display_content: (display_content != message.content).then_some(display_content),
+            display_projection: (display_projection != message.projection)
+                .then_some(display_projection),
             display_tools: analytical_json(&display_tools)?,
             display_attachments: analytical_json(&display_attachments)?,
             content_fingerprint: blake3::hash(message.content.as_bytes())
@@ -88,6 +98,8 @@ impl<'a> Row<'a> {
                 || contains_nul(&message.attachments)?,
             origin: message.origin.as_str(),
             source: &message.source,
+            dialogue_characters,
+            has_dialogue,
         })
     }
 
@@ -122,7 +134,7 @@ impl<'a> Row<'a> {
             .bind(self.role)
             .bind(self.context_parent)
             .bind(self.content.as_bytes())
-            .bind(self.projection.as_bytes())
+            .bind(self.projection.map(str::as_bytes))
             .bind(self.created_at)
             .bind(JsonText(self.tools))
             .bind(JsonText(self.attachments))
@@ -136,6 +148,8 @@ impl<'a> Row<'a> {
             .bind(digest)
             .bind(input)
             .bind(self.source.as_ref().map(JsonText))
+            .bind(self.dialogue_characters)
+            .bind(self.has_dialogue)
             .execute(connection)
             .await
             .map_err(database)?;

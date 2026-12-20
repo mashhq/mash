@@ -6,7 +6,7 @@ use tracing::Instrument as _;
 
 const MAX_ROWS: usize = 32;
 const TARGET_BYTES: usize = 2 * 1024 * 1024;
-const ROW_PARAMETERS: usize = 19;
+const ROW_PARAMETERS: usize = 21;
 const SCOPE_PARAMETERS: usize = 3;
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ impl Batch {
         add(arguments, row.role)?;
         add(arguments, row.context_parent)?;
         add(arguments, row.content.as_bytes())?;
-        add(arguments, row.projection.as_bytes())?;
+        add(arguments, row.projection.map(str::as_bytes))?;
         add(arguments, row.created_at)?;
         add(arguments, JsonText(row.tools))?;
         add(arguments, JsonText(row.attachments))?;
@@ -59,6 +59,8 @@ impl Batch {
         add(arguments, digest)?;
         add(arguments, input)?;
         add(arguments, row.source.as_ref().map(JsonText))?;
+        add(arguments, row.dialogue_characters)?;
+        add(arguments, row.has_dialogue)?;
         self.rows += 1;
         self.bytes += size;
         Ok(())
@@ -98,7 +100,8 @@ fn statement(rows: usize) -> String {
     let mut statement = String::from(
         "WITH incoming(id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,
                        display_content,display_projection,display_tools,display_attachments,
-                       content_fingerprint,analytical_nul,origin,digest,input,source) AS (VALUES ",
+                       content_fingerprint,analytical_nul,origin,digest,input,source,
+                       dialogue_characters,has_dialogue) AS (VALUES ",
     );
     let mut parameter = SCOPE_PARAMETERS;
     for row in 0..rows {
@@ -126,8 +129,8 @@ fn statement(rows: usize) -> String {
            SELECT $1,$2,id,$3,ordinal,role,context_parent,created_at,
                   content_fingerprint,analytical_nul,
                   display_tools->'model'->>'observed',display_tools->'model'->>'requested',
-                  char_length(display_projection),btrim(display_projection)<>'',
-                  octet_length(projection)>0,origin,digest,input
+                  dialogue_characters,has_dialogue,
+                  octet_length(coalesce(projection,content))>0,origin,digest,input
            FROM incoming
            RETURNING group_id,node_id,id
          )
