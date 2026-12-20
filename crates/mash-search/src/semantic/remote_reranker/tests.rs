@@ -334,8 +334,11 @@ fn the_worker_is_woken_only_when_the_default_search_reranks_on_it() {
     assert!(!warms(&load(&format!(
         "{remote}{meaning}ranking='fusion'\n"
     ))));
-    assert!(!warms(&load(meaning)));
-    // Mash's own worker is opt-in, and exists only where Core ML does.
+    assert_eq!(warms(&load(meaning)), cfg!(windows));
+    assert!(!warms(&load(&format!(
+        "[reranking]\nbackend='local'\naccelerated=false\n{meaning}"
+    ))));
+    // An explicit choice also enables the worker on supported Apple Silicon.
     assert_eq!(
         warms(&load(&format!(
             "[reranking]\nbackend='local'\naccelerated=true\n{meaning}"

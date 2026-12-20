@@ -6799,10 +6799,9 @@ export interface components {
         RerankerFallback: "timeout" | "unavailable" | "invalid-response" | "credential-missing" | "recipe-mismatch" | "input-limit";
         Reranking: {
             /**
-             * @description Experimental. Rerank on the GPU through a worker that Mash starts
-             *     when a search needs it and that exits when idle: Core ML on Apple
-             *     Silicon, `DirectML` on Windows. Searches use the CPU until it is
-             *     ready. Off unless set; ignored on other machines.
+             * @description Rerank through a managed GPU worker. Windows defaults to
+             *     `DirectML`. Apple Silicon can opt in to experimental Core ML.
+             *     Searches use the CPU while the worker is unavailable.
              */
             accelerated?: boolean;
             /** @constant */

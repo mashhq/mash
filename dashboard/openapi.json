@@ -16655,7 +16655,7 @@
             "additionalProperties": false,
             "properties": {
               "accelerated": {
-                "description": "Experimental. Rerank on the GPU through a worker that Mash starts\nwhen a search needs it and that exits when idle: Core ML on Apple\nSilicon, `DirectML` on Windows. Searches use the CPU until it is\nready. Off unless set; ignored on other machines.",
+                "description": "Rerank through a managed GPU worker. Windows defaults to\n`DirectML`. Apple Silicon can opt in to experimental Core ML.\nSearches use the CPU while the worker is unavailable.",
                 "type": "boolean"
               },
               "backend": {
