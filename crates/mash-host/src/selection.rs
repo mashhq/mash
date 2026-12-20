@@ -55,7 +55,7 @@ impl Platform {
         match self {
             Self::LinuxX86_64 | Self::LinuxAarch64 | Self::MacosAarch64 => None,
             Self::Windows => Some(
-                "The Mash service cannot run without containers on Windows yet: it needs a container runtime on WSL 2 for now. Run `mash services start` without --runtime native; it uses Docker or Podman.",
+                "Run `mash services start --runtime wsl` to use WSL 2 without containers on Windows, or `mash services start` to use Docker or Podman.",
             ),
             Self::MacosX86_64 => Some(APPLE_SILICON_ONLY),
             Self::Other => Some(
@@ -69,6 +69,7 @@ impl Platform {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Selected {
     Native,
+    Wsl,
     Containers {
         /// The one runtime to use, when the settings or the command name it.
         only: Option<Runtime>,
@@ -81,7 +82,7 @@ pub(super) enum Selected {
 fn named(value: &str, origin: &str) -> Result<Runtime, AppError> {
     Runtime::from_setting(value).ok_or_else(|| {
         AppError::configuration(format!(
-            "{origin} names the runtime `{value}`, which is not one Mash knows. Use native, docker or podman."
+            "{origin} names the runtime `{value}`, which is not one Mash knows. Use native, docker, podman or wsl."
         ))
     })
 }
@@ -117,8 +118,8 @@ pub(super) fn select(
             return Err(refusal(saved.name(), asked));
         }
         (Some(saved), _) => Some(saved),
-        (None, Some(Runtime::Native)) if earlier => {
-            return Err(refusal("a container runtime", Runtime::Native));
+        (None, Some(asked @ (Runtime::Native | Runtime::Wsl))) if earlier => {
+            return Err(refusal("a container runtime", asked));
         }
         (None, Some(asked)) => Some(asked),
         (None, None) if earlier => None,
@@ -133,6 +134,14 @@ pub(super) fn select(
         return match platform.native_refusal() {
             None => Ok(Selected::Native),
             Some(reason) => Err(AppError::configuration(reason)),
+        };
+    }
+    if runtime == Some(Runtime::Wsl) {
+        return match platform {
+            Platform::Windows => Ok(Selected::Wsl),
+            _ => Err(AppError::configuration(
+                "The WSL 2 runtime requires Windows.",
+            )),
         };
     }
     Ok(Selected::Containers {

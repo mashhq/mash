@@ -28,6 +28,8 @@ pub enum Runtime {
     Podman,
     /// Ordinary processes of this user, with no container runtime.
     Native,
+    /// The native Linux service in a Windows Subsystem for Linux 2 distribution.
+    Wsl,
 }
 
 impl Runtime {
@@ -40,6 +42,7 @@ impl Runtime {
             Self::Docker => "docker",
             Self::Podman => "podman",
             Self::Native => "mash",
+            Self::Wsl => "wsl.exe",
         }
     }
 
@@ -48,6 +51,7 @@ impl Runtime {
             Self::Docker => "Docker",
             Self::Podman => "Podman",
             Self::Native => "native",
+            Self::Wsl => "WSL 2",
         }
     }
 
@@ -57,11 +61,12 @@ impl Runtime {
             Self::Docker => "docker",
             Self::Podman => "podman",
             Self::Native => "native",
+            Self::Wsl => "wsl",
         }
     }
 
     pub(super) fn from_setting(value: &str) -> Option<Self> {
-        [Self::Docker, Self::Podman, Self::Native]
+        [Self::Docker, Self::Podman, Self::Native, Self::Wsl]
             .into_iter()
             .find(|runtime| runtime.setting() == value)
     }
@@ -76,6 +81,8 @@ pub enum Choice {
     Auto,
     /// Ordinary processes of this user, with no container runtime.
     Native,
+    /// Experimental Windows service in a WSL 2 Linux distribution.
+    Wsl,
     Docker,
     Podman,
 }
@@ -85,6 +92,7 @@ impl Choice {
         match self {
             Self::Auto => None,
             Self::Native => Some(Runtime::Native),
+            Self::Wsl => Some(Runtime::Wsl),
             Self::Docker => Some(Runtime::Docker),
             Self::Podman => Some(Runtime::Podman),
         }

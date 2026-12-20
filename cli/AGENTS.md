@@ -3,16 +3,18 @@
 Read the root guide first. [The MCP guide](../crates/mash-mcp/AGENTS.md) covers the stdio boundary. [Native service instructions](../crates/mash-host/AGENTS.md) cover service internals.
 
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
-`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `connectors` (install, update, enable, disable or restart local readers), `services start [--runtime auto|native|docker|podman]` (sets up,
+`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `connectors` (install, update, enable, disable or restart local readers), `services start [--runtime auto|native|docker|podman|wsl]` (sets up,
 upgrades and starts the Mash service on this computer, bound to loopback, with
 generated credentials kept in `~/.mash/service`. A new service on Linux and
 Apple-silicon macOS runs natively: pinned, SHA-256-verified PostgreSQL and
 Qdrant builds downloaded by this command alone, and the `mash-server` beside
 `mash`, as this user's processes under one owner process, the internal
 `mash __service-owner DIRECTORY`, which is not part of the command line.
-On Windows it runs through Docker or Podman Compose from the files built into
+On Windows it defaults to Docker or Podman Compose from the files built into
 the executable, as it does on Linux and Apple-silicon macOS when a container
-runtime is named. Intel macOS is not supported. The runtime is saved as `MASH_RUNTIME` and never changed or
+runtime is named. `--runtime wsl` is an experimental Windows option using the
+native Linux service in the WSL 2 distribution explicitly named by
+`MASH_WSL_DISTRO` on first start. Intel macOS is not supported. The runtime is saved as `MASH_RUNTIME` and never changed or
 mixed: history moves between runtimes only by `export` and `import`) with its
 matching `services stop` (stops it; never deletes data),
 `uninstall` (a plan unless `--yes`: removes Mash's

@@ -162,6 +162,20 @@ pub(super) struct Prepared {
     pub(super) new_database: bool,
 }
 
+#[cfg(windows)]
+pub(super) fn lock_settings(
+    directory: &std::path::Path,
+) -> Result<mash_model::file_lock::FileLock, AppError> {
+    crate::platform::durable::directory(directory).map_err(AppError::io)?;
+    crate::platform::durable::lock(&directory.join("settings.lock"))
+        .map_err(AppError::io)?
+        .ok_or_else(|| {
+            AppError::conflict(
+                "Another command is setting up the Mash service. Wait for it to finish.",
+            )
+        })
+}
+
 /// Write the service's files for this release, keeping what it already has,
 /// and say what kind of start this is. `runtime` is the one to save in the
 /// settings; a service without containers gets no Compose files.
@@ -174,7 +188,12 @@ pub(super) async fn prepare(
     let first_port = host.first_port;
     let annotating = host.annotation;
     crate::blocking(move || {
+        #[cfg(windows)]
+        let _lock = lock_settings(&directory)?;
         let previous = std::fs::read_to_string(directory.join(SETTINGS)).unwrap_or_default();
+        if super::selection::saved(&previous) == Some(Runtime::Wsl) {
+            return Err(AppError::conflict("The Mash service is already configured for WSL 2. Run `mash services start` to start it."));
+        }
         let earlier = std::fs::read_to_string(directory.join(VERSION_FILE)).unwrap_or_default();
         // Settings without a machine token were prepared by hand before a
         // first start, to choose a port for example: still a first start.
