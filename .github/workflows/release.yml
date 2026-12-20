@@ -144,11 +144,11 @@ jobs:
           cache-dependency-path: |
             dashboard/pnpm-lock.yaml
             desktop/pnpm-lock.yaml
-      - name: Install the webview toolkit
+      - name: Install the CEF window toolkit
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+          sudo apt-get install -y libgtk-4-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev patchelf
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
@@ -206,14 +206,13 @@ jobs:
             unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
             echo "::notice::The updater key is not set up (tools/updater-key.sh), so this release is not signed for the app's updater and publishes no latest.json."
           fi
-          sign=()
-          # Tauri signs the app, its engine and the installer with this
-          # command; without the Azure secrets the installer stays unsigned.
-          if [ "${{ runner.os }}" = Windows ] && [ -n "$AZURE_CLIENT_SECRET" ]; then
-            script="${GITHUB_WORKSPACE//\\//}/.github/scripts/windows-sign.ps1"
-            sign=(--config "{\"bundle\":{\"windows\":{\"signCommand\":{\"cmd\":\"pwsh\",\"args\":[\"-NoProfile\",\"-File\",\"$script\",\"%1\"]}}}}")
+          if [ "${{ runner.os }}" = Windows ]; then
+            sign=()
+            [ -z "$AZURE_CLIENT_SECRET" ] || sign=(-Sign)
+            pwsh -NoProfile -File build-windows.ps1 "${sign[@]}"
+          else
+            pnpm exec tauri build --ci --bundles ${{ matrix.bundle }} "${update[@]}"
           fi
-          pnpm exec tauri build --ci --bundles ${{ matrix.bundle }} "${sign[@]}" "${update[@]}"
       - name: Name the installer
         run: |
           built=( ${{ matrix.built }} )

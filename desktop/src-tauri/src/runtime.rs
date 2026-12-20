@@ -8,11 +8,7 @@ pub(crate) type AppHandle = tauri::AppHandle<Shell>;
 pub(crate) type WebviewWindow = tauri::WebviewWindow<Shell>;
 
 pub(crate) fn builder() -> tauri::Builder<Shell> {
-    #[cfg(all(windows, debug_assertions, feature = "cef-windows-preview"))]
-    let sandbox = SandboxPolicy::Auto;
-    #[cfg(not(all(windows, debug_assertions, feature = "cef-windows-preview")))]
-    let sandbox = SandboxPolicy::Required;
-    tauri::Builder::<Shell>::new().runtime(Cef::default().sandbox(sandbox))
+    tauri::Builder::<Shell>::new().runtime(Cef::default().sandbox(SandboxPolicy::Required))
 }
 
 pub(crate) fn loading_page() -> Url {

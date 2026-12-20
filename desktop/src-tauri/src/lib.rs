@@ -64,7 +64,13 @@ fn lock(state: &State) -> std::sync::MutexGuard<'_, Shared> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+#[cfg_attr(windows, tauri_runtime_cef::cef_entry_point(windows_bootstrap))]
 pub fn run() {
+    // Handle the NSIS hook before single-instance or browser startup.
+    #[cfg(windows)]
+    if let Some(status) = installer_request(std::env::args().skip(1)) {
+        std::process::exit(status);
+    }
     // Something that replaced the app without its installer (a copied
     // folder, a repair) may have left the `mash` command behind.
     #[cfg(windows)]

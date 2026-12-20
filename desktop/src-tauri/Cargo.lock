@@ -4227,8 +4227,7 @@ dependencies = [
 [[package]]
 name = "tauri"
 version = "3.0.0-alpha.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4104989823da7b2b452b7f12d5e0d538c21290c44696b534423fd1ecc3a9b51"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4275,8 +4274,7 @@ dependencies = [
 [[package]]
 name = "tauri-build"
 version = "3.0.0-alpha.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c829d52addd969fe92e2d76eb80c730c37b5688a7051351419ed1a754be08bf3"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -4295,8 +4293,7 @@ dependencies = [
 [[package]]
 name = "tauri-codegen"
 version = "3.0.0-alpha.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "89a511fc499a23bd7e50c3c3ca7ba120adc4b2a99b2028dfbae60fecf6883951"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "base64 0.23.1",
  "brotli",
@@ -4319,8 +4316,7 @@ dependencies = [
 [[package]]
 name = "tauri-macros"
 version = "3.0.0-alpha.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e10183c8e0eeef4f0855d310fa5f9716a15f9ea2ec8ee37d75d18de47f9768a1"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -4513,8 +4509,7 @@ dependencies = [
 [[package]]
 name = "tauri-runtime"
 version = "3.0.0-alpha.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f7449d96d05979c9aacff3bdcd0d3d66ada127e0e424d5d2bd220f6f6353169"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "cookie",
  "dpi",
@@ -4534,8 +4529,7 @@ dependencies = [
 [[package]]
 name = "tauri-runtime-cef"
 version = "3.0.0-alpha.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3aaac5fa0bccbf7394e7380706079a83d0f145cf2d5047cdde90c52ccda531c8"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "base64 0.22.1",
  "cef",
@@ -4572,8 +4566,7 @@ dependencies = [
 [[package]]
 name = "tauri-utils"
 version = "3.0.0-alpha.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f8e7055b5a57f70da31658b012015407266900746689760b239a5270a03f0ac"
+source = "git+https://github.com/kojah/tauri.git?rev=59158b392e65491ee6096dc0550c643ee3e31ec2#59158b392e65491ee6096dc0550c643ee3e31ec2"
 dependencies = [
  "anyhow",
  "brotli",
