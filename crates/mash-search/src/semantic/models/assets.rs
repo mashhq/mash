@@ -3,6 +3,7 @@ use super::{EMBEDDING_MODEL, MARKER_NAME, RERANKER_MODEL, coreml_embedding_enabl
 use crate::AppError;
 use crate::semantic::COREML_CACHE_DIRECTORY;
 use fastembed::TokenizerFiles;
+use mash_model::file_lock::FileLock;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fs;
@@ -137,6 +138,14 @@ pub(super) fn validate_files(root: &Path, marker: &InstallMarker) -> Result<(), 
         }
     }
     Ok(())
+}
+
+/// Keep the installed assets available to an independently running worker.
+pub(in crate::semantic) fn leased_assets(
+    root: &Path,
+) -> Result<(PathBuf, Option<FileLock>), AppError> {
+    let selected = super::generations::select(root)?;
+    Ok((selected.root, selected.lease))
 }
 
 pub fn snapshot(root: &Path, repository: &str) -> Result<PathBuf, AppError> {

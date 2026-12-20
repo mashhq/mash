@@ -34,9 +34,11 @@ without opening provider files.
 
 Search clients compute query embeddings and call the authenticated service.
 Candidate fusion and bounded reranking use the common application core.
-The default reranker runs on CPU. Configured embedding or reranking workers
-use the existing authenticated, bounded inference contracts. Experimental GPU
-reranking workers require explicit configuration.
+Windows tries its managed DirectML worker first. The CPU handles searches
+while the worker is unavailable and is the default elsewhere. Configured
+embedding or reranking workers use the existing authenticated, bounded
+inference contracts. Experimental Core ML reranking requires explicit
+configuration.
 
 The dashboard assistant calls only the configured OpenAI-compatible service.
 Its fixed read-only lookup tools pass through the same core and output masking.

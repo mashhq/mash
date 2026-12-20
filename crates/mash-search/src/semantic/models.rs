@@ -22,7 +22,7 @@ pub mod indexer;
 mod install;
 mod reranker;
 use assets::InstallMarker;
-pub(super) use assets::{read_model_file, read_tokenizer_files, snapshot};
+pub(super) use assets::{leased_assets, read_model_file, read_tokenizer_files, snapshot};
 
 pub struct Models {
     root: PathBuf,

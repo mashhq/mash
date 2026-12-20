@@ -2,9 +2,9 @@
 
 Mash's `mash-server` executable serves the authenticated bounded reranking
 contract in [`openapi.json`](openapi.json): Core ML on Apple Silicon, DirectML
-on Windows with a usable DirectX 12 GPU, and CPU elsewhere. Local CPU reranking
-is the default and offline path. Core ML and DirectML worker acceleration are
-experimental and off unless configured. Optional remote GPU reranking on Modal
+on Windows with a usable DirectX 12 GPU, and CPU elsewhere. Windows defaults
+to its managed DirectML worker with CPU fallback. Core ML reranking and
+standalone worker deployments remain experimental. Optional remote GPU reranking on Modal
 is also supported; standalone NVIDIA workers and local CUDA packages are not shipped.
 
 ## Deploy on Modal

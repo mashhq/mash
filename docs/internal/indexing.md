@@ -107,10 +107,11 @@ quantized ONNX CPU model. After upgrading an existing Mac installation, rerun
 `mash models install` once to install the FP32 asset and compile its Core ML
 cache.
 
-Contextual reranking uses the FP32 ONNX CPU model on every platform by default,
-in batches of at most four candidates of similar length. A search starts loading
-the reranker when it begins and waits for it only when reranking starts, so
-retrieval overlaps the load. Search never downloads model assets.
+Contextual reranking uses the FP32 ONNX model. Windows prefers its managed
+DirectML worker when it is ready. The CPU is the fallback and the default
+elsewhere. Local CPU reranking runs in batches of at most four candidates of
+similar length and can load while retrieval runs. Search never downloads
+model assets.
 
 An opt-in `[reranking]` remote worker (`deployment/reranking/`) scores a whole
 pass in one bounded request using the same model revision and FastEmbed's
