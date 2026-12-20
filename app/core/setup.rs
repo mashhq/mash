@@ -14,7 +14,6 @@ mod antigravity;
 pub(super) mod bundle;
 mod configuration;
 mod connect;
-use configuration::write_configuration;
 pub(super) mod cursor;
 mod guidance;
 mod marketplace;
@@ -256,18 +255,10 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
             .plan
             .as_ref()
             .is_some_and(|plan| plan.previous.is_some());
-        let path = config_path.clone();
         let connecting_only = request.join.is_some() && !request.index && !request.agents;
-        let (providers, previous) = crate::blocking(move || {
-            write_configuration(
-                &path,
-                semantic,
-                request.plan.as_ref(),
-                local_service(),
-                connecting_only,
-            )
-        })
-        .await?;
+        let (providers, previous) =
+            configuration::save(config_path.clone(), semantic, request.plan, connecting_only)
+                .await?;
         next.extend(terminal::search_guidance(editing, semantic).map(str::to_owned));
         ConfigOutcome {
             path: config_path,

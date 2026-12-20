@@ -61,7 +61,7 @@ pub(in crate::insights) fn app() -> App {
         )])),
         live: None,
         joins: capacity(),
-        connections: Default::default(),
+        connections: crate::connection::Inbox::default(),
         uploads: capacity(),
         waiters: capacity(),
         presence: crate::presence::Presence::default(),
