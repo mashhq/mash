@@ -1,5 +1,6 @@
 //! CPU contextual reranking in batches the caller bounds.
-use super::{AppError, Path, TextRerank, load_reranker};
+use super::{AppError, Path, load_reranker};
+use fastembed::TextRerank;
 
 pub(super) struct Reranker {
     pub(super) cpu: TextRerank,

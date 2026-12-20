@@ -382,10 +382,10 @@ The service's own log of answered reads is configured on the server.
 
 When the embedding process runs natively on Windows, it can use DirectML. It works
 with any DirectX 12 graphics card (NVIDIA, AMD or Intel), needs nothing
-installed beyond the card's normal driver, and is on without any setting. It
-has been measured on one machine so far. The default Compose service runs in
-Linux and uses its configured CPU or remote-worker engine. To keep native
-Windows embedding on the CPU, configure the process doing inference.
+installed beyond the card's normal driver, and is on without any setting.
+Compose and WSL 2 services run in Linux and use their configured CPU or
+remote-worker engine. To keep native Windows embedding on the CPU, configure
+the process doing inference.
 
 ```toml
 [embeddings]
@@ -410,10 +410,13 @@ accelerated = false
 
 ## GPU reranking
 
-Windows uses DirectML by default for reranking on a compatible DirectX 12 GPU.
-To use the CPU on Windows, set `accelerated = false` under `[reranking]`
-with `backend = "local"`. On Apple silicon, the CPU is the default and you
-can opt in to experimental Core ML reranking.
+On x64 Windows 11 24H2 or later with a supported NVIDIA GPU and driver,
+`mash models install` can prepare TensorRT RTX through Microsoft's Windows ML
+catalog. Run it again after upgrading to set up the provider. The Windows
+reranking worker prefers Windows ML when ready and can use DirectML on a
+compatible DirectX 12 GPU. To use the CPU on Windows, set `accelerated = false`
+under `[reranking]` with `backend = "local"`. On Apple silicon, the CPU is the
+default and you can opt in to experimental Core ML reranking.
 
 ```toml
 [reranking]
@@ -422,8 +425,7 @@ accelerated = true
 ```
 
 - The first search that reranks starts a background worker and uses the CPU
-  meanwhile. Later searches use the worker; nothing needs installing or
-  starting by hand.
+  meanwhile. Later searches use the ready worker.
 - The worker leaves by itself after 15 minutes without a search and starts
   again when one needs it, which takes a few seconds.
 - On a Mac, the first start ever compiles the model, which takes a minute or
@@ -455,7 +457,7 @@ and secret joined by a period, and use its emitted endpoint URL.
 
 Alternatively, start Mash's own worker with
 `mash-server --reranking-worker 127.0.0.1:8000`: it uses Core ML on Apple Silicon,
-DirectML on Windows with a usable GPU, and CPU elsewhere. The standalone
+Windows ML or DirectML on a supported Windows GPU, and CPU elsewhere. The standalone
 worker is experimental. See
 `deployment/reranking/README.md` in the source repository. A worker on the
 same machine uses a loopback address such as

@@ -6,17 +6,17 @@ Embedding uses the fastest engine available: Core ML inside Mash on Apple
 Silicon and DirectML inside Mash on a Windows GPU (the defaults there;
 DirectML falls back to the CPU before indexing starts when no usable GPU is
 found, and `[embeddings] accelerated = false` turns it off), a configured remote
-worker elsewhere, and the CPU last. Windows defaults to its managed DirectML
+worker elsewhere, and the CPU last. Windows defaults to its managed GPU
 reranker with CPU fallback. Other systems default to the CPU. Core ML
 reranking and standalone worker deployments remain experimental. Do not ship locally hosted NVIDIA
 embedding/reranking services or their CUDA containers and dependency stacks.
 Keep optional remote Modal deployment support: CUDA and inference dependencies
 belong in its remote image, not the local install. Keep explicit opt-in,
 authenticated bounded requests, exact recipes and no automatic billable retries.
-Preserve CPU, Core ML and DirectML paths and their typed inference contracts.
+Preserve CPU, Core ML, Windows ML and DirectML paths and their typed inference contracts.
 `mash-server --reranking-worker ADDRESS` serves the reranking worker contract
 (`deployment/reranking/openapi.json`) on loopback instead of the history service:
-Core ML on Apple Silicon, DirectML on a Windows GPU, CPU elsewhere. GPU
+Core ML on Apple Silicon, Windows ML or DirectML on a Windows GPU, CPU elsewhere. GPU
 reranking lives only in a worker, because loading a model onto the device
 costs a one-shot search seconds.
 When GPU reranking is enabled, a search or warm-up that finds no worker

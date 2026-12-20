@@ -34,6 +34,10 @@ impl Models {
         let staged = StagedAssets::new(&self.root)?;
         let asset_root = staged.root();
         let mut backend = Backend::download_and_load(asset_root)?;
+        #[cfg(all(windows, target_arch = "x86_64", target_env = "msvc"))]
+        if let Err(error) = crate::semantic::windows_runtime::catalog::install() {
+            tracing::warn!(reason = %error.error.message, "Windows ML could not be prepared");
+        }
         let embeddings = backend.embed(&["semantic model installation check"])?;
         let embedding_dimensions = embeddings
             .first()

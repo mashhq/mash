@@ -52,6 +52,34 @@ pub async fn exchange(
     exchange_with_environment(executable, arguments, input, timeout, max_output, &[]).await
 }
 
+/// Run a bounded helper from a synchronous model-loading worker.
+#[cfg(all(windows, target_arch = "x86_64", target_env = "msvc"))]
+pub fn exchange_blocking(
+    executable: &Path,
+    arguments: &[OsString],
+    timeout: Duration,
+    max_output: u64,
+) -> Result<Vec<u8>, AppError> {
+    std::thread::scope(|scope| {
+        scope
+            .spawn(|| {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(AppError::io)?;
+                runtime.block_on(exchange(
+                    executable,
+                    arguments,
+                    Vec::new(),
+                    timeout,
+                    max_output,
+                ))
+            })
+            .join()
+            .map_err(|_| AppError::internal("helper process worker panicked"))?
+    })
+}
+
 /// A bounded worker exchange with explicit execution settings for this child only.
 pub async fn exchange_with_environment(
     executable: &Path,

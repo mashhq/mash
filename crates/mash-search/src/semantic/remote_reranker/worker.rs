@@ -1,6 +1,6 @@
 //! A reranking worker for this machine. It answers the frames the remote
-//! client sends, with Core ML on Apple Silicon, `DirectML` on a Windows GPU and
-//! the CPU model elsewhere, so one long-lived process pays for loading the
+//! client sends, with Core ML on Apple Silicon, Windows ML or `DirectML` on a
+//! Windows GPU and the CPU elsewhere, so one long-lived process pays for loading the
 //! model onto the device instead of every search.
 use super::{
     MAX_DOCUMENT_BYTES, MAX_DOCUMENTS, MAX_QUERY_BYTES, MAX_SCORE_MAGNITUDE, RECIPE,

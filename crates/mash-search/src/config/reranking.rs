@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "backend", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Reranking {
     Local {
-        /// Rerank through a managed GPU worker. Windows defaults to
-        /// `DirectML`. Apple Silicon can opt in to experimental Core ML.
+        /// Rerank through a managed GPU worker. Windows prefers Windows ML,
+        /// then `DirectML`. Apple Silicon can opt in to experimental Core ML.
         /// Searches use the CPU while the worker is unavailable.
         #[serde(default = "accelerated_by_default")]
         #[cfg_attr(windows, serde(skip_serializing_if = "Clone::clone"))]

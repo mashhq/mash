@@ -513,13 +513,17 @@ fn cargo_and_ci_make_semantic_support_unconditional() {
     let release = std::fs::read_to_string(root.join(".github/workflows/build-binaries.yml"))
         .expect("release build workflow");
 
-    assert!(manifest.contains("fastembed = { version = \"6.0.1\", default-features = false"));
     let configuration: toml::Table = toml::from_str(&manifest).unwrap();
     let dependencies = configuration["dependencies"].as_table().unwrap();
-    assert_ne!(
-        dependencies["fastembed"]
-            .get("optional")
+    let fastembed = &dependencies["fastembed"];
+    assert_eq!(
+        fastembed
+            .get("default-features")
             .and_then(toml::Value::as_bool),
+        Some(false)
+    );
+    assert_ne!(
+        fastembed.get("optional").and_then(toml::Value::as_bool),
         Some(true)
     );
     assert_eq!(

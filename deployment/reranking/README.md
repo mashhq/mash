@@ -1,9 +1,9 @@
 # Reranking worker
 
 Mash's `mash-server` executable serves the authenticated bounded reranking
-contract in [`openapi.json`](openapi.json): Core ML on Apple Silicon, DirectML
-on Windows with a usable DirectX 12 GPU, and CPU elsewhere. Windows defaults
-to its managed DirectML worker with CPU fallback. Core ML reranking and
+contract in [`openapi.json`](openapi.json). The worker uses Core ML on Apple Silicon,
+Windows ML or DirectML on supported Windows GPUs, and the CPU elsewhere. Windows
+defaults to its managed GPU worker with CPU fallback. Core ML reranking and
 standalone worker deployments remain experimental. Optional remote GPU reranking on Modal
 is also supported; standalone NVIDIA workers and local CUDA packages are not shipped.
 
@@ -50,9 +50,9 @@ Set the node's `[reranking]` to `backend = "remote"`,
 The worker refuses a missing token and listens on loopback only. To serve other
 machines, put it behind HTTPS and configure that authenticated endpoint.
 
-For this computer's own searches on Apple Silicon or Windows, opt-in
-`[reranking] accelerated = true` starts and stops the same worker automatically;
-see [GPU reranking](../../docs/configuration.md#faster-reranking-on-your-gpu-experimental).
+The managed worker starts and stops automatically on Windows. Set
+`[reranking] accelerated = true` to enable it on Apple Silicon.
+See [GPU reranking](../../docs/configuration.md#gpu-reranking).
 The first Core ML start compiles model shapes; later starts reuse them. Loading
 the model once per search would be slow, so accelerated reranking lives in the
 worker. A Core ML failure logs the reason and serves from CPU. On Linux the
