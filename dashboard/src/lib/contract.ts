@@ -1018,8 +1018,42 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add, replace, remove or delete one machine with the admin key saved here. */
+        /** Remove a machine or delete its history with the admin key saved here. */
         post: operations["postApiServerAdminChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/admin/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pending machine connection requests. */
+        get: operations["getApiServerAdminConnections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/admin/connections/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve one machine's connection request. */
+        post: operations["postApiServerAdminConnectionsApprove"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1043,7 +1077,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/server/join": {
+    "/api/server/connection/request": {
         parameters: {
             query?: never;
             header?: never;
@@ -1052,8 +1086,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Check a join string without saving anything, or join with it. */
-        post: operations["postApiServerJoin"];
+        /** Ask a Mash server to connect this machine. */
+        post: operations["postApiServerConnectionRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/server/connection/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save an approved machine connection. */
+        post: operations["postApiServerConnectionStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2664,10 +2715,6 @@ export interface components {
              */
             time_zone: string | null;
         };
-        ChangeAnswer: {
-            /** @description A new join string, for an addition or a replaced credential. */
-            join?: components["schemas"]["JoinAnswer"] | null;
-        };
         /** @description An admin's request about one machine. */
         ChangeInput: {
             change: components["schemas"]["ChangeKind"];
@@ -2678,7 +2725,7 @@ export interface components {
             node_id: string;
         };
         /** @enum {string} */
-        ChangeKind: "add" | "replace" | "remove" | "delete";
+        ChangeKind: "remove" | "delete";
         /** @description A record the period replaced, and the one that replaced it. */
         ChangedMind: {
             changed_at: string;
@@ -3179,26 +3226,6 @@ export interface components {
             path?: components["schemas"]["TopicStep"][];
             phrase: string;
         };
-        /**
-         * @description What the server says about a join secret, before anything is saved. The
-         *     group's machines and the name's history are told only for a string that
-         *     can still be redeemed.
-         */
-        CheckAnswer: {
-            /**
-             * Format: uint64
-             * @description Seconds until the string expires, by the server's own clock.
-             */
-            expires_in_seconds?: number | null;
-            /**
-             * @description The other machines of the group, by name.
-             * @default []
-             */
-            machines: string[];
-            /** @description What the server already holds under this machine's name, if anything. */
-            published?: components["schemas"]["Published2"] | null;
-            status: components["schemas"]["JoinStatus"];
-        };
         /** @description What kind of choice the person made or confirmed. */
         ChoiceKind: "design" | "technology" | "process";
         /** @description The pinned and hidden projects, each in the order the reader chose them. */
@@ -3340,6 +3367,19 @@ export interface components {
             /** Format: int64 */
             confirmed_at: number;
             message_id: string;
+        };
+        ConnectionApproval: {
+            code: string;
+            group_id: string;
+            /** @default false */
+            replace: boolean;
+        };
+        ConnectionInput: {
+            address: string;
+            node_id: string;
+        };
+        ConnectionReceipt: {
+            request_id: string;
         };
         /** @enum {string} */
         ConnectionState: "unchecked" | "ready" | "unavailable";
@@ -4032,6 +4072,9 @@ export interface components {
             prepared?: components["schemas"]["PreparedDocument"] | null;
             /** @default [] */
             reports: components["schemas"]["SavedDocument"][];
+        };
+        Done: {
+            done: boolean;
         };
         /**
          * @description Where a duration comes from. `Provider` and `ExecutionBoundaries` are the
@@ -4852,34 +4895,6 @@ export interface components {
             /** Format: uint64 */
             count: number;
         };
-        /** @description A new join string, shown once. */
-        JoinAnswer: {
-            /** Format: uint64 */
-            expires_in_seconds: number;
-            /** @description It holds the machine's one-time secret: pass it privately. */
-            join: string;
-            /** @description The server must restart before it accepts machines in this group. */
-            restart_needed: boolean;
-        };
-        /** @description What a join string would do, or did. */
-        JoinAnswerView: {
-            check: components["schemas"]["CheckAnswer"];
-            group_id: string;
-            /** @description This machine joined: its configuration and token are saved. */
-            joined: boolean;
-            node_id: string;
-            server: string;
-        };
-        JoinInput: {
-            /**
-             * @description Join now; otherwise only check, saving nothing.
-             * @default false
-             */
-            apply: boolean;
-            join: string;
-        };
-        /** @description What a join secret is worth right now. */
-        JoinStatus: "ready" | "expired" | "used" | "revoked" | "unknown";
         KeyInput: {
             /**
              * @description The admin key to save; absent to forget the saved one.
@@ -4981,6 +4996,12 @@ export interface components {
             services: components["schemas"]["Service"][];
             warnings: string[];
         };
+        MachineConnectionRequest: {
+            pending: components["schemas"]["PendingConnection"];
+            request_id: string;
+        };
+        /** @enum {string} */
+        MachineConnectionState: "pending" | "connected" | "expired";
         MachineSelection: {
             machine: string;
         };
@@ -5390,6 +5411,12 @@ export interface components {
         Participant: {
             id: string;
             name?: string | null;
+        };
+        PendingConnection: {
+            code: string;
+            /** Format: uint64 */
+            expires_at: number;
+            node_id: string;
         };
         /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
         Period: {
@@ -5823,13 +5850,6 @@ export interface components {
             last_synced_at?: string | null;
             /** Format: uint64 */
             messages: number;
-        };
-        /** @description History the server already holds under a name. */
-        Published2: {
-            /** Format: uint64 */
-            chats: number;
-            /** @description The durable upload identity that owns this machine's history. */
-            instance: string;
         };
         QdrantConfig: {
             /** @default null */
@@ -11239,7 +11259,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangeAnswer"];
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiServerAdminConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingConnection"][];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServerAdminConnectionsApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionApproval"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description Failed to parse the request body as JSON */
@@ -11339,7 +11446,7 @@ export interface operations {
             };
         };
     };
-    postApiServerJoin: {
+    postApiServerConnectionRequest: {
         parameters: {
             query?: never;
             header?: never;
@@ -11348,17 +11455,75 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["JoinInput"];
+                "application/json": components["schemas"]["ConnectionInput"];
             };
         };
         responses: {
-            /** @description What a join string would do, or did. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["JoinAnswerView"];
+                    "application/json": components["schemas"]["MachineConnectionRequest"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServerConnectionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionReceipt"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineConnectionState"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

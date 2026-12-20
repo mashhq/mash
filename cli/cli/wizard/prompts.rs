@@ -126,10 +126,12 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
         && !choices.providers.is_empty()
         && init.backfill_memory.is_none();
     let mut start_service = false;
+    let mut local = false;
     if choices.shared.is_none() {
-        let (shared, start) = connection::choose()?;
+        let (shared, on_this_computer) = connection::choose(customize)?;
         choices.shared = Some(shared);
-        start_service = start;
+        local = on_this_computer;
+        start_service = local && matches!(init.local_service, crate::core::LocalService::Start);
     }
     if !current.loaded && choices.providers.is_empty() {
         eprintln!(
@@ -163,7 +165,7 @@ fn collect_inner(paths: &Paths, mut init: InitRequest, customize: bool) -> Resul
             previous,
         });
     }
-    let summary = setup_summary(&current.path, &choices, &init);
+    let summary = setup_summary(&current.path, &choices, &init, local, start_service);
     Ok(Draft {
         init,
         shared: choices.shared,
@@ -177,6 +179,8 @@ fn setup_summary(
     path: &std::path::Path,
     choices: &config::init::Choices,
     init: &InitRequest,
+    local: bool,
+    start_service: bool,
 ) -> String {
     let mut summary = format!("Configuration: {}\n", path.display());
     if let Some(agent) = init.backfill_memory {
@@ -185,8 +189,12 @@ fn setup_summary(
             "Memory: review indexed chats now with {agent:?}, after indexing. Uses agent tokens; older chats are never assigned to later conversations."
         );
     }
-    summary.push_str("Mash will send the selected histories to your self-hosted service.\n");
-    if let Some(shared) = &choices.shared {
+    if local {
+        summary.push_str("Mash will use the service on this computer.\n");
+        if start_service && init.index {
+            summary.push_str("Mash starts its local service when you confirm. The first start downloads its dependencies.\n");
+        }
+    } else if let Some(shared) = &choices.shared {
         let _ = writeln!(
             summary,
             "Server: {}\nGroup: {}\nThis computer: {}\nToken variable: {}",

@@ -39,7 +39,7 @@ pub(super) async fn revoked(mut response: reqwest::Response) -> bool {
 /// What a machine whose credential was removed or replaced is told.
 pub fn revoked_credential() -> AppError {
     AppError::credential_revoked(
-        "the Mash service no longer accepts this machine's credential. Its operator removed this machine or replaced its credential. Reconnect with a new join string",
+        "the Mash service no longer accepts this machine's credential. Its operator removed this machine or replaced its credential. Reconnect this machine in the Mash dashboard",
     )
 }
 

@@ -267,6 +267,8 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),
+  "/api/server/admin/connections": () =>
+    refuse(403, "Server administration is read-only in the demo."),
   "/api/records": recordList,
   "/api/records/queue": recordQueue,
   "/api/record": (params, now) => {

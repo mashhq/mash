@@ -2,7 +2,7 @@
 //! Tool explorer runs and every action, once per request, with its query or
 //! body as arguments. Page plumbing (the chat catalogue, health, live
 //! events, service status) is not tool use and is not recorded. Bodies that
-//! carry a credential (a join string, an admin key, the assistant's key) are
+//! carry a credential (a connection request, an admin key, the assistant's key) are
 //! never stored; the rest are masked like any recorded argument.
 use std::sync::Arc;
 
@@ -47,13 +47,17 @@ const READS: [&str; 9] = [
 ];
 
 /// Actions whose body is a credential, recorded without it.
-const SECRET_BODIES: [&str; 3] = [
-    "/api/server/join",
+const SECRET_BODIES: [&str; 4] = [
+    "/api/server/connection/request",
+    "/api/server/connection/status",
     "/api/server/admin/key",
     "/api/services/assistant",
 ];
 
 fn recorded(method: &Method, path: &str) -> bool {
+    if path == "/api/server/connection/status" {
+        return false;
+    }
     if method == Method::GET {
         READS.contains(&path)
     } else {

@@ -11,12 +11,13 @@ pub(super) fn write_configuration(
     semantic: bool,
     plan: Option<&InitPlan>,
     local: Option<crate::config::SharedConfig>,
+    connecting_only: bool,
 ) -> Result<(crate::provider::ProviderRoots, Option<PathBuf>), AppError> {
     let providers = match plan {
         Some(plan) => plan.choices.providers.clone(),
         None => crate::config::init::detect()?,
     };
-    if providers.is_empty() {
+    if providers.is_empty() && !connecting_only {
         return Err(AppError::configuration(
             "no supported agent history was found in its default location. Save a chat with a supported agent, then run `mash init` again. If your chats are stored elsewhere, choose their folder in interactive setup. See https://getmash.io/troubleshooting/#nothing-is-indexed-yet",
         ));
@@ -39,7 +40,14 @@ pub(super) fn write_configuration(
         // A plan that names no service connects to the one started here.
         let mut choices = plan.choices.clone();
         choices.shared = choices.shared.or(local);
-        crate::config::init::configure(&base, &choices)?
+        if connecting_only
+            && providers.is_empty()
+            && let Some(server) = choices.shared
+        {
+            crate::config::init::connect(&base, server)?
+        } else {
+            crate::config::init::configure(&base, &choices)?
+        }
     } else if let Some(current) = path
         .exists()
         .then(|| crate::config::load(Some(path)).ok())
@@ -101,6 +109,28 @@ pub(super) fn connect_existing(
 mod tests {
     use super::*;
     use crate::provider::{Provider, ProviderRoots};
+
+    #[test]
+    fn a_search_only_machine_can_save_a_connection_without_agent_histories() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("config.toml");
+        let mut server = crate::core::host::default_connection();
+        server.api_url = "https://mash.example.net".into();
+        let plan = InitPlan {
+            choices: crate::config::init::Choices {
+                providers: ProviderRoots::default(),
+                since_days: None,
+                shared: Some(server),
+                records: crate::records::capture::Policy::default(),
+            },
+            previous: None,
+        };
+        assert!(write_configuration(&path, false, Some(&plan), None, false).is_err());
+        write_configuration(&path, false, Some(&plan), None, true).unwrap();
+        let saved = crate::config::load(Some(&path)).unwrap();
+        assert!(saved.providers.is_empty());
+        assert_eq!(saved.shared.unwrap().api_url, "https://mash.example.net");
+    }
 
     #[test]
     fn setup_first_configuration_connects_to_the_service_started_here() {
@@ -219,14 +249,14 @@ mod tests {
             previous: Some(original.clone()),
         };
         std::fs::write(&path, "# concurrent edit\n").unwrap();
-        assert!(write_configuration(&path, false, Some(&plan), None).is_err());
+        assert!(write_configuration(&path, false, Some(&plan), None, false).is_err());
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "# concurrent edit\n"
         );
         assert!(!root.path().join("config.toml.previous").exists());
         std::fs::write(&path, &original).unwrap();
-        write_configuration(&path, false, Some(&plan), None).unwrap();
+        write_configuration(&path, false, Some(&plan), None, false).unwrap();
         assert_eq!(
             std::fs::read_to_string(root.path().join("config.toml.previous")).unwrap(),
             original

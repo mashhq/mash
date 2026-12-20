@@ -210,7 +210,9 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/projects/choices"
             | "/api/projects/change"
             | "/api/records/review"
-            | "/api/server/join"
+            | "/api/server/connection/request"
+            | "/api/server/connection/status"
+            | "/api/server/admin/connections/approve"
             | "/api/server/admin/key"
             | "/api/server/admin/change"
     )

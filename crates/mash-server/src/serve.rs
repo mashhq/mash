@@ -118,6 +118,7 @@ async fn serve(
         topic_changes: Arc::default(),
         live: Some(live.clone()),
         joins: Arc::new(tokio::sync::Semaphore::new(join::CONCURRENT)),
+        connections: Default::default(),
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
         waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
         presence: presence::Presence::default(),

@@ -3959,22 +3959,6 @@
         ],
         "type": "object"
       },
-      "ChangeAnswer": {
-        "properties": {
-          "join": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/JoinAnswer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "A new join string, for an addition or a replaced credential."
-          }
-        },
-        "type": "object"
-      },
       "ChangeInput": {
         "additionalProperties": false,
         "description": "An admin's request about one machine.",
@@ -4008,8 +3992,6 @@
       },
       "ChangeKind": {
         "enum": [
-          "add",
-          "replace",
           "remove",
           "delete"
         ],
@@ -5557,46 +5539,6 @@
         ],
         "type": "object"
       },
-      "CheckAnswer": {
-        "description": "What the server says about a join secret, before anything is saved. The\ngroup's machines and the name's history are told only for a string that\ncan still be redeemed.",
-        "properties": {
-          "expires_in_seconds": {
-            "description": "Seconds until the string expires, by the server's own clock.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "machines": {
-            "default": [],
-            "description": "The other machines of the group, by name.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "published": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Published2"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What the server already holds under this machine's name, if anything."
-          },
-          "status": {
-            "$ref": "#/components/schemas/JoinStatus"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
-      },
       "ChoiceKind": {
         "description": "What kind of choice the person made or confirmed.",
         "oneOf": [
@@ -6144,6 +6086,54 @@
         "required": [
           "message_id",
           "confirmed_at"
+        ],
+        "type": "object"
+      },
+      "ConnectionApproval": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "group_id": {
+            "type": "string"
+          },
+          "replace": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "group_id"
+        ],
+        "type": "object"
+      },
+      "ConnectionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "node_id"
+        ],
+        "type": "object"
+      },
+      "ConnectionReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
         ],
         "type": "object"
       },
@@ -8165,6 +8155,17 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "Done": {
+        "properties": {
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "done"
+        ],
         "type": "object"
       },
       "DurationSource": {
@@ -10688,106 +10689,6 @@
         ],
         "type": "object"
       },
-      "JoinAnswer": {
-        "description": "A new join string, shown once.",
-        "properties": {
-          "expires_in_seconds": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "join": {
-            "description": "It holds the machine's one-time secret: pass it privately.",
-            "type": "string"
-          },
-          "restart_needed": {
-            "description": "The server must restart before it accepts machines in this group.",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "join",
-          "expires_in_seconds",
-          "restart_needed"
-        ],
-        "type": "object"
-      },
-      "JoinAnswerView": {
-        "description": "What a join string would do, or did.",
-        "properties": {
-          "check": {
-            "$ref": "#/components/schemas/CheckAnswer"
-          },
-          "group_id": {
-            "type": "string"
-          },
-          "joined": {
-            "description": "This machine joined: its configuration and token are saved.",
-            "type": "boolean"
-          },
-          "node_id": {
-            "type": "string"
-          },
-          "server": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "server",
-          "group_id",
-          "node_id",
-          "check",
-          "joined"
-        ],
-        "type": "object"
-      },
-      "JoinInput": {
-        "additionalProperties": false,
-        "properties": {
-          "apply": {
-            "default": false,
-            "description": "Join now; otherwise only check, saving nothing.",
-            "type": "boolean"
-          },
-          "join": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "join"
-        ],
-        "type": "object"
-      },
-      "JoinStatus": {
-        "description": "What a join secret is worth right now.",
-        "oneOf": [
-          {
-            "const": "ready",
-            "description": "It can be redeemed.",
-            "type": "string"
-          },
-          {
-            "const": "expired",
-            "description": "More than a day old and never redeemed.",
-            "type": "string"
-          },
-          {
-            "const": "used",
-            "description": "Already redeemed, by another machine or an earlier attempt.",
-            "type": "string"
-          },
-          {
-            "const": "revoked",
-            "description": "The operator removed the machine or replaced its credential.",
-            "type": "string"
-          },
-          {
-            "const": "unknown",
-            "description": "This server never made it.",
-            "type": "string"
-          }
-        ]
-      },
       "KeyInput": {
         "additionalProperties": false,
         "properties": {
@@ -11067,6 +10968,29 @@
           "warnings"
         ],
         "type": "object"
+      },
+      "MachineConnectionRequest": {
+        "properties": {
+          "pending": {
+            "$ref": "#/components/schemas/PendingConnection"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pending",
+          "request_id"
+        ],
+        "type": "object"
+      },
+      "MachineConnectionState": {
+        "enum": [
+          "pending",
+          "connected",
+          "expired"
+        ],
+        "type": "string"
       },
       "MachineSelection": {
         "additionalProperties": false,
@@ -12339,6 +12263,27 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "PendingConnection": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "node_id",
+          "expires_at"
         ],
         "type": "object"
       },
@@ -13681,25 +13626,6 @@
           "instance",
           "chats",
           "messages"
-        ],
-        "type": "object"
-      },
-      "Published2": {
-        "description": "History the server already holds under a name.",
-        "properties": {
-          "chats": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "instance": {
-            "description": "The durable upload identity that owns this machine's history.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "instance",
-          "chats"
         ],
         "type": "object"
       },
@@ -25298,7 +25224,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ChangeAnswer"
+                  "$ref": "#/components/schemas/Done"
                 }
               }
             },
@@ -25345,7 +25271,106 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Add, replace, remove or delete one machine with the admin key saved here."
+        "summary": "Remove a machine or delete its history with the admin key saved here."
+      }
+    },
+    "/api/server/admin/connections": {
+      "get": {
+        "operationId": "getApiServerAdminConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PendingConnection"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "List pending machine connection requests."
+      }
+    },
+    "/api/server/admin/connections/approve": {
+      "post": {
+        "operationId": "postApiServerAdminConnectionsApprove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Approve one machine's connection request."
       }
     },
     "/api/server/admin/key": {
@@ -25416,14 +25441,14 @@
         "summary": "Save an admin key on this machine after the server accepts it, or forget it."
       }
     },
-    "/api/server/join": {
+    "/api/server/connection/request": {
       "post": {
-        "operationId": "postApiServerJoin",
+        "operationId": "postApiServerConnectionRequest",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/JoinInput"
+                "$ref": "#/components/schemas/ConnectionInput"
               }
             }
           },
@@ -25434,11 +25459,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/JoinAnswerView"
+                  "$ref": "#/components/schemas/MachineConnectionRequest"
                 }
               }
             },
-            "description": "What a join string would do, or did."
+            "description": ""
           },
           "400": {
             "content": {
@@ -25481,7 +25506,75 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Check a join string without saving anything, or join with it."
+        "summary": "Ask a Mash server to connect this machine."
+      }
+    },
+    "/api/server/connection/status": {
+      "post": {
+        "operationId": "postApiServerConnectionStatus",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionReceipt"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineConnectionState"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Save an approved machine connection."
       }
     },
     "/api/services": {

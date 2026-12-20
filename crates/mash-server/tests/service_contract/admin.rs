@@ -63,6 +63,98 @@ impl Service {
 
 #[tokio::test]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
+async fn connection_request_requires_approval_and_redeems_after_restart() {
+    use mash_protocol::shared::{connection, join, manage};
+
+    let mut service = service();
+    let address = service.backend.url().to_owned();
+    let secret = enrollment::secret().unwrap();
+    let token = enrollment::secret().unwrap();
+    let request = manage::request_connection(
+        &address,
+        &connection::Start {
+            node_id: "sherwood".into(),
+            secret: secret.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    let receipt = connection::Receipt {
+        secret: secret.clone(),
+    };
+    assert!(matches!(
+        manage::connection_status(&address, &receipt).await.unwrap(),
+        connection::Status::Pending
+    ));
+    let grant = join::Join {
+        api_url: address,
+        group_id: service.group.clone(),
+        node_id: "sherwood".into(),
+        credential: join::Credential::Approval {
+            secret,
+            token: token.clone(),
+        },
+    };
+    assert_eq!(
+        join::redeem(&grant).await.unwrap(),
+        Err(enrollment::JoinStatus::Unknown)
+    );
+
+    let approval = json!({ "code": request.code, "group_id": service.group });
+    let (status, _) = service
+        .admin("connections/approve", FIRST, approval.clone())
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, body) = service
+        .call(
+            reqwest::Method::GET,
+            "admin/connections",
+            &service.admin_key,
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body[0]["code"], request.code);
+    assert!(!body.to_string().contains(&receipt.secret));
+    let (status, body) = service
+        .admin("connections/approve", &service.admin_key, approval)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    service.backend.restart();
+
+    let grant = join::Join {
+        api_url: service.backend.url().to_owned(),
+        ..grant
+    };
+    assert!(matches!(
+        manage::connection_status(&grant.api_url, &receipt).await.unwrap(),
+        connection::Status::Approved { group_id, node_id }
+            if group_id == service.group && node_id == "sherwood"
+    ));
+    for _ in 0..2 {
+        assert_eq!(join::redeem(&grant).await.unwrap(), Ok(token.clone()));
+    }
+    let (status, _) = service
+        .call(reqwest::Method::GET, "status", &token, None)
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = service
+        .admin(
+            "remove",
+            &service.admin_key,
+            json!({ "group_id": service.group, "node_id": "sherwood" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = service
+        .call(reqwest::Method::GET, "status", &token, None)
+        .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    service.backend.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn a_machine_reads_its_own_group_and_no_secret() {
     let service = service();
     let (status, body) = service

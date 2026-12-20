@@ -26,7 +26,10 @@ address.
 
 `init` is first-run setup, the one command for a new computer: it writes configuration
 for detected histories, registers Mash with agent CLIs through their own commands, and
-indexes; it never downloads models. When it is about to index, no join string is given, the
+indexes; it never downloads models. The terminal review defaults to this
+computer when no server is configured. Manual server settings are in
+Customize setup, and `--join` remains available for scripts. When it is about to
+index, no join string is given, the
 configuration names no service but the one on this computer and none answers here, it does what `services
 start` does first, interactively and with `--yes` alike: sets up or starts the service here,
 which downloads the service's images the first time. It checks for a container runtime

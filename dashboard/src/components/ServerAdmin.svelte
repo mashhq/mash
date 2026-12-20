@@ -1,32 +1,41 @@
 <script lang="ts">
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
-import CopyIcon from "phosphor-svelte/lib/CopyIcon";
-import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import MinusCircleIcon from "phosphor-svelte/lib/MinusCircleIcon";
-import PlusIcon from "phosphor-svelte/lib/PlusIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
+import * as Select from "$lib/components/ui/select";
 import { read } from "../lib/api";
-import { type Change, changeMachine, lastPublish, machineState, type NewJoin } from "../lib/server";
+import {
+  approveConnection,
+  type Change,
+  changeMachine,
+  lastPublish,
+  machineState,
+} from "../lib/server";
 
 // Managing the server's machines with the admin key saved on this machine.
-// A join string is shown once, after it is made, and never stored.
 const client = useQueryClient();
 const overview = createQuery(() => ({
   queryKey: ["server-admin"],
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     read("/api/server/admin", new URLSearchParams(), signal),
 }));
+const requests = createQuery(() => ({
+  queryKey: ["server-admin", "connections"],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    read("/api/server/admin/connections", new URLSearchParams(), signal),
+  refetchInterval: 3000,
+  retry: false,
+}));
 const groups = $derived([
   ...new Set(overview.data?.machines.map((machine) => machine.group_id) ?? []),
 ]);
 
-let name = $state("");
+let selectedGroup = $state("");
+const group = $derived(groups.length === 1 ? (groups[0] ?? "") : selectedGroup);
 let busy = $state(false);
 let failure = $state("");
-let fresh = $state<{ node: string; join: NewJoin } | null>(null);
-let copied = $state(false);
 /** The machine whose deletion is being confirmed, and the name typed so far. */
 let deleting = $state<{ group: string; node: string } | null>(null);
 let typed = $state("");
@@ -34,11 +43,8 @@ let typed = $state("");
 async function act(change: Change, group: string, node: string, confirm?: string): Promise<void> {
   failure = "";
   busy = true;
-  copied = false;
   try {
-    const join = await changeMachine(change, group, node, confirm);
-    fresh = join ? { node, join } : null;
-    if (change === "add") name = "";
+    await changeMachine(change, group, node, confirm);
     deleting = null;
     typed = "";
     await client.invalidateQueries({ queryKey: ["server-admin"] });
@@ -50,9 +56,18 @@ async function act(change: Change, group: string, node: string, confirm?: string
   }
 }
 
-async function copy(text: string): Promise<void> {
-  await navigator.clipboard.writeText(text);
-  copied = true;
+async function approve(code: string, replace: boolean): Promise<void> {
+  busy = true;
+  failure = "";
+  try {
+    await approveConnection(code, group, replace);
+    await client.invalidateQueries({ queryKey: ["server-admin"] });
+    await client.invalidateQueries({ queryKey: ["server"] });
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy = false;
+  }
 }
 </script>
 
@@ -60,29 +75,41 @@ async function copy(text: string): Promise<void> {
   {#if overview.error}<p class="warn" role="alert">{overview.error.message}</p>{/if}
   {#if overview.data}
     {@const data = overview.data}
-    {@const taken = data.machines.find((machine) => machine.group_id === groups[0] && machine.node_id === name.trim())}
-    <form class="card adm-add" aria-label="Add a machine" onsubmit={(event) => { event.preventDefault(); void act("add", groups[0] ?? "", name.trim()); }}>
-      <label class="adm-l" for="new-machine">Name the new machine</label>
-      <div class="adm-row">
-        <input id="new-machine" class="field" autocomplete="off" spellcheck="false" bind:value={name} />
-        <button class="btn p" type="submit" disabled={!name.trim() || busy || groups.length !== 1 || !!taken}><Icon icon={PlusIcon} size={15} state="strong" />Create join string</button>
-      </div>
-      <p class="meta">Each machine needs its own name. It appears beside every chat in search results. Use lower-case letters, numbers and dashes.</p>
-      {#if taken}
-        <p class="warn" role="alert"><strong>{taken.group_id} already has a machine called {taken.node_id}.</strong> Pick another name. If this is the same {taken.node_id} after a reinstall, <button class="a" type="button" disabled={busy} onclick={() => act("replace", taken.group_id, taken.node_id)}>replace {taken.node_id}’s credential</button> instead.</p>
+    <section class="card flex flex-col gap-3" aria-label="Connection requests">
+      <h2 class="adm-h">Connection requests</h2>
+      {#if requests.error}
+        <p class="warn" role="alert">{requests.error.message}</p>
+      {:else if requests.data?.length}
+        <p class="meta">Approve only if the machine name and code match the screen on the computer you’re connecting. The machine will be able to read this group’s history.</p>
+        {#if groups.length > 1}
+          <Select.Root type="single" bind:value={selectedGroup}>
+            <Select.Trigger aria-label="Group to connect to">{selectedGroup || "Choose a group"}</Select.Trigger>
+            <Select.Content>
+              {#each groups as option (option)}
+                <Select.Item value={option} label={option} />
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        {/if}
+        <ul class="flex flex-col gap-3">
+          {#each requests.data as request (request.code)}
+            {@const existing = data.machines.find((machine) => machine.group_id === group && machine.node_id === request.node_id)}
+            <li class="flex flex-wrap items-center gap-2">
+              <strong>{request.node_id}</strong><code class="i">{request.code}</code>
+              {#if existing?.state === "configured"}
+                <span class="meta">Name reserved by the server’s configuration.</span>
+              {:else if existing}
+                <button class="btn sm" type="button" disabled={busy || (existing.state === "removed" && existing.delete_requested)} onclick={() => approve(request.code, true)}>Approve and replace credential</button>
+              {:else}
+                <button class="btn p sm" type="button" disabled={busy || !group} onclick={() => approve(request.code, false)}>Approve</button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {:else if requests.isSuccess}
+        <p class="meta">No requests yet. Start one from Setup on the computer you want to connect.</p>
       {/if}
-      {#if groups.length > 1}<p class="meta">This server serves several groups; add machines with <code class="i">mash-server --add-node GROUP/NODE</code>.</p>{/if}
-    </form>
-    {#if fresh}
-      <div class="card adm-fresh" role="status" aria-label="Join string for {fresh.node}">
-        <p class="adm-t">Join string for {fresh.node}</p>
-        <code class="adm-join">{fresh.join.join}</code>
-        <button class="btn" type="button" onclick={() => fresh && void copy(fresh.join.join)}><Icon icon={CopyIcon} size={15} />{copied ? "Copied" : "Copy join string"}</button>
-        <p class="meta">This string contains {fresh.node}’s credential. Send it privately: anyone who has it can publish as {fresh.node} and read every chat stored in this group. It works once, within 24 hours, and is shown only now.</p>
-        <p class="meta">On {fresh.node}: open Mash, choose Connect to a Mash server in Setup, and paste it. Or in a terminal there: <code class="i">mash init --join '…' --no-index --no-agents</code>.</p>
-        {#if fresh.join.restart_needed}<p class="warn">This group is new to the server: restart mash-server so it accepts the machine.</p>{/if}
-      </div>
-    {/if}
+    </section>
     {#if failure}<p class="warn" role="alert">{failure}</p>{/if}
     <h2 class="adm-h">Machines in {groups.join(", ")}</h2>
     <ul class="card pad0 adm-list" aria-label="Machines">
@@ -92,7 +119,6 @@ async function copy(text: string): Promise<void> {
           <span class="meta">{machine.group_id} · {machineState(machine, data.now)} · {lastPublish(machine)}{#if machine.fingerprint} · credential …{machine.fingerprint}{/if}</span></span>
           {#if machine.state !== "configured"}
             <span class="adm-acts">
-            <button class="btn sm" type="button" disabled={busy} onclick={() => act("replace", machine.group_id, machine.node_id)}><Icon icon={KeyIcon} size={14} />Replace credential</button>
             {#if machine.state === "removed"}
               <button class="btn sm danger" type="button" disabled={busy || machine.delete_requested} onclick={() => { deleting = { group: machine.group_id, node: machine.node_id }; typed = ""; }}><Icon icon={TrashIcon} size={14} />Delete its history</button>
             {:else}
@@ -139,53 +165,22 @@ async function copy(text: string): Promise<void> {
   .adm :global(.card) > :global(*) {
     margin: 0;
   }
-  .adm-add,
-  .adm-fresh,
   .adm-del {
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 18px 20px;
   }
-  .adm-l,
-  .adm-t {
+  .adm-l {
     font-weight: var(--weight-label);
     color: var(--text-strong);
   }
-  .adm-t {
-    font-weight: var(--weight-strong);
-  }
-  .adm-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .adm-row .field {
-    flex: 1 1 220px;
-    min-width: 0;
-  }
-  /* A join string just made, and the deletion being confirmed: the butter
-     ring and glow of something under way (the memory roles), as the
-     wireframe draws them. */
-  .adm-fresh,
   .adm-del {
     border-color: var(--memory-ring);
     box-shadow: var(--memory-glow);
   }
-  .adm-fresh > :global(.btn),
   .adm-del :global(.btn) {
     align-self: flex-start;
-  }
-  .adm-join {
-    display: block;
-    padding: 10px 12px;
-    border-radius: var(--radius-5);
-    background: var(--surface-muted);
-    font-family: var(--type-mono);
-    font-size: 12.5px;
-    color: var(--text-strong);
-    white-space: pre-wrap;
-    word-break: break-all;
   }
   .adm-h {
     margin-bottom: -8px !important;

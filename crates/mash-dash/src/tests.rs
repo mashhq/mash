@@ -890,13 +890,21 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
     let key = format!("mash-admin.{}", "a".repeat(64));
     for (path, body) in [
         (
-            "/api/server/join",
-            serde_json::json!({"join": "mash-join.x", "apply": true}),
+            "/api/server/connection/request",
+            serde_json::json!({"address": "http://127.0.0.1:9", "node_id": "desk"}),
+        ),
+        (
+            "/api/server/connection/status",
+            serde_json::json!({"address": "http://127.0.0.1:9", "node_id": "desk"}),
+        ),
+        (
+            "/api/server/admin/connections/approve",
+            serde_json::json!({"code": "111111111111", "group_id": "home"}),
         ),
         ("/api/server/admin/key", serde_json::json!({"key": key})),
         (
             "/api/server/admin/change",
-            serde_json::json!({"change": "add", "node_id": "desk"}),
+            serde_json::json!({"change": "remove", "node_id": "desk"}),
         ),
     ] {
         let response = client.post(url(path)).json(&body).send().await.unwrap();

@@ -54,6 +54,9 @@ pub fn render(providers: &ProviderRoots, semantic: bool) -> Result<String, AppEr
          # Add or remove providers and roots freely; see the Mash README.\n\
          version = 1\n",
     );
+    if providers.is_empty() {
+        text.push_str("\n[providers]\n");
+    }
     for (provider, roots) in providers {
         let roots = roots
             .iter()

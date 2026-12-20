@@ -6,16 +6,15 @@ use inquire::Select;
 
 /// The connection for a computer that has none configured, and whether it is
 /// the service on this computer, which setup then makes sure is running.
-pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
+pub(super) fn choose(customize: bool) -> Result<(config::SharedConfig, bool), Failure> {
     let local = crate::core::host()
         .ok()
         .and_then(|host| crate::core::host::local_connection(&host));
-    if let Some(local) = local {
-        eprintln!(
-            "Using the Mash service set up on this computer ({}).",
-            local.api_url
-        );
-        return Ok((local, true));
+    if !customize {
+        return Ok((
+            local.unwrap_or_else(crate::core::host::default_connection),
+            true,
+        ));
     }
     match Select::new(
         "Where does your Mash service run?",
@@ -23,7 +22,10 @@ pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
     )
     .prompt()?
     {
-        Choice::StartHere => Ok((crate::core::host::default_connection(), true)),
+        Choice::StartHere => Ok((
+            local.unwrap_or_else(crate::core::host::default_connection),
+            true,
+        )),
         Choice::Elsewhere => Ok((service(None)?, false)),
         _ => Err(Failure::Cancelled),
     }

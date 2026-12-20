@@ -27,6 +27,9 @@ pub enum Credential {
     Token(String),
     /// A one-time secret to redeem for a token this machine makes.
     Secret(String),
+    /// An approved request carries the same locally generated token on every
+    /// attempt, so a client can recover from a lost redemption response.
+    Approval { secret: String, token: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,6 +73,11 @@ impl Join {
         let (v, token, secret) = match &self.credential {
             Credential::Token(token) => (1, Some(token.clone()), None),
             Credential::Secret(secret) => (2, None, Some(secret.clone())),
+            Credential::Approval { .. } => {
+                return Err(AppError::internal(
+                    "an approved request cannot be copied as a join string",
+                ));
+            }
         };
         let wire = Wire {
             v,

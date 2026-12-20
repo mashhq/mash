@@ -25,7 +25,7 @@ fn not_offered() -> ApiError {
     )
 }
 
-fn valid_secret(secret: &str) -> Result<(), ApiError> {
+pub(crate) fn valid_secret(secret: &str) -> Result<(), ApiError> {
     if secret.len() == 64 && secret.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         Ok(())
     } else {
@@ -33,7 +33,7 @@ fn valid_secret(secret: &str) -> Result<(), ApiError> {
     }
 }
 
-fn admitted(app: &App) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {
+pub(crate) fn admitted(app: &App) -> Result<tokio::sync::OwnedSemaphorePermit, ApiError> {
     app.joins.clone().try_acquire_owned().map_err(|_| {
         ApiError(
             StatusCode::SERVICE_UNAVAILABLE,

@@ -155,7 +155,7 @@ async fn group_of(app: &App, request: &MachineRequest) -> Result<String, ApiErro
 }
 
 /// Apply one change to the machines file, record it, and take it into effect.
-async fn change<T: Send + 'static>(
+pub(crate) async fn change<T: Send + 'static>(
     app: &App,
     admin: &Admin,
     action: &str,
@@ -174,12 +174,11 @@ async fn change<T: Send + 'static>(
         target: format!("{group}/{node}"),
     };
     let result = mash_search::blocking(move || {
-        let applied = enrollment::update(&path, |added| apply(&path, added))?;
         enrollment::update(&path, |added| {
+            let applied = apply(&path, added)?;
             admin::record(added, record);
-            Ok(())
-        })?;
-        Ok(applied)
+            Ok(applied)
+        })
     })
     .await?;
     // The change is saved; take it in now. Work it starts, such as deleting

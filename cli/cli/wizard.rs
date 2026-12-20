@@ -16,10 +16,9 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         return Err(AppError::internal("wizard requires init"));
     };
     eprintln!(
-        "Mash setup\nConnect this computer to your self-hosted Mash service. Esc or Ctrl-C cancels before changes."
+        "Mash setup\nReview the histories Mash will index. Esc or Ctrl-C cancels before changes."
     );
     let mut customize = false;
-    let mut service = None;
     loop {
         let paths = request.paths.clone();
         let init = init.clone();
@@ -27,21 +26,9 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
         let Some(mut draft) = draft else {
             return Ok(Response::InitCancelled { cancelled: true });
         };
-        if draft.start_service {
-            // Nothing is saved yet: a service that cannot start ends setup here.
-            let started = core::ensure_local_service().await?;
-            // The address it took, when the usual port was not free.
-            let planned = draft.init.plan.as_mut();
-            let planned = planned.and_then(|plan| plan.choices.shared.as_mut());
-            for shared in [draft.shared.as_mut(), planned].into_iter().flatten() {
-                draft.summary = draft.summary.replace(&shared.api_url, started.url());
-                shared.api_url.clone_from(started.url());
-            }
-            service.get_or_insert(started);
-            draft.start_service = false;
-        }
-        let ready = !draft.init.index || services_ready(&draft).await;
-        let (decision, init) = crate::blocking(move || {
+        let start_service = draft.start_service;
+        let ready = !draft.init.index || start_service || services_ready(&draft).await;
+        let (decision, mut init) = crate::blocking(move || {
             let decision = prompts::confirm(&mut draft, ready)?;
             Ok((decision, draft.init))
         })
@@ -50,6 +37,20 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
             None => return Ok(Response::InitCancelled { cancelled: true }),
             Some(Decision::Customize) => customize = true,
             Some(Decision::Apply) => {
+                let service = if init.index && start_service {
+                    // Start after confirmation, before writing settings or connecting agents.
+                    let started = core::ensure_local_service().await?;
+                    if let Some(shared) = init
+                        .plan
+                        .as_mut()
+                        .and_then(|plan| plan.choices.shared.as_mut())
+                    {
+                        shared.api_url.clone_from(started.url());
+                    }
+                    Some(started)
+                } else {
+                    None
+                };
                 let mut response = core::execute(core::Request {
                     paths: request.paths,
                     operation: Operation::Init(init),

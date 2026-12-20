@@ -24,6 +24,7 @@ mod cli;
 pub use cli::main_entry;
 #[cfg(test)]
 mod compatibility;
+mod connection;
 mod contexts;
 mod coverage;
 mod deployment;
@@ -74,6 +75,7 @@ struct App {
     /// The added-machines file this server follows, when it has one.
     live: Option<Arc<roster::Live>>,
     joins: Arc<tokio::sync::Semaphore>,
+    connections: connection::Inbox,
     uploads: Arc<tokio::sync::Semaphore>,
     waiters: Arc<tokio::sync::Semaphore>,
     /// When each machine last checked in.
@@ -174,7 +176,10 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         .into_response();
     }
     // A join string's secret is the credential of the two join routes.
-    if matches!(request.uri().path(), "/v1/join" | "/v1/join/check") {
+    if matches!(
+        request.uri().path(),
+        "/v1/join" | "/v1/join/check" | "/v1/connect/request" | "/v1/connect/status"
+    ) {
         return tokio::time::timeout(Duration::from_secs(30), next.run(request))
             .await
             .unwrap_or_else(|_| {

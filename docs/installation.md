@@ -212,15 +212,18 @@ or [build just the terminal and agent tools](install-methods.md#cli-and-agent-to
 
 ## Setup options
 
-After connecting to the service, run `mash init` in an interactive terminal
-to review setup choices.
+Run `mash init` in an interactive terminal to review setup choices. The
+default uses the service on this computer and starts it when you confirm
+indexing.
 
 On a fresh setup, the terminal wizard reviews the history folders it found,
 the history range (files or sessions updated in the last 90 days), and the
 agents it can connect. Mash can read saved chats even if the agent’s command
 is missing. **Customize setup** lets you choose a range, pick history folders
-or agents, connect to an [existing service](shared-index.md), or save
-settings without indexing. It can also offer an optional
+or agents, enter an existing server's settings manually, or save settings
+without indexing. To connect with dashboard approval, see
+[Connect another computer](shared-index.md#join-and-review-each-computer).
+The wizard can also offer an optional
 [memory backfill](records.md#backfill-earlier-memory) after indexing. Backfill
 uses your signed-in Claude Code or Codex and sends selected chat text to its
 model service.

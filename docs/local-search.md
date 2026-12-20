@@ -260,22 +260,11 @@ there. The service allows one import
 The same service can accept histories from several computers on your private
 network. Run it on the computer or server that stays on with the
 [Compose setup](../deployment/compose/README.md), which runs in containers:
-running without them is for the service on the computer you work at. Then
-give each other computer its own machine identity and token.
-[Connect another computer](../deployment/compose/README.md#connect-another-computer)
+running without them is for the service on the computer you work at.
 
-On a computer that uses a service running elsewhere, skip `mash services start`. Set
-the token's environment variable, run `mash init`, choose to connect to a
-service running elsewhere, and enter its address, group, machine ID and the
-variable's name. The result is this section of the configuration:
-
-```toml
-[server]
-api_url = "https://mash.example.internal:8787"
-group_id = "personal"
-node_id = "laptop"
-token_env = "MASH_NODE_TOKEN"
-```
+On each additional computer, open Mash Setup and choose **Connect to an existing
+server**. Enter its address and request approval from the server's operator.
+[Connect another computer](shared-index.md#join-and-review-each-computer)
 
 ## Check or restart the service
 

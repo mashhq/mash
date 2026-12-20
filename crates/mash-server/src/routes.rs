@@ -160,6 +160,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/events", get(events::listen))
         .api_route("/v1/join/check", post(join::check))
         .api_route("/v1/join", post(join::redeem))
+        .merge(super::connection::routes())
         .api_route("/v1/status", get(group_status::read))
         .api_route("/v1/heartbeat", post(presence::heartbeat))
         .api_route("/v1/admin/machines", get(admin::overview))
