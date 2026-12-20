@@ -202,11 +202,11 @@ you enable semantic search.
 ## Connect another computer
 
 Set `MASH_BIND_ADDRESS` in `.env` to the host's private network address and
-restart the stack. Give each machine its own node identity and bearer token
-in `server.toml`, using the corresponding environment variable in the Compose
-`mash` service. Keep the existing `desktop` identity for the health check, or
-update its group and node headers when renaming that identity.
-Point each client's `[server].api_url` at the private address.
+restart the stack. Use the private address in
+[Mash Setup on the other computer](../../docs/shared-index.md#join-and-review-each-computer)
+and approve the request in the server's dashboard. Keep the existing
+`desktop` identity for the health check, or update its group and node
+headers when renaming that identity.
 
 PostgreSQL, Qdrant and, when on, the Insights runtime are attached to the internal
 `storage` network. Only Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly

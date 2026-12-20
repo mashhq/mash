@@ -1,5 +1,5 @@
-//! Connecting a machine from a join string during `mash init`. Check the
-//! credential and durable upload identity before redeeming and saving a token.
+//! Connecting a machine after dashboard approval or through `mash init --join`.
+//! Check the credential and durable upload identity before saving a token.
 use super::{InitPlan, InitRequest};
 use crate::AppError;
 use crate::core::models::Paths;
@@ -52,6 +52,13 @@ async fn check_join(
 ) -> Result<(), AppError> {
     use crate::shared::join;
     let answer = join::check(join).await?;
+    // A previous attempt with this same token may already have redeemed the
+    // approval. Redemption checks its hash again before returning that token.
+    if answer.status == crate::shared::server::enrollment::JoinStatus::Used
+        && matches!(join.credential, join::Credential::Approval { .. })
+    {
+        return Ok(());
+    }
     if answer.status != crate::shared::server::enrollment::JoinStatus::Ready {
         return Err(join::refusal(answer.status));
     }

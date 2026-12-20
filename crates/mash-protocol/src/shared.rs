@@ -12,6 +12,7 @@ pub mod activity;
 pub mod admin_key;
 pub mod attachments;
 pub mod client;
+pub mod connection;
 pub mod exact;
 pub mod join;
 pub mod lexical_manifest;

@@ -5,13 +5,22 @@ import KeyIcon from "phosphor-svelte/lib/KeyIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { machineLine, releaseLine, type ServerView, setAdminKey } from "../lib/server";
 import { serverViewOptions } from "../lib/serverStatus";
+import { firstRunKey } from "../lib/setup";
 import JoinServer from "./JoinServer.svelte";
 import MachineDot from "./MachineDot.svelte";
 import ServerAdmin from "./ServerAdmin.svelte";
 import ServerHelp from "./ServerHelp.svelte";
 
 // The configured service and its machine administration.
-let { joinable = false, notes = true }: { joinable?: boolean; notes?: boolean } = $props();
+let {
+  joinable = false,
+  notes = true,
+  secondary = false,
+}: {
+  joinable?: boolean;
+  notes?: boolean;
+  secondary?: boolean;
+} = $props();
 
 const client = useQueryClient();
 const view = createQuery(() => serverViewOptions);
@@ -39,6 +48,11 @@ async function saveKey(): Promise<void> {
 async function forgetKey(): Promise<void> {
   await setAdminKey(null);
   await client.invalidateQueries({ queryKey: ["server"] });
+}
+
+function connected(): void {
+  void client.invalidateQueries({ queryKey: ["server"] });
+  void client.invalidateQueries({ queryKey: firstRunKey });
 }
 </script>
 
@@ -100,16 +114,35 @@ async function forgetKey(): Promise<void> {
       <div class="ss-grid" class:solo={!admin}>
         <div class="ss-main">
           {@render serverCard(data)}
+          {#if joinable && data.may_change && data.problem?.kind === "credential-revoked"}
+            <details class="fold lite">
+              <summary>Reconnect this machine</summary>
+              <JoinServer joined={connected} address={data.server} machine={data.node_id ?? ""} />
+            </details>
+          {/if}
           {#if notes}<p class="meta">Choose the agents and history range in <a class="a" href="#/settings">Settings</a>. Their selected history is stored by this server and available from every connected machine.</p>{/if}
         </div>
         {#if admin}<div class="ss-side"><ServerAdmin />{#if notes}<ServerHelp mode="admin" />{/if}</div>{/if}
       </div>
     </div>
   {:else if joinable && data.may_change}
-    <div class="ss-wrap ss-grid">
-      <JoinServer joined={() => void client.invalidateQueries({ queryKey: ["server"] })} />
-      {#if notes}<div class="ss-side"><ServerHelp mode="join" /></div>{/if}
-    </div>
+    {#snippet connectForm()}
+      <div class="ss-wrap">
+        <div class="ss-grid" class:solo={!notes}>
+          <JoinServer joined={connected} />
+          {#if notes}<div class="ss-side"><ServerHelp mode="join" /></div>{/if}
+        </div>
+      </div>
+    {/snippet}
+    {#if secondary}
+      <details class="fold lite">
+        <summary>Connect to an existing server</summary>
+        {@render connectForm()}
+      </details>
+    {:else}
+      <h2 class="ss-h">Connect to a Mash server</h2>
+      {@render connectForm()}
+    {/if}
   {/if}
 {:else if view.error}
   <p class="meta warn" role="alert">The server’s state could not be read. {view.error.message}</p>

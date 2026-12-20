@@ -7,7 +7,7 @@ search and read the group's retained history.
 | What you want to do | Where to start |
 | --- | --- |
 | Search connected machines | [Search across your machines](search-across-machines.md) |
-| Connect with a join string | [Join and review this computer](#join-and-review-each-computer) |
+| Connect another computer | [Connect and review this computer](#join-and-review-each-computer) |
 | Run a server | [Start the Compose stack](#1-set-up-the-server) |
 | Read chats from your phone | [Open the dashboard remotely](dashboard-access.md) |
 
@@ -53,10 +53,34 @@ Compose `.env` to the host's Tailscale address, then run
 connections. You can also configure Tailscale Serve to proxy Mash's loopback
 port and use its HTTPS address.
 
-### Register a machine
+Set up [a dashboard with an admin key](#manage-machines-from-any-computer)
+before approving connections.
 
-From `deployment/compose`, stop the Mash container while retaining its
-database services, then register a unique machine name.
+## 2. Connect each computer
+
+Install the Mash client on each computer. The service already owns its
+PostgreSQL and Qdrant dependencies. Choose which histories this computer
+will upload before running its first index.
+
+<span id="join-and-review-each-computer"></span>
+
+### From Setup
+
+1. On the computer you're connecting, open Mash Setup and expand **Connect to
+   an existing server**. Enter the server address and a unique machine name.
+2. In the server's dashboard, open **Machines → Connection requests**.
+   Compare the machine name and code with the new computer's screen, choose
+   a group if asked, then approve. The request expires after 10 minutes.
+3. Keep Setup open while Mash saves the connection. Review the history range
+   and which agents to index before starting the first upload.
+
+Mash saves the service address, group and machine identity, and keeps the
+credential in the private `~/.mash/node.env` file.
+
+### Scripted setup
+
+Existing scripts can still use `mash init --join`. From `deployment/compose`,
+register a unique machine name and print its one-time credential.
 
 ```sh
 docker compose stop mash
@@ -65,30 +89,15 @@ docker compose run --rm --no-deps mash \
 docker compose up --wait mash
 ```
 
-The command prints a private `join` value beginning with `mash-join.`.
-Give it to the person connecting that machine. Enrollment state lives in
-the persistent Mash volume. Each machine needs its own join string.
-
-## 2. Connect each computer
-
-Install the Mash client on each computer. The service already owns its
-PostgreSQL and Qdrant dependencies. Choose which histories this computer
-will upload before running its first index.
-
-### With a join string
-
-<span id="join-and-review-each-computer"></span>
-
-Use the complete join value supplied by the service operator.
+Keep the printed `join` value private. Run this on the machine you're connecting.
 
 ```sh
 mash init --join 'JOIN_STRING_FROM_SERVER' --no-index --no-agents
 ```
 
-This saves the service address, group and machine identity, and keeps the
-credential in the private `~/.mash/node.env` file. Review provider selections
-and the history range in [configuration](configuration.md), then run
-`mash init` to connect agents and index when ready.
+Review provider selections and the history range in
+[configuration](configuration.md), then run `mash init` to connect agents
+and index when ready.
 
 ### By hand
 
@@ -145,8 +154,11 @@ docker compose run --rm --no-deps mash --add-admin laptop
 docker compose up --wait mash
 ```
 
-The key is printed once. On the managing computer, choose **Manage this server**
-in Machines and save it after verification. Mash keeps it in the private
+The key is printed once. Use a computer already connected to this server.
+For a first Compose installation, the
+[configured machine](../deployment/compose/README.md#start-a-source-build)
+can be the managing computer. In **Machines**, choose **Manage this server**
+and save the key after verification. Mash keeps it in the private
 `~/.mash/admin.env` file. A remotely accessible dashboard requires its normal
 sign-in and service-management configuration before using privileged controls.
 
@@ -179,7 +191,10 @@ and environment token from Compose before restarting.
 
 ### Revoke or replace a computer's credential
 
-Use **Replace credential** or **Remove** in Machines for an enrolled machine.
+Use **Remove** in Machines to revoke an enrolled machine's credential. To
+reconnect a machine whose credential was revoked, start a connection
+request from that machine. Compare its code in **Connection requests** and
+choose **Approve and replace credential**.
 For a static registration, change or remove its `[[nodes]]` entry in
 `server.toml` and the corresponding Compose environment token, then restart
 Mash. Revoking a credential retains history until it is explicitly retired.

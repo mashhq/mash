@@ -56,8 +56,8 @@ pub(super) enum Command {
         /// Plugin marketplace to add: a GitHub owner/repo, URL or local path.
         #[arg(long, default_value = crate::core::MARKETPLACE)]
         marketplace: String,
-        /// Connect this machine to the Mash service with the join string that
-        /// `mash-server --add-node` printed. It holds this machine's token.
+        /// For scripts: connect with the one-time credential printed by
+        /// `mash-server --add-node`. In Mash Setup, use server approval instead.
         #[arg(long, value_name = "JOIN_STRING")]
         join: Option<String>,
     },

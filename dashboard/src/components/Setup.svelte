@@ -178,7 +178,7 @@ function toggleConnect(agent: Integration): void {
     {:else}
       <p><strong>Start the Mash service first.</strong> Mash keeps your history in a service that runs on this computer. Run this in a terminal; the first start downloads what it runs.</p>
       {@render command(mashCommand("services start"))}
-      <p class="meta">Then choose Check again. To use a service on another computer instead, join it with its join string. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Mash service</a></p>
+      <p class="meta">Then choose Check again. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Mash service</a></p>
     {/if}
     <button class="btn sm" type="button" onclick={() => void setup.refetch()}>Check again</button>
   </div>
@@ -302,13 +302,13 @@ function toggleConnect(agent: Integration): void {
         {#if answers.connect.length && file.editable}
           <p class="meta">Mash uses each selected agent's own commands to add Mash tools and try to install the plugin.</p>
         {/if}
-        <ServerConnection joinable notes={false} />
         {#if !file.configured && file.editable}
           <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Mashy</a> with your own model service and API key.</span></p>
         {/if}
         {#if !serverReady}
           {@render connectionProblem(file.server)}
         {/if}
+        <ServerConnection joinable secondary notes={false} />
       {/if}
 
       {#if blocked && step !== "agents"}<p class="card tight warn" role="alert">{blocked}</p>{/if}

@@ -103,7 +103,7 @@ async fn post<I: Serialize, O: serde::de::DeserializeOwned>(
 /// reading the group's freshness with it.
 pub async fn check(join: &Join) -> Result<CheckAnswer, AppError> {
     match &join.credential {
-        Credential::Secret(secret) => {
+        Credential::Secret(secret) | Credential::Approval { secret, .. } => {
             post(
                 join,
                 "join/check",
@@ -166,11 +166,11 @@ pub async fn check(join: &Join) -> Result<CheckAnswer, AppError> {
 /// current string the token is made here and only its hash is sent; the
 /// server accepts it once. A refusal comes back as its status.
 pub async fn redeem(join: &Join) -> Result<Result<String, JoinStatus>, AppError> {
-    let secret = match &join.credential {
+    let (secret, token) = match &join.credential {
         Credential::Token(token) => return Ok(Ok(token.clone())),
-        Credential::Secret(secret) => secret.clone(),
+        Credential::Secret(secret) => (secret.clone(), super::super::server::enrollment::secret()?),
+        Credential::Approval { secret, token } => (secret.clone(), token.clone()),
     };
-    let token = crate::shared::server::enrollment::secret()?;
     let answer: RedeemAnswer = post(
         join,
         "join",

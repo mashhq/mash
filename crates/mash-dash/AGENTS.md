@@ -43,6 +43,13 @@ dashboard process still never indexes. Service dependencies are provisioned
 through Compose, model downloads require `models install`, and memory
 backfill requires its explicit workflow.
 
+Setup leads with the service on this computer. Connecting to an existing
+server is optional and saves only the connection after an administrator on
+that server approves the matching request. The browser receives a comparison
+code and an opaque request ID. The dashboard sends the enrollment secret to
+the selected server, keeps the machine token on this computer, and uses the
+existing server admin key for approval.
+
 A report's question and Mashy's `ask` use one bounded direct-tool conversation
 (`crates/mash-dash/src/insights/documents/question`), through the service's
 assistant gateway. The same model chooses lookups and writes the answer;

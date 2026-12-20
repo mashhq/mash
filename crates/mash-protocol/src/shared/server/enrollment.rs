@@ -23,7 +23,11 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 mod joining;
-pub use joining::{JoinStatus, check, join_string_for, mint, redeem, reissue};
+use joining::find;
+pub use joining::{
+    JoinStatus, add, add_with_grant, check, join_string_for, mint, redeem, reissue, replace,
+    replace_with_grant,
+};
 #[cfg(test)]
 mod tests;
 
@@ -276,107 +280,6 @@ pub fn secret() -> Result<String, AppError> {
 
 fn hash(secret: &str) -> String {
     blake3::hash(secret.as_bytes()).to_hex().to_string()
-}
-
-/// Why a machine name cannot be added.
-fn taken(entry: &Entry, group_id: &str) -> AppError {
-    let mut error = AppError::conflict(format!(
-        "{group_id} already has a machine called {}; pick another name, or replace its credential if it is the same machine",
-        entry.node_id
-    ));
-    error.error.retryable = false;
-    error
-}
-
-/// Add a machine waiting to join, and return the secret for its join string.
-/// `configured` names the machines in the operator's own configuration, which
-/// are taken too.
-pub fn add(
-    added: &mut Added,
-    configured: &[(String, String)],
-    group_id: &str,
-    node_id: &str,
-    now: u64,
-) -> Result<String, AppError> {
-    crate::config::validate_identifier(group_id, "group_id")?;
-    crate::config::validate_identifier(node_id, "node_id")?;
-    if let Some(entry) = added
-        .nodes
-        .iter()
-        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
-    {
-        return Err(taken(entry, group_id));
-    }
-    if configured
-        .iter()
-        .any(|(group, node)| group == group_id && node == node_id)
-    {
-        return Err(AppError::conflict(format!(
-            "{group_id} already has a machine called {node_id} in the server configuration; pick another name"
-        )));
-    }
-    let secret = secret()?;
-    added.nodes.push(Entry {
-        group_id: group_id.to_owned(),
-        node_id: node_id.to_owned(),
-        token_hash: None,
-        token_env: None,
-        created_at: Some(now),
-        join_hash: Some(hash(&secret)),
-        join_expires_at: Some(now + JOIN_LIFETIME),
-        joined_at: None,
-        removed_at: None,
-        delete_requested_at: None,
-    });
-    Ok(secret)
-}
-
-fn find<'a>(
-    added: &'a mut Added,
-    group_id: &str,
-    node_id: &str,
-) -> Result<&'a mut Entry, AppError> {
-    added
-        .nodes
-        .iter_mut()
-        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
-        .ok_or_else(|| {
-            AppError::not_found(format!(
-                "{group_id}/{node_id} is not a machine added to this server"
-            ))
-        })
-}
-
-/// Replace a machine's credential: the old token and any unused join string
-/// stop working now, and the returned secret is for a new join string. What
-/// the machine published stays. A removed machine comes back this way.
-pub fn replace(
-    added: &mut Added,
-    group_id: &str,
-    node_id: &str,
-    now: u64,
-) -> Result<String, AppError> {
-    let Added { nodes, revoked, .. } = added;
-    let entry = nodes
-        .iter_mut()
-        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
-        .ok_or_else(|| {
-            AppError::not_found(format!(
-                "{group_id}/{node_id} is not a machine added to this server"
-            ))
-        })?;
-    if entry.delete_requested_at.is_some() {
-        return Err(AppError::conflict(format!(
-            "{node_id}'s published chats are being deleted; add it again once that is done"
-        )));
-    }
-    entry.revoke(revoked, now);
-    let secret = secret()?;
-    entry.created_at = Some(now);
-    entry.join_hash = Some(hash(&secret));
-    entry.join_expires_at = Some(now + JOIN_LIFETIME);
-    entry.removed_at = None;
-    Ok(secret)
 }
 
 /// Remove a machine: its credential stops working now. What it published

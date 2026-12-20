@@ -115,6 +115,62 @@ test("a first visit can confirm the detected setup in one click", async ({ page 
   await expect(page.getByRole("link", { name: "Open your chats" })).toBeVisible();
 });
 
+test("local setup comes first and can connect to a server after approval", async ({ page }) => {
+  test.slow();
+  const { posts, update } = await mockSetup(page, { ...detected, server: null, connected: false });
+  const address = "https://mash.example.net";
+  const requestId = "fixture-request";
+  let connected = false;
+  let requests = 0;
+  let checks = 0;
+  await page.route(/\/api\/server(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      json: connected
+        ? { may_change: true, server: address, node_id: "sherwood", group_id: "home" }
+        : { may_change: true },
+    }),
+  );
+  await page.route("**/api/server/connection/request", async (route) => {
+    requests++;
+    expect(route.request().postDataJSON()).toEqual({ address, node_id: "sherwood" });
+    await route.fulfill({
+      json: {
+        request_id: requestId,
+        pending: { code: "111111111111", node_id: "sherwood", expires_at: 4_000_000_000 },
+      },
+    });
+  });
+  await page.route("**/api/server/connection/status", async (route) => {
+    checks++;
+    expect(route.request().postDataJSON()).toEqual({ request_id: requestId });
+    if (checks === 1) return route.fulfill({ json: "pending" });
+    connected = true;
+    update({
+      configured: true,
+      revision: "connected",
+      connected: true,
+      server: { ...readyServer, url: address, node: "sherwood" },
+    });
+    await route.fulfill({ json: "connected" });
+  });
+
+  await page.goto("/#/setup");
+  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
+  await expect(page.getByText("Connect to an existing server", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Mash server address")).not.toBeVisible();
+  expect(requests).toBe(0);
+  await page.getByText("Connect to an existing server", { exact: true }).click();
+  await page.getByLabel("Mash server address").fill(address);
+  await page.getByLabel("This machine’s name").fill("sherwood");
+  await page.getByRole("button", { name: "Request connection" }).click();
+  await expect(page.getByText("111111111111")).toBeVisible();
+  await expect.poll(() => checks, { timeout: 12_000 }).toBe(2);
+  await expect(page.getByText("Your Mash server is ready.")).toBeVisible({ timeout: 12_000 });
+  expect(requests).toBe(1);
+  expect(checks).toBe(2);
+  expect(posts).toEqual([]);
+});
+
 test("the first review lets the reader connect just the agents they choose", async ({ page }) => {
   const { posts, update } = await mockSetup(page, {
     ...detected,

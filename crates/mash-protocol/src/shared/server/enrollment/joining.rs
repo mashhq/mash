@@ -1,9 +1,152 @@
 //! A join secret on its way through the server: what it is worth now,
 //! redeeming it once, and the join string that carries it.
-use super::{Added, Entry, State, add, hash, now, replace, update};
+use super::{Added, Entry, JOIN_LIFETIME, State, hash, now, secret, update};
 use crate::AppError;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+
+/// Why a machine name cannot be added.
+fn taken(entry: &Entry, group_id: &str) -> AppError {
+    let mut error = AppError::conflict(format!(
+        "{group_id} already has a machine called {}; pick another name, or replace its credential if it is the same machine",
+        entry.node_id
+    ));
+    error.error.retryable = false;
+    error
+}
+
+/// Add a machine waiting to join, and return the secret for its join string.
+/// `configured` names the machines in the operator's own configuration, which
+/// are taken too.
+pub fn add(
+    added: &mut Added,
+    configured: &[(String, String)],
+    group_id: &str,
+    node_id: &str,
+    now: u64,
+) -> Result<String, AppError> {
+    let secret = secret()?;
+    add_with_grant(
+        added,
+        configured,
+        group_id,
+        node_id,
+        now,
+        hash(&secret),
+        now + JOIN_LIFETIME,
+    )?;
+    Ok(secret)
+}
+
+/// Register a new machine with the hash of its approved enrollment secret.
+pub fn add_with_grant(
+    added: &mut Added,
+    configured: &[(String, String)],
+    group_id: &str,
+    node_id: &str,
+    now: u64,
+    join_hash: String,
+    expires_at: u64,
+) -> Result<(), AppError> {
+    crate::config::validate_identifier(group_id, "group_id")?;
+    crate::config::validate_identifier(node_id, "node_id")?;
+    if let Some(entry) = added
+        .nodes
+        .iter()
+        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
+    {
+        return Err(taken(entry, group_id));
+    }
+    if configured
+        .iter()
+        .any(|(group, node)| group == group_id && node == node_id)
+    {
+        return Err(AppError::conflict(format!(
+            "{group_id} already has a machine called {node_id} in the server configuration; pick another name"
+        )));
+    }
+    added.nodes.push(Entry {
+        group_id: group_id.to_owned(),
+        node_id: node_id.to_owned(),
+        token_hash: None,
+        token_env: None,
+        created_at: Some(now),
+        join_hash: Some(join_hash),
+        join_expires_at: Some(expires_at),
+        joined_at: None,
+        removed_at: None,
+        delete_requested_at: None,
+    });
+    Ok(())
+}
+
+pub(super) fn find<'a>(
+    added: &'a mut Added,
+    group_id: &str,
+    node_id: &str,
+) -> Result<&'a mut Entry, AppError> {
+    added
+        .nodes
+        .iter_mut()
+        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
+        .ok_or_else(|| {
+            AppError::not_found(format!(
+                "{group_id}/{node_id} is not a machine added to this server"
+            ))
+        })
+}
+
+/// Replace a machine's credential: the old token and any unused join string
+/// stop working now, and the returned secret is for a new join string. What
+/// the machine published stays. A removed machine comes back this way.
+pub fn replace(
+    added: &mut Added,
+    group_id: &str,
+    node_id: &str,
+    now: u64,
+) -> Result<String, AppError> {
+    let secret = secret()?;
+    replace_with_grant(
+        added,
+        group_id,
+        node_id,
+        now,
+        hash(&secret),
+        now + JOIN_LIFETIME,
+    )?;
+    Ok(secret)
+}
+
+/// Rotate a credential and install an approved enrollment grant in its place.
+pub fn replace_with_grant(
+    added: &mut Added,
+    group_id: &str,
+    node_id: &str,
+    now: u64,
+    join_hash: String,
+    expires_at: u64,
+) -> Result<(), AppError> {
+    let Added { nodes, revoked, .. } = added;
+    let entry = nodes
+        .iter_mut()
+        .find(|entry| entry.group_id == group_id && entry.node_id == node_id)
+        .ok_or_else(|| {
+            AppError::not_found(format!(
+                "{group_id}/{node_id} is not a machine added to this server"
+            ))
+        })?;
+    if entry.delete_requested_at.is_some() {
+        return Err(AppError::conflict(format!(
+            "{node_id}'s published chats are being deleted; add it again once that is done"
+        )));
+    }
+    entry.revoke(revoked, now);
+    entry.created_at = Some(now);
+    entry.join_hash = Some(join_hash);
+    entry.join_expires_at = Some(expires_at);
+    entry.removed_at = None;
+    Ok(())
+}
 
 /// What a join secret is worth right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

@@ -1,7 +1,5 @@
 // The Mash server as this dashboard sees it, managing its machines with the
-// admin key saved on this machine, and joining one with a join string. Join
-// strings and admin keys travel only in request bodies and are never kept in
-// the page beyond the form that holds them.
+// admin key saved on this machine, and connecting after approval.
 import { agoLabel } from "./browse";
 import type { components } from "./contract";
 import { send } from "./transport";
@@ -9,8 +7,7 @@ import { send } from "./transport";
 type Schemas = components["schemas"];
 export type ServerView = Schemas["ServerView"];
 export type Machine = Schemas["SharedMachine"];
-export type JoinView = Schemas["JoinAnswerView"];
-export type NewJoin = Schemas["JoinAnswer"];
+export type Connection = Schemas["MachineConnectionRequest"];
 
 /** The server's release and protocol, and whether it serves this machine. */
 export function releaseLine(service: Schemas["ServiceRelease"]): string {
@@ -23,12 +20,13 @@ export function releaseLine(service: Schemas["ServiceRelease"]): string {
   return `${release}protocol ${service.protocol} · ${verdict}`;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await send(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
+    signal: signal ?? null,
   });
   if (!response.ok) {
     let detail = `Mash couldn’t do that (${response.status}).`;
@@ -43,43 +41,53 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
-/** Check a join string, then save the connection when confirmed. */
-export function joinServer(join: string, apply: boolean): Promise<JoinView> {
-  return post<JoinView>("/api/server/join", { join: join.trim(), apply });
+export function requestConnection(
+  address: string,
+  nodeId: string,
+  signal: AbortSignal,
+): Promise<Connection> {
+  return post<Connection>("/api/server/connection/request", { address, node_id: nodeId }, signal);
 }
 
-/** Why the server refused a join string, by the status it answered with. */
-export const joinRefusals: Readonly<Record<string, string>> = {
-  expired:
-    "This join string has expired: each one works for 24 hours. Ask for a new one on the machine that runs the server.",
-  used: "This join string was already used: each one works once, on one computer. Ask for a new one.",
-  revoked:
-    "The server’s operator replaced this join string or removed its machine. Ask for a new one.",
-  unknown:
-    "The server did not make this join string, or the machine it was for was deleted. Ask for a new one.",
-};
+export function checkConnection(
+  request_id: string,
+  signal: AbortSignal,
+): Promise<Schemas["MachineConnectionState"]> {
+  return post<Schemas["MachineConnectionState"]>(
+    "/api/server/connection/status",
+    { request_id },
+    signal,
+  );
+}
+
+export async function approveConnection(
+  code: string,
+  group: string,
+  replace: boolean,
+): Promise<void> {
+  await post("/api/server/admin/connections/approve", { code, group_id: group, replace });
+}
 
 /** Save an admin key once the server accepts it, or forget the saved one. */
 export function setAdminKey(key: string | null): Promise<{ admin_key: boolean }> {
   return post("/api/server/admin/key", key === null ? {} : { key: key.trim() });
 }
 
-export type Change = "add" | "replace" | "remove" | "delete";
+export type Change = "remove" | "delete";
 
-/** Change one machine with the saved admin key; a new join string for add and replace. */
+/** Change one machine with the saved admin key. */
 export async function changeMachine(
   change: Change,
   groupId: string,
   nodeId: string,
   confirm?: string,
-): Promise<NewJoin | null> {
-  const answer = await post<{ join?: NewJoin | null }>("/api/server/admin/change", {
+): Promise<void> {
+  await post("/api/server/admin/change", {
     change,
     group_id: groupId,
     node_id: nodeId,
     ...(confirm === undefined ? {} : { confirm }),
   });
-  return answer.join ?? null;
 }
 
 /** Words for how a machine stands with the server. */
@@ -88,11 +96,11 @@ export function machineState(machine: Machine, now: number): string {
     case "configured":
       return "set in the server's configuration";
     case "waiting": {
-      const hours = Math.max(0, Math.round((machine.expires_at - now) / 3600));
-      return `waiting to join · its join string works for ${hours} more hour${hours === 1 ? "" : "s"}`;
+      const minutes = Math.max(1, Math.ceil((machine.expires_at - now) / 60));
+      return `waiting to connect · expires in ${minutes} min`;
     }
     case "expired":
-      return "never joined · its join string expired";
+      return "connection expired";
     case "joined":
       return machine.published ? "joined" : "joined · waiting for first upload";
     case "removed":

@@ -1,14 +1,12 @@
 //! The Mash server as this dashboard sees it: its state, read with this
 //! machine's token; managing its machines with the admin key saved here; and
-//! joining a Mash server from a join string.
+//! connecting to a Mash server with the operator's approval.
 //!
 //! Reading the state needs nothing more than the dashboard does. Joining and
 //! management change this machine or the server, so they are offered only
 //! where settings may be changed: on this machine itself, or on a dashboard
 //! that every visitor must sign in to. A dashboard open to its network with no
-//! sign-in never uses the admin key saved here. The key and join strings
-//! travel only in request bodies, never in an address, and no answer repeats
-//! them except a new join string, shown once to the admin who made it.
+//! sign-in never uses the admin key saved here.
 use std::sync::Arc;
 
 use aide::axum::ApiRouter;
@@ -17,14 +15,16 @@ use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use mash_app::core::{self, InitRequest, Operation, Request};
-use mash_app::shared::join::{self, CheckAnswer, Join};
+use mash_app::shared::admin_key;
+use mash_app::shared::join::{Credential, Join};
 use mash_app::shared::manage::{self, Change, Changed};
-use mash_app::shared::server::report::{GroupStatus, JoinAnswer, MachineRequest, Overview};
-use mash_app::shared::{admin_key, server::enrollment::JoinStatus};
+use mash_app::shared::server::report::{Done, GroupStatus, MachineRequest, Overview};
 use mash_model::AppError;
 use serde::{Deserialize, Serialize};
 
 use super::Dash;
+
+mod connections;
 
 pub(super) async fn connection(
     configuration: &mash_app::config::ResolvedConfig,
@@ -58,6 +58,7 @@ pub(super) async fn check(
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use super::contract::{changes, reads};
     use aide::axum::routing::{get_with, post_with};
+    let router = connections::routes(router);
     router
         .api_route(
             "/api/server",
@@ -93,19 +94,9 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             "/api/server/admin/change",
             post_with(
                 change,
-                changes::<ChangeAnswer>(
+                changes::<Done>(
                     "/api/server/admin/change",
-                    "Add, replace, remove or delete one machine with the admin key saved here.",
-                ),
-            ),
-        )
-        .api_route(
-            "/api/server/join",
-            post_with(
-                join_server,
-                changes::<JoinAnswerView>(
-                    "/api/server/join",
-                    "Check a join string without saving anything, or join with it.",
+                    "Remove a machine or delete its history with the admin key saved here.",
                 ),
             ),
         )
@@ -306,8 +297,6 @@ async fn set_key(
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 enum ChangeKind {
-    Add,
-    Replace,
     Remove,
     Delete,
 }
@@ -318,13 +307,6 @@ struct ChangeInput {
     change: ChangeKind,
     #[serde(flatten)]
     machine: MachineRequest,
-}
-
-#[derive(Serialize, schemars::JsonSchema)]
-struct ChangeAnswer {
-    /// A new join string, for an addition or a replaced credential.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    join: Option<JoinAnswer>,
 }
 
 async fn change(
@@ -342,86 +324,40 @@ async fn change(
         );
     };
     let kind = match input.change {
-        ChangeKind::Add => Change::Add,
-        ChangeKind::Replace => Change::Replace,
         ChangeKind::Remove => Change::Remove,
         ChangeKind::Delete => Change::Delete,
     };
     match manage::change(&config, &key, kind, &input.machine).await {
-        Ok(Changed::Join(join)) => axum::Json(ChangeAnswer { join: Some(join) }).into_response(),
-        Ok(Changed::Done(_)) => axum::Json(ChangeAnswer { join: None }).into_response(),
+        Ok(Changed::Done(done)) => axum::Json(done).into_response(),
+        Ok(Changed::Join(_)) => server_error(&AppError::shared("unexpected server response")),
         Err(error) => server_error(&error),
-    }
-}
-
-#[derive(Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct JoinInput {
-    join: String,
-    /// Join now; otherwise only check, saving nothing.
-    #[serde(default)]
-    apply: bool,
-}
-
-/// What a join string would do, or did.
-#[derive(Serialize, schemars::JsonSchema)]
-struct JoinAnswerView {
-    server: String,
-    group_id: String,
-    node_id: String,
-    check: CheckAnswer,
-    /// This machine joined: its configuration and token are saved.
-    joined: bool,
-}
-
-async fn join_server(
-    State(state): State<Arc<Dash>>,
-    input: Result<axum::Json<JoinInput>, JsonRejection>,
-) -> Response {
-    if !may_change(&state) {
-        return refused();
-    }
-    let Ok(axum::Json(input)) = input else {
-        return failed(
-            StatusCode::BAD_REQUEST,
-            &AppError::usage("invalid join request"),
-        );
-    };
-    let parsed = match Join::decode(&input.join) {
-        Ok(parsed) => parsed,
-        Err(error) => return failed(StatusCode::BAD_REQUEST, &error),
-    };
-    let check = match join::check(&parsed).await {
-        Ok(check) => check,
-        Err(error) => return failed(StatusCode::BAD_GATEWAY, &error),
-    };
-    let mut answer = JoinAnswerView {
-        server: parsed.api_url.clone(),
-        group_id: parsed.group_id.clone(),
-        node_id: parsed.node_id.clone(),
-        check,
-        joined: false,
-    };
-    if !input.apply || answer.check.status != JoinStatus::Ready {
-        return axum::Json(answer).into_response();
-    }
-    match apply(&state, parsed).await {
-        Ok(()) => {
-            answer.joined = true;
-            axum::Json(answer).into_response()
-        }
-        Err(error) => failed(StatusCode::BAD_REQUEST, &error),
     }
 }
 
 /// Save the server connection and token through the same setup core as init.
 /// The provider selection controls which histories the next upload includes.
-async fn apply(state: &Dash, parsed: Join) -> Result<(), AppError> {
+async fn apply(state: &Dash, parsed: Join, revision: String) -> Result<(), AppError> {
+    static INSTALL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _install = INSTALL.lock().await;
+    if let Credential::Approval { token, .. } = &parsed.credential
+        && let Some(server) = server_config(state).await?
+        && server.api_url == parsed.api_url
+        && server.group_id == parsed.group_id
+        && server.node_id == parsed.node_id
+        && server.token().as_ref() == Some(token)
+    {
+        return Ok(());
+    }
     let paths = state.paths.clone();
     let for_plan = parsed.clone();
     let plan = tokio::task::spawn_blocking(move || core::join_plan(&paths, &for_plan))
         .await
         .map_err(|_| AppError::internal("plan the join"))??;
+    if revision != connections::revision(plan.previous.as_deref()) {
+        return Err(AppError::conflict(
+            "this machine's settings changed; start a new connection request",
+        ));
+    }
     let request = InitRequest {
         force: false,
         agents: false,

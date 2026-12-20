@@ -61,7 +61,7 @@ fragment from the browser address before it signs in.
 
 Configure the dashboard host's [service connection](shared-index.md).
 The dashboard uses its machine token to read the group's retained history.
-If you joined with `mash init --join`, Mash can read the saved token from
+If you connected through Setup or `mash init --join`, Mash can read the saved token from
 `~/.mash/node.env`. Open a chat from another computer to check.
 [Search across your machines](search-across-machines.md)
 
