@@ -37,8 +37,9 @@ auto-launch = "=0.6.0"
 tauri-plugin-single-instance = { version = "=3.0.0-alpha.3", features = ["deep-link"] }
 tauri-plugin-global-shortcut = "=3.0.0-alpha.3"
 # Self-update: checks a channel's latest.json, verifies the download against
-# the public key in tauri.conf.json, and replaces the installed app.
-tauri-plugin-updater = "=3.0.0-alpha.3"
+# the public key in tauri.conf.json, and replaces the installed app. Pin the
+# upstream zip 9 upgrade until it is in a published Tauri 3 updater.
+tauri-plugin-updater = { git = "https://github.com/tauri-apps/plugins-workspace.git", rev = "f69e3649d7612a44dfb456a4990c588ea278d73a" }
 # Reading GitHub's record of the latest release in a build that does not
 # update itself: the updater's own HTTP client and TLS provider, named here
 # only because the plugin does not hand them on. No features of their own.
