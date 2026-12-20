@@ -173,6 +173,14 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: .github/scripts/macos-signing-setup
+      # Tauri signs sidecars and CEF helpers. The connector is a bundle
+      # resource, so sign it before Tauri seals and notarizes the enclosing app.
+      - name: Sign the bundled Mac connector
+        if: runner.os == 'macOS' && env.MASH_SIGN == '1'
+        run: |
+          reader=desktop/src-tauri/binaries/connectors/agent-readers/mash-agent-connector
+          codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$reader"
+          codesign --verify --strict "$reader"
       # The updater replaces the app bundle on macOS and the AppImage on
       # Linux; the app leaves Windows and .deb installs alone, so only those
       # two are versioned and signed for the channel.
