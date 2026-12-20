@@ -50,7 +50,7 @@ impl HistoryStore {
             return Ok(None);
         };
         let rows = sqlx::query_as::<_, Row>(
-            "SELECT m.id,m.ordinal,m.role,m.origin='person' AS person,m.has_dialogue,m.turn_id,m.context_parent,m.created_at,CASE WHEN m.role='user' AND m.origin='person' AND m.has_dialogue THEN p.projection END AS request FROM mash.messages m LEFT JOIN mash.message_payloads p USING (group_id,node_id,id) WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3 ORDER BY m.ordinal",
+            "SELECT m.id,m.ordinal,m.role,m.origin='person' AS person,m.has_dialogue,m.turn_id,m.context_parent,m.created_at,CASE WHEN m.role='user' AND m.origin='person' AND m.has_dialogue THEN p.projection END AS request FROM mash.messages m LEFT JOIN mash.message_payload_values p USING (group_id,node_id,id) WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3 ORDER BY m.ordinal",
         )
         .bind(&identity.group_id)
         .bind(&identity.node_id)

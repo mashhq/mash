@@ -121,7 +121,7 @@ pub(super) async fn certificate(
            UNION ALL SELECT json_build_array('turn',node_id,chat_id,id,revision)::text
              FROM mash.turns WHERE group_id=$1
            UNION ALL SELECT json_build_array('message',m.node_id,m.chat_id,m.id,m.turn_id,m.ordinal,m.role,m.origin,m.content_fingerprint,encode(sha256(convert_to(p.display_projection,'UTF8')),'hex'))::text
-             FROM mash.messages m JOIN mash.message_payloads p USING(group_id,node_id,id) WHERE m.group_id=$1
+             FROM mash.messages m JOIN mash.message_payload_values p USING(group_id,node_id,id) WHERE m.group_id=$1
            UNION ALL SELECT json_build_array('forgotten',node_id,chat_id)::text
              FROM mash.tombstones WHERE group_id=$1
          ) x",
@@ -157,7 +157,7 @@ impl HistoryStore {
               ON(d.group_id,d.node_id,d.chat_id,d.turn_id)=(t.group_id,t.node_id,t.chat_id,t.id)
             WHERE t.group_id=$1 AND t.node_id=ANY($2)
               AND NOT EXISTS(SELECT 1 FROM mash.tombstones f WHERE(f.group_id,f.node_id,f.chat_id)=(t.group_id,t.node_id,t.chat_id))
-              AND EXISTS(SELECT 1 FROM mash.messages m JOIN mash.message_payloads p USING(group_id,node_id,id)
+              AND EXISTS(SELECT 1 FROM mash.messages m JOIN mash.message_payload_values p USING(group_id,node_id,id)
                          WHERE(m.group_id,m.node_id,m.chat_id,m.turn_id)=(t.group_id,t.node_id,t.chat_id,t.id)
                            AND m.role IN('user','assistant') AND m.origin='person' AND p.display_projection<>'')")
             .bind(group).bind(allowed).fetch_one(&self.pool).await.map_err(database)
@@ -209,7 +209,7 @@ impl HistoryStore {
              JOIN LATERAL (
                SELECT array_agg(m.id ORDER BY m.ordinal) AS message_ids,
                       left(string_agg(left(p.display_projection,2048),E'\\n' ORDER BY m.ordinal),2048) AS text
-               FROM mash.messages m JOIN mash.message_payloads p USING(group_id,node_id,id)
+               FROM mash.messages m JOIN mash.message_payload_values p USING(group_id,node_id,id)
                WHERE (m.group_id,m.node_id,m.chat_id,m.turn_id)=(t.group_id,t.node_id,t.chat_id,t.id)
                  AND m.role IN ('user','assistant') AND m.origin='person' AND p.display_projection<>''
              ) x ON x.text IS NOT NULL AND x.text<>''

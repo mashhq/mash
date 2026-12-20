@@ -109,7 +109,7 @@ impl HistoryStore {
         let rows = sqlx::query_as::<_, DialogueRow>(
             "SELECT m.id,m.ordinal,m.role,m.origin,left(p.display_projection,$6) AS text
              FROM mash.messages m
-             JOIN mash.message_payloads p USING (group_id,node_id,id)
+             JOIN mash.message_payload_values p USING (group_id,node_id,id)
              WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3
                AND m.ordinal BETWEEN $4 AND $5
                AND m.has_dialogue AND m.role IN ('user','assistant')

@@ -174,6 +174,7 @@ mod machine_lock;
 mod main_checkout_upgrade;
 mod memory_upgrade;
 pub(super) mod message_analytics;
+mod message_body_upgrade;
 mod metadata;
 mod migration_pins;
 mod model_requests;
