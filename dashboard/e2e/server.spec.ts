@@ -2,9 +2,9 @@ import { expect, type Page, test } from "@playwright/test";
 import { fitsViewport, mockShell } from "./shell";
 
 // The Mash server panel: what any joined machine reads with its own token,
-// managing machines with the admin key saved here, and joining with a string.
+// managing machines with the admin key saved here, and connecting by approval.
 const NOW = 1_800_000_000;
-const JOIN = `mash-join.${"x".repeat(120)}`;
+const CODE = "123456789012";
 
 const machines: Record<string, unknown>[] = [
   { group_id: "harbor", node_id: "build-box", state: "configured", delete_waiting: false },
@@ -31,7 +31,12 @@ const machines: Record<string, unknown>[] = [
   },
 ];
 
-async function mockServer(page: Page, adminKey: boolean, calls: unknown[] = []): Promise<void> {
+async function mockServer(
+  page: Page,
+  adminKey: boolean,
+  calls: unknown[] = [],
+  pendingMachine?: string,
+): Promise<void> {
   await mockShell(page);
   await page.route("**/api/server**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -68,13 +73,17 @@ async function mockServer(page: Page, adminKey: boolean, calls: unknown[] = []):
           keys: [{ name: "ops", created_at: NOW - 3_600 }],
         },
       });
-    if (path === "/api/server/admin/change")
+    if (path === "/api/server/admin/connections")
       return route.fulfill({
-        json:
-          body?.change === "add"
-            ? { join: { join: JOIN, expires_in_seconds: 86_400, restart_needed: false } }
-            : {},
+        json: pendingMachine
+          ? [{ code: CODE, node_id: pendingMachine, expires_at: NOW + 600 }]
+          : [],
       });
+    if (path === "/api/server/admin/connections/approve") {
+      pendingMachine = undefined;
+      return route.fulfill({ json: {} });
+    }
+    if (path === "/api/server/admin/change") return route.fulfill({ json: {} });
     if (path === "/api/server/admin/key") return route.fulfill({ json: { admin_key: true } });
     return route.fulfill({ status: 404, json: { error: { kind: "usage", message: "unknown" } } });
   });
@@ -102,47 +111,49 @@ for (const width of [1440, 390]) {
       await expect(panel).toContainText("https://mash.harbor.example");
       const list = panel.getByRole("list", { name: "Machines in harbor" });
       await expect(list.getByRole("listitem")).toHaveCount(3);
-      await expect(list).toContainText("waiting to join · its join string works for 2 more hours");
+      await expect(list).toContainText("waiting to connect · expires in 120 min");
       await expect(list).toContainText("172 chats");
       await expect(panel.getByRole("button", { name: "Manage this server" })).toBeVisible();
       await shoot(page, "machines-readonly");
     });
 
-    test("an admin adds a machine and sees its join string once", async ({ page }) => {
+    test("an admin approves a new machine with a matching code", async ({ page }) => {
       const calls: unknown[] = [];
-      await mockServer(page, true, calls);
+      await mockServer(page, true, calls, "desk");
       await page.goto("/#/machines");
-      await page.getByLabel("Name the new machine").fill("desk");
-      await page.getByRole("button", { name: "Create join string" }).click();
-      const fresh = page.getByRole("status", { name: "Join string for desk" });
-      await expect(fresh).toContainText(JOIN);
-      await expect(fresh).toContainText("Send it privately");
-      expect(calls).toContainEqual({
-        path: "/api/server/admin/change",
-        change: "add",
-        group_id: "harbor",
-        node_id: "desk",
-      });
+      const requests = page.getByRole("region", { name: "Connection requests" });
+      const request = requests.getByRole("listitem").filter({ hasText: "desk" });
+      await expect(request).toContainText(CODE);
       await expect(page.getByRole("list", { name: "Recent admin actions" })).toContainText(
         "add harbor/studio · key ops from laptop",
       );
       await shoot(page, "machines-admin");
-      // The string lives only in the page that made it.
-      await page.reload();
-      await expect(page.getByText(JOIN)).toHaveCount(0);
+      await request.getByRole("button", { name: "Approve", exact: true }).click();
+      await expect(requests).toContainText("No requests yet.");
+      expect(calls).toContainEqual({
+        path: "/api/server/admin/connections/approve",
+        code: CODE,
+        group_id: "harbor",
+        replace: false,
+      });
     });
 
     test("duplicate machine names require replacing the credential explicitly", async ({
       page,
     }) => {
-      await mockServer(page, true);
+      const calls: unknown[] = [];
+      await mockServer(page, true, calls, "laptop");
       await page.goto("/#/machines");
-      await page.getByLabel("Name the new machine").fill("laptop");
-      await expect(page.getByRole("alert")).toContainText(
-        "harbor already has a machine called laptop",
-      );
-      await expect(page.getByRole("button", { name: "Create join string" })).toBeDisabled();
-      await expect(page.getByRole("button", { name: "replace laptop’s credential" })).toBeVisible();
+      const requests = page.getByRole("region", { name: "Connection requests" });
+      await expect(requests.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+      await requests.getByRole("button", { name: "Approve and replace credential" }).click();
+      await expect(requests).toContainText("No requests yet.");
+      expect(calls).toContainEqual({
+        path: "/api/server/admin/connections/approve",
+        code: CODE,
+        group_id: "harbor",
+        replace: true,
+      });
     });
 
     test("deleting what a removed machine published needs its name typed", async ({ page }) => {
@@ -169,40 +180,51 @@ for (const width of [1440, 390]) {
       machines.splice(1, 1, { ...removed, state: "joined" });
     });
 
-    test("a machine that has not joined checks a string before saving anything", async ({
-      page,
-    }) => {
+    test("a machine stays disconnected until the server approves its request", async ({ page }) => {
       await mockShell(page);
-      const calls: unknown[] = [];
+      const requestId = "fixture-request";
+      const address = "https://mash.harbor.example";
+      let approved = false;
+      let connected = false;
       await page.route("**/api/server**", async (route) => {
         const path = new URL(route.request().url()).pathname;
-        const body = route.request().postDataJSON() as Record<string, unknown> | null;
-        if (body) calls.push(body);
-        if (path === "/api/server")
-          return route.fulfill({ json: { admin_key: false, may_change: true } });
-        return route.fulfill({
-          json: {
-            server: "https://mash.harbor.example",
-            group_id: "harbor",
-            node_id: "studio",
-            check: { status: "ready", expires_in_seconds: 3600, machines: ["laptop", "build-box"] },
-            joined: body?.apply === true,
-          },
-        });
+        if (path === "/api/server") {
+          return route.fulfill({
+            json: {
+              admin_key: false,
+              may_change: true,
+              ...(connected ? { server: address, group_id: "harbor", node_id: "studio" } : {}),
+            },
+          });
+        }
+        if (path === "/api/server/connection/request") {
+          expect(route.request().postDataJSON()).toEqual({ address, node_id: "studio" });
+          return route.fulfill({
+            json: {
+              request_id: requestId,
+              pending: { code: CODE, node_id: "studio", expires_at: NOW + 600 },
+            },
+          });
+        }
+        expect(path).toBe("/api/server/connection/status");
+        expect(route.request().postDataJSON()).toEqual({ request_id: requestId });
+        connected = approved;
+        return route.fulfill({ json: connected ? "connected" : "pending" });
       });
       await page.goto("/#/machines");
-      const form = page.getByRole("form", { name: "Join a Mash server" });
-      await form.getByLabel("Join string").fill(JOIN);
-      await form.getByRole("button", { name: "Check" }).click();
-      await expect(form).toContainText("This computer joins as");
-      await expect(form).toContainText("laptop, build-box");
-      expect(calls).toEqual([{ join: JOIN, apply: false }]);
-      await shoot(page, "join-preview");
-      await form.getByRole("button", { name: "Save and continue" }).click();
-      expect(calls).toEqual([
-        { join: JOIN, apply: false },
-        { join: JOIN, apply: true },
-      ]);
+      const connection = page.getByRole("region", { name: "Connect to a Mash server" });
+      await connection.getByLabel("Mash server address").fill(address);
+      await connection.getByLabel("This machine’s name").fill("studio");
+      await connection.getByRole("button", { name: "Request connection" }).click();
+      await expect(connection).toContainText("Waiting for approval");
+      await expect(connection).toContainText(CODE);
+      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toHaveCount(0);
+      await shoot(page, "connection-pending");
+      approved = true;
+      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toContainText(
+        address,
+        { timeout: 12_000 },
+      );
     });
   });
 }
