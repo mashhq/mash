@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 
 const MODEL: &str = "fixture/model";
 
+mod project_tools;
 mod replay;
 
 fn sse(delta: &Value, finish: &str) -> String {
@@ -393,7 +394,7 @@ fn question_context_and_lookup_schema_are_bounded() {
     assert!(prompt.contains("UTC+02:00"));
     assert!(!prompt.contains("unbounded"));
     let offered = lookups::tools();
-    assert_eq!(offered.len(), 16);
+    assert_eq!(offered.len(), 20);
     assert!(
         offered
             .iter()

@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 mod annotate;
 mod graph;
+mod project_tools;
 mod stored_topics;
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -40,7 +41,7 @@ pub(super) struct View {
 impl Mash {
     /// Direct tools for querying and analysing history.
     pub(super) fn analytics_tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        Self::analytics_router() + Self::graph_router()
+        Self::analytics_router() + Self::graph_router() + Self::project_router()
     }
 }
 

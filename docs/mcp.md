@@ -28,7 +28,7 @@ The exact configuration format depends on your client. For shared history,
 also make your configured token environment variable available to the client.
 
 For a small model, or an agent that should only read, add `"--lean"` after
-`"mcp"`. Mash then offers eight tools instead of 21, the ones that find and
+`"mcp"`. Mash then offers eight tools that find and
 read chats and memories (`search`, `list_chats`, `view`, `list_records`,
 `recall_records`, `get_record`, `status` and `help`), which takes less than
 half the room in the model's context. Nothing that saves memories, indexes or
@@ -67,6 +67,12 @@ See the [tool reference](tools.md) for the argument schema.
   ]
 }
 ```
+
+## Ask for a project report
+
+For a project catch-up, a decision's follow-through, recurring failures, or
+a two-period comparison, see the [project reports in the tool reference](tools.md#tool-project_brief).
+These four tools read the same evidence Mashy uses and run without a model.
 
 ## Chart your chat activity
 

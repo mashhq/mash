@@ -272,6 +272,15 @@ model turns, time to the first final answer text, and total time. Those
 timings include Mash's retrieval and streaming overhead. A scripted model
 does not measure model quality or provider latency.
 
+The manual project-report benchmark seeds 96 chats across four projects and
+12,288 messages with mixed tool outcomes and cited decisions. Each report
+uses the authenticated query route and prints its first run plus six warm
+samples. Use a disposable PostgreSQL history database and analytical reader.
+
+```sh
+just test mash-server --features test-support --lib -E 'test(project_tools_volume)' --run-ignored ignored-only --success-output immediate
+```
+
 ### The service without containers
 
 `tools/native-service-check.sh` is the end-to-end check of the native

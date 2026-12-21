@@ -1,5 +1,6 @@
 //! Bounded historical reads for resuming work and inspecting observed failures.
 use crate::analytics::history_evidence::Conversation;
+pub use crate::analytics::project_tools;
 use crate::analytics::{ChatRef, FieldCoverage, Query, QueryScope, ResultSet, RevisionQuery};
 use crate::{AppError, config::ResolvedConfig};
 use serde::Serialize;
@@ -22,6 +23,7 @@ pub enum Request {
     Failure(Failure),
     Decisions(DecisionHistory),
     Trace(Trace),
+    Project(project_tools::Request),
 }
 
 #[derive(Debug, Serialize)]
@@ -45,6 +47,7 @@ pub enum Response {
         changes: Vec<Change>,
         provenance: Provenance,
     },
+    Project(project_tools::Report),
 }
 
 #[derive(Debug, Serialize)]
@@ -106,6 +109,14 @@ pub async fn run(configuration: &ResolvedConfig, request: Request) -> Result<Res
         Request::Failure(input) => Conversation::Failure(input),
         Request::Decisions(input) => return decisions::run(configuration, input).await,
         Request::Trace(input) => return changes::run(configuration, input).await,
+        Request::Project(request) => {
+            let plan = request.plan(jiff::Timestamp::now().as_millisecond())?;
+            let server = super::required_shared(configuration)?;
+            let result = crate::shared::client::analytics::query(server, &plan.query).await?;
+            return Ok(Response::Project(
+                plan.report(result, configuration.redaction.output()),
+            ));
+        }
     };
     conversation(configuration, request).await
 }

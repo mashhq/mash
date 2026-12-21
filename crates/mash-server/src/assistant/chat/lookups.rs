@@ -9,6 +9,7 @@ mod catalogue;
 mod definitions;
 mod evidence;
 mod memory;
+mod project_tools;
 mod search;
 mod transcript;
 
@@ -353,6 +354,9 @@ pub(super) async fn run(
         "search" => search::run(context, reader, &call.arguments).await,
         "chats" => catalogue::run(context, reader, &call.arguments).await,
         "activity" => activity::run(context, reader, &call.arguments).await,
+        "project_brief" | "decision_follow_through" | "recurring_failures" | "compare_periods" => {
+            project_tools::run(context, reader, &call.name, &call.arguments).await
+        }
         "read_chat" => transcript::read_chat(context, reader, &call.arguments).await,
         "read_message" => transcript::read_message(context, reader, &call.arguments).await,
         "memories" => memory::run(context, reader, &call.arguments).await,
