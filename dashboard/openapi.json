@@ -8398,7 +8398,27 @@
             "type": "object"
           },
           {
-            "description": "The answer is complete. `partial` says the lookups ran out first.",
+            "description": "Only sent to callers that asked for a structured handoff.",
+            "properties": {
+              "gaps": {
+                "items": {
+                  "$ref": "#/components/schemas/Gap"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "handoff",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "gaps"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The answer stream finished. A partial reply can omit requested details or a handoff.",
             "properties": {
               "partial": {
                 "type": "boolean"
@@ -9406,6 +9426,41 @@
           }
         },
         "type": "object"
+      },
+      "Gap": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GapKind"
+          },
+          "question": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "why"
+        ],
+        "type": "object"
+      },
+      "GapKind": {
+        "description": "What the calling agent can resolve to continue a handoff.",
+        "enum": [
+          "clarification",
+          "external_verification",
+          "history_coverage"
+        ],
+        "type": "string"
       },
       "GenerateReportSection": {
         "additionalProperties": false,

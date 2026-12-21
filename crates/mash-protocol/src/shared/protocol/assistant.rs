@@ -92,7 +92,7 @@ pub enum Event {
     Handoff {
         gaps: Vec<Gap>,
     },
-    /// The answer is complete. `partial` says the lookups ran out first.
+    /// The answer stream finished. A partial reply can omit requested details or a handoff.
     Done {
         partial: bool,
     },

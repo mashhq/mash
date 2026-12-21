@@ -4144,6 +4144,10 @@ export interface components {
             /** @constant */
             type: "text";
         } | {
+            gaps: components["schemas"]["Gap"][];
+            /** @constant */
+            type: "handoff";
+        } | {
             partial: boolean;
             /** @constant */
             type: "done";
@@ -4473,6 +4477,17 @@ export interface components {
              */
             semantic_weight: number;
         };
+        Gap: {
+            kind: components["schemas"]["GapKind"];
+            question: string;
+            reference?: string | null;
+            why: string;
+        };
+        /**
+         * @description What the calling agent can resolve to continue a handoff.
+         * @enum {string}
+         */
+        GapKind: "clarification" | "external_verification" | "history_coverage";
         GenerateReportSection: {
             attempt: string;
             consent: boolean;
