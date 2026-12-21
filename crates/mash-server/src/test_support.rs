@@ -225,7 +225,10 @@ impl Service {
             annotations,
             assistant,
         };
-        let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
+        let embedding_cache = store.embedding_cache();
+        let task = tokio::spawn(embedding_cache.maintain(async move {
+            axum::serve(listener, router(app)).await.unwrap();
+        }));
         Self {
             url,
             identity,

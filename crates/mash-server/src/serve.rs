@@ -144,15 +144,17 @@ async fn serve(
     let background = crate::annotations::background::spawn(app.clone());
     let topic_maintenance = crate::topics::maintenance::spawn(app.clone());
     let stopping = app.store.clone();
-    let served = axum::serve(listener, router(app))
-        .with_graceful_shutdown(async move {
-            tokio::select! {
-                _ = tokio::signal::ctrl_c() => {}
-                () = test_parent_exit() => {}
-            }
-            // Open event streams would otherwise hold the server open.
-            stopping.events().stop();
-        })
+    let embedding_cache = app.store.embedding_cache();
+    let served = axum::serve(listener, router(app)).with_graceful_shutdown(async move {
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            () = test_parent_exit() => {}
+        }
+        // Open event streams would otherwise hold the server open.
+        stopping.events().stop();
+    });
+    let served = embedding_cache
+        .maintain(std::future::IntoFuture::into_future(served))
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
     watch.abort();

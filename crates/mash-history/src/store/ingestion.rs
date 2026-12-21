@@ -114,7 +114,10 @@ impl Store {
                 .filter(|message| !message.projection.is_empty())
                 .map(|message| message.id.clone())
                 .collect();
-            let results = writer.write_chats(&chats).await?;
+            let results = self
+                .embedding_cache
+                .scope(writer.write_chats(&chats))
+                .await?;
             self.views.retain_documents(identity, &id, retained).await?;
             let build = results
                 .iter()

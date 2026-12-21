@@ -1,4 +1,4 @@
-//! One expiring idle embedding pool per watcher; ordinary indexing retains no models.
+//! Each service or watcher can retain one idle embedding pool between writes.
 use super::EmbeddingPool;
 use std::cell::RefCell;
 use std::future::Future;
@@ -28,7 +28,10 @@ pub(super) struct AssetsKey {
 }
 
 #[derive(Clone, Default)]
-pub struct Cache(Arc<Mutex<Option<CachedIndexer>>>);
+pub struct Cache {
+    entry: Arc<Mutex<Option<CachedIndexer>>>,
+    watching: bool,
+}
 
 tokio::task_local! { static ASYNC_CACHE: Cache; }
 thread_local! { static BLOCKING_CACHE: RefCell<Option<Cache>> = const { RefCell::new(None) }; }
@@ -56,33 +59,65 @@ pub fn scope<T>(work: impl Future<Output = T>) -> impl Future<Output = T> {
 }
 
 async fn scope_with_idle_timeout<T>(work: impl Future<Output = T>, idle_timeout: Duration) -> T {
-    let cache = Cache::default();
-    let result = ASYNC_CACHE
-        .scope(cache.clone(), async {
-            tokio::pin!(work);
-            loop {
-                tokio::select! {
-                    result = &mut work => break result,
-                    () = tokio::time::sleep(idle_timeout / 2) => {
-                        let cache = cache.clone();
-                        // Model destruction can join inference threads; never do it
-                        // on the async runtime or while holding the cache lock.
-                        let _ = tokio::task::spawn_blocking(move || cache.expire(idle_timeout)).await;
-                    }
-                }
-            }
-        })
-        .await;
-    // Destruction joins model resources; keep normal watcher shutdown off Tokio.
-    let _ = tokio::task::spawn_blocking(move || drop(cache)).await;
-    result
+    let cache = Cache {
+        watching: true,
+        ..Cache::default()
+    };
+    cache
+        .clone()
+        .maintain_with_timeout(cache.scope(work), idle_timeout)
+        .await
 }
 
 impl Cache {
+    /// Scope a request explicitly. Server requests run in separate tasks.
+    pub fn scope<T, F: Future<Output = T>>(&self, work: F) -> impl Future<Output = T> + use<T, F> {
+        ASYNC_CACHE.scope(self.clone(), work)
+    }
+
+    /// Release idle models even if no more writes arrive.
+    pub async fn maintain<T>(self, work: impl Future<Output = T>) -> T {
+        self.maintain_with_timeout(work, IDLE_TIMEOUT).await
+    }
+
+    async fn maintain_with_timeout<T>(
+        self,
+        work: impl Future<Output = T>,
+        idle_timeout: Duration,
+    ) -> T {
+        tokio::pin!(work);
+        let period = idle_timeout / 2;
+        let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+        ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let result = loop {
+            tokio::select! {
+                result = &mut work => break result,
+                _ = ticks.tick() => {
+                    let cache = self.clone();
+                    // Dropping a model can join inference threads.
+                    let mut expiry = tokio::task::spawn_blocking(move || cache.expire(idle_timeout));
+                    tokio::select! {
+                        result = &mut work => {
+                            let _ = expiry.await;
+                            break result;
+                        }
+                        _ = &mut expiry => {}
+                    }
+                }
+            }
+        };
+        let _ = tokio::task::spawn_blocking(move || self.clear()).await;
+        result
+    }
+
+    pub(super) const fn watching(&self) -> bool {
+        self.watching
+    }
+
     fn expire(&self, idle_timeout: Duration) {
         let expired = {
             let mut cached = self
-                .0
+                .entry
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if cached
@@ -99,7 +134,7 @@ impl Cache {
 
     pub(super) fn clear(&self) {
         let previous = self
-            .0
+            .entry
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
@@ -108,7 +143,7 @@ impl Cache {
 
     pub(super) fn take(&self, key: &AssetsKey) -> Option<EmbeddingPool> {
         let cached = self
-            .0
+            .entry
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
@@ -143,6 +178,10 @@ impl LoadedIndexer {
             cache: cache.map(|cache| (key, cache)),
         }
     }
+
+    pub(crate) fn discard_on_drop(&mut self) {
+        self.cache = None;
+    }
 }
 
 impl Deref for LoadedIndexer {
@@ -163,7 +202,7 @@ impl Drop for LoadedIndexer {
     fn drop(&mut self) {
         if let (Some((key, cache)), Some(pool)) = (self.cache.take(), self.pool.take()) {
             let previous = cache
-                .0
+                .entry
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .replace(CachedIndexer {
@@ -177,237 +216,4 @@ impl Drop for LoadedIndexer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::semantic::{Models, embeddings::EmbeddingPoolBackend};
-
-    fn key() -> AssetsKey {
-        AssetsKey {
-            accelerated: false,
-            root: PathBuf::from("/installed/generation-a"),
-            marker_modified: Some(SystemTime::UNIX_EPOCH),
-            files: vec![("model.onnx".to_owned(), 42, Some(SystemTime::UNIX_EPOCH))],
-        }
-    }
-
-    // A deterministic pool exercises ownership without loading model assets.
-    fn pool() -> EmbeddingPool {
-        let fixture = crate::semantic::test_embeddings::Fixture::new(384);
-        EmbeddingPool {
-            backend: EmbeddingPoolBackend::Fixture(std::sync::Arc::clone(&fixture.state)),
-            assets_lease: None,
-            fallback: None,
-        }
-    }
-
-    #[test]
-    fn idle_expiry_preserves_checked_out_models_and_resets_on_return() {
-        let cache = Cache::default();
-        drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-        cache.expire(IDLE_TIMEOUT);
-        let checked_out = cache.take(&key()).expect("warm pool survives");
-        cache.expire(Duration::ZERO);
-        drop(LoadedIndexer::new(checked_out, key(), Some(cache.clone())));
-        cache.expire(IDLE_TIMEOUT);
-        assert!(
-            cache.take(&key()).is_some(),
-            "return starts a new idle period"
-        );
-        drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-        cache.expire(Duration::ZERO);
-        assert!(cache.take(&key()).is_none());
-    }
-
-    #[tokio::test]
-    async fn watcher_releases_idle_assets_without_another_index_pass() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("asset-lease");
-        let collector = std::fs::File::create(&path).unwrap();
-        scope_with_idle_timeout(
-            async {
-                let reader =
-                    mash_model::file_lock::FileLock::shared(std::fs::File::open(&path).unwrap())
-                        .unwrap();
-                let mut retained = pool();
-                retained.assets_lease = Some(reader);
-                drop(LoadedIndexer::new(retained, key(), current()));
-                assert!(matches!(
-                    collector.try_lock(),
-                    Err(std::fs::TryLockError::WouldBlock)
-                ));
-                tokio::time::timeout(Duration::from_secs(5), async {
-                    loop {
-                        if collector.try_lock().is_ok() {
-                            break;
-                        }
-                        tokio::time::sleep(Duration::from_millis(10)).await;
-                    }
-                })
-                .await
-                .expect("idle pool releases its asset lease while watcher remains alive");
-                assert!(current().unwrap().take(&key()).is_none());
-                // The next update can cache a fresh pool after expiry.
-                drop(LoadedIndexer::new(pool(), key(), current()));
-                assert!(current().unwrap().take(&key()).is_some());
-            },
-            Duration::from_millis(20),
-        )
-        .await;
-    }
-
-    #[test]
-    fn checkout_is_exclusive_and_asset_changes_discard_idle_pool() {
-        let cache = Cache::default();
-        drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-        let checked_out = cache.take(&key()).unwrap();
-        assert!(cache.take(&key()).is_none());
-        drop(LoadedIndexer::new(checked_out, key(), Some(cache.clone())));
-        assert!(cache.take(&key()).is_some());
-
-        let mut changes = vec![key(); 4];
-        changes[0].root.push("different-generation");
-        changes[1].marker_modified = None;
-        changes[2].files[0].1 += 1;
-        changes[3].files[0].2 = None;
-        for changed in changes {
-            drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-            assert!(cache.take(&changed).is_none());
-            assert!(cache.take(&key()).is_none());
-        }
-    }
-
-    #[test]
-    fn blocking_context_restores_after_nested_work_and_error() {
-        let outer = Cache::default();
-        let inner = Cache::default();
-        assert!(current().is_none());
-        on_blocking_thread(Some(outer.clone()), || {
-            assert!(Arc::ptr_eq(&current().unwrap().0, &outer.0));
-            let failure: Result<(), crate::AppError> =
-                on_blocking_thread(Some(inner.clone()), || {
-                    assert!(Arc::ptr_eq(&current().unwrap().0, &inner.0));
-                    Err(crate::AppError::model("exercise context restoration"))
-                });
-            assert!(failure.is_err());
-            assert!(Arc::ptr_eq(&current().unwrap().0, &outer.0));
-        });
-        assert!(current().is_none());
-    }
-
-    #[tokio::test]
-    async fn watcher_scope_propagates_to_core_workers_and_releases_its_cache() {
-        assert!(current().is_none());
-        let weak = scope(async {
-            let cache = current().unwrap();
-            let weak = Arc::downgrade(&cache.0);
-            crate::blocking(|| {
-                let cache = current().expect("watcher cache reaches core work");
-                drop(LoadedIndexer::new(pool(), key(), Some(cache)));
-                Ok(())
-            })
-            .await
-            .unwrap();
-            assert!(cache.take(&key()).is_some());
-            drop(LoadedIndexer::new(pool(), key(), Some(cache)));
-            weak
-        })
-        .await;
-        assert!(current().is_none());
-        assert!(weak.upgrade().is_none());
-        scope(async {
-            assert!(current().unwrap().take(&key()).is_none());
-        })
-        .await;
-    }
-
-    #[tokio::test]
-    async fn asset_lease_survives_idle_passes_and_is_released_when_watching_stops() {
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("asset-lease");
-        let collector = std::fs::File::create(&path).unwrap();
-        scope(async {
-            let reader =
-                mash_model::file_lock::FileLock::shared(std::fs::File::open(&path).unwrap())
-                    .unwrap();
-            let mut retained = pool();
-            retained.assets_lease = Some(reader);
-            drop(LoadedIndexer::new(retained, key(), current()));
-            assert!(matches!(
-                collector.try_lock(),
-                Err(std::fs::TryLockError::WouldBlock)
-            ));
-        })
-        .await;
-        collector
-            .try_lock()
-            .expect("stopped watcher releases asset lease");
-    }
-
-    #[tokio::test]
-    async fn missing_local_assets_clear_retained_local_resources() {
-        let directory = tempfile::tempdir().unwrap();
-        scope(async {
-            crate::blocking(move || {
-                let cache = current().unwrap();
-                drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-                let models = Models::new(directory.path().to_path_buf());
-                assert!(models.load_indexer()?.is_none());
-                assert!(cache.take(&key()).is_none());
-                drop(LoadedIndexer::new(pool(), key(), Some(cache.clone())));
-                Ok(())
-            })
-            .await
-            .unwrap();
-        })
-        .await;
-    }
-
-    #[tokio::test]
-    #[ignore = "requires MASH_TEST_MODELS_DIR containing an explicit model installation"]
-    async fn real_watcher_reuses_same_pool_and_preserves_vectors_across_passes() {
-        let root = std::env::var_os("MASH_TEST_MODELS_DIR")
-            .map(PathBuf::from)
-            .expect("explicit model installation");
-        scope(async {
-            crate::blocking(move || {
-                let identity = |pool: &EmbeddingPool| match &pool.backend {
-                    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-                    EmbeddingPoolBackend::Cpu(workers) => workers.as_ptr().cast::<()>(),
-                    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-                    EmbeddingPoolBackend::CoreMl(pool) => {
-                        std::ptr::from_ref(pool.as_ref()).cast::<()>()
-                    }
-                    #[cfg(windows)]
-                    EmbeddingPoolBackend::DirectMl(model) => {
-                        std::ptr::from_ref(model.as_ref()).cast::<()>()
-                    }
-                    EmbeddingPoolBackend::Fixture(_) => panic!("requires local inference"),
-                };
-                let models = Models::new(root);
-                let longer =
-                    "SQLite transactions, Qdrant indexing and debounced change notifications. "
-                        .repeat(90);
-                let texts = ["Brief status of local indexing.", longer.as_str()];
-                let mut first = models.load_indexer()?.expect("installed models");
-                let pointer = identity(&first);
-                let vectors = first.shared_vectors(&texts)?;
-                drop(first);
-                let mut second = models.load_indexer()?.expect("installed models");
-                assert_eq!(
-                    identity(&second),
-                    pointer,
-                    "same allocated worker/session pool"
-                );
-                assert_eq!(
-                    second.shared_vectors(&texts)?,
-                    vectors,
-                    "unchanged quantized vectors"
-                );
-                Ok(())
-            })
-            .await
-            .unwrap();
-        })
-        .await;
-    }
-}
+mod tests;

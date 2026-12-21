@@ -253,11 +253,13 @@ impl Models {
         let cache = indexer::current();
         let mut pool = match cache.as_ref().and_then(|cache| cache.take(&key)) {
             Some(pool) => pool,
-            None => EmbeddingPool::load_local(
-                &selected.root,
-                cache.is_some(),
-                self.accelerated_embedding,
-            )?,
+            None => tracing::info_span!("embedding_model_session").in_scope(|| {
+                EmbeddingPool::load_local(
+                    &selected.root,
+                    cache.as_ref().is_some_and(indexer::Cache::watching),
+                    self.accelerated_embedding,
+                )
+            })?,
         };
         pool.assets_lease = selected.lease;
         Ok(Some(indexer::LoadedIndexer::new(pool, key, cache)))
