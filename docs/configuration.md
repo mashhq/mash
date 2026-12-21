@@ -102,8 +102,8 @@ The service owns indexing inference. Its `[embeddings]` settings belong in
 
 1. On an Apple Silicon Mac, Core ML, inside Mash. This is the default there
    and needs no setting.
-2. On Windows, your GPU through DirectML, inside Mash. This is the default
-   there too; see [below](#gpu-embedding-on-windows).
+2. On Windows, your GPU through Windows ML or DirectML, inside Mash. See
+   [GPU embedding on Windows](#gpu-embedding-on-windows).
 3. Otherwise, your CPU.
 
 An explicitly configured remote endpoint may implement Mash's bounded embedding
@@ -138,8 +138,7 @@ embedding API is not interchangeable. Changing the embedding recipe can require
 rebuilding search data. The contract is described in
 `deployment/embeddings/README.md` in the source repository. Its optional Modal
 deployment installs GPU dependencies in the remote image, not on this computer.
-Standalone NVIDIA workers are no longer shipped; local Core ML, DirectML and
-CPU inference remain available.
+Mash ships with local Windows ML, Core ML, DirectML, and CPU inference.
 
 To keep small refreshes local, add `local_below` to the table:
 
@@ -380,9 +379,12 @@ The service's own log of answered reads is configured on the server.
 
 ## GPU embedding on Windows
 
-When the embedding process runs natively on Windows, it can use DirectML. It works
-with any DirectX 12 graphics card (NVIDIA, AMD or Intel), needs nothing
-installed beyond the card's normal driver, and is on without any setting.
+Native Windows indexing prefers Windows ML with TensorRT RTX when the provider
+is ready. On x64 Windows 11 24H2 or later with a supported NVIDIA GPU and driver,
+run `mash models install` to prepare the provider through Microsoft's Windows ML
+catalog. Mash falls back to DirectML on a compatible DirectX 12 GPU and to the
+CPU if GPU acceleration is unavailable.
+
 Compose and WSL 2 services run in Linux and use their configured CPU or
 remote-worker engine. To keep native Windows embedding on the CPU, configure
 the process doing inference.
@@ -399,7 +401,7 @@ accelerated = false
 - When the embedding engine cannot use a GPU, it chooses CPU before model
   work starts and reports its fallback reason. `accelerated = false` skips
   that GPU attempt.
-- In one test on a Tesla T4, indexing embedded about 90 messages
+- In one DirectML test on a Tesla T4, indexing embedded about 90 messages
   a second, where the same machine's four CPU cores managed about 17. A weak
   integrated GPU may be slower than your CPU; if indexing got slower, turn it
   off.
@@ -410,13 +412,11 @@ accelerated = false
 
 ## GPU reranking
 
-On x64 Windows 11 24H2 or later with a supported NVIDIA GPU and driver,
-`mash models install` can prepare TensorRT RTX through Microsoft's Windows ML
-catalog. Run it again after upgrading to set up the provider. The Windows
-reranking worker prefers Windows ML when ready and can use DirectML on a
-compatible DirectX 12 GPU. To use the CPU on Windows, set `accelerated = false`
-under `[reranking]` with `backend = "local"`. On Apple silicon, the CPU is the
-default and you can opt in to experimental Core ML reranking.
+The native Windows reranking worker uses the same Windows ML and DirectML
+providers as [GPU embedding](#gpu-embedding-on-windows). To use the CPU on
+Windows, set `accelerated = false` under `[reranking]` with `backend = "local"`.
+On Apple silicon, the CPU is the default and you can opt in to experimental
+Core ML reranking.
 
 ```toml
 [reranking]

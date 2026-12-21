@@ -3,8 +3,8 @@
 Read the root guide first. Review the [history database guide](../mash-history/AGENTS.md) for publication and history revision changes.
 
 Embedding uses the fastest engine available: Core ML inside Mash on Apple
-Silicon and DirectML inside Mash on a Windows GPU (the defaults there;
-DirectML falls back to the CPU before indexing starts when no usable GPU is
+Silicon and Windows ML or DirectML inside Mash on a Windows GPU (the defaults there;
+Windows falls back to the CPU before indexing starts when no usable GPU is
 found, and `[embeddings] accelerated = false` turns it off), a configured remote
 worker elsewhere, and the CPU last. Windows defaults to its managed GPU
 reranker with CPU fallback. Other systems default to the CPU. Core ML

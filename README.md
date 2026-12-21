@@ -61,9 +61,10 @@ With the Mash plugin connected, ask your agent to use your past work.
   Bring your own model service and API key to ask questions about your history
   and get links to chats and saved decisions.
   [Set up Mashy](docs/mashy.md#set-up-mashy)
-- **GPU acceleration for semantic search.** Optional embeddings use DirectML
-  on supported Windows GPUs, Core ML on Apple silicon, or the CPU when local
-  acceleration is unavailable. Indexing can also use a configured remote worker.
+- **GPU acceleration for semantic search.** Optional embeddings use Windows ML
+  or DirectML on supported Windows GPUs, Core ML on Apple silicon, or the CPU
+  when local acceleration is unavailable. Indexing can also use a configured
+  remote worker.
   [Embedding inference](docs/configuration.md#embedding-inference)
 
 <details>

@@ -96,16 +96,19 @@ and tool-result items can exceed the JSONL limit. The 65,536-node structural JSO
 limit still applies, and large normalized histories spill to disk. Tool bodies
 remain canonical context rather than searchable dialogue.
 
-## Models and Apple Silicon
+## Embedding and reranking models
 
 On Apple Silicon, indexing runs the FP32 embedding model through Core ML and
 quantizes only the resulting vectors for storage. Batches select a 64-, 128-,
 256-, or 512-token session using the model's tokenizer, retaining the 512-token
 limit for long messages. Each shape compiles on first use and is cached on disk;
-at most four sessions are retained during indexing. Other targets use the
-quantized ONNX CPU model. After upgrading an existing Mac installation, rerun
-`mash models install` once to install the FP32 asset and compile its Core ML
-cache.
+at most four sessions are retained during indexing. After upgrading an existing
+Mac installation, rerun `mash models install` once to install the FP32 asset and
+compile its Core ML cache.
+
+On native Windows, indexing tries the FP32 ONNX model with Windows ML, then
+DirectML. Other targets and Windows without a usable GPU use the quantized
+ONNX CPU model unless a remote embedding worker is configured.
 
 Contextual reranking uses the FP32 ONNX model. Windows prefers its managed
 GPU worker when it is ready, with Windows ML and then DirectML. The CPU is the

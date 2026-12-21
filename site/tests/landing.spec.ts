@@ -89,7 +89,13 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(measured.locator("p")).toBeHidden();
   await measured.locator("summary").click();
   await expect(measured.locator("dt")).toHaveText(["66 ms and 103k", "5×"]);
-  await expect(measured.locator("p")).toContainText("experimental and off until you");
+  await expect(measured.locator("p")).toContainText(
+    "On supported Windows GPUs, Mash accelerates indexing and reranking by default.",
+  );
+  await expect(measured.getByRole("link", { name: "GPU setup" })).toHaveAttribute(
+    "href",
+    "/configuration/#gpu-embedding-on-windows",
+  );
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveText([
     "Download",
     "Try the demo",

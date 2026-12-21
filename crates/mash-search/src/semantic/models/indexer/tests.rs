@@ -196,7 +196,7 @@ async fn real_watcher_reuses_same_pool_and_preserves_vectors_across_passes() {
                     std::ptr::from_ref(pool.as_ref()).cast::<()>()
                 }
                 #[cfg(windows)]
-                EmbeddingPoolBackend::DirectMl(model) => {
+                EmbeddingPoolBackend::WindowsGpu(model, _) => {
                     std::ptr::from_ref(model.as_ref()).cast::<()>()
                 }
                 EmbeddingPoolBackend::Fixture(_) => panic!("requires local inference"),

@@ -6,9 +6,8 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "backend", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Embeddings {
     Local {
-        /// On Windows, embed through `DirectML` on the machine's GPU while
-        /// indexing, using the CPU when no usable GPU is found. On unless set
-        /// to false there; ignored on other systems.
+        /// On Windows, indexing prefers Windows ML, then `DirectML`, then
+        /// the CPU. Set false to use the CPU. Other systems ignore this setting.
         // Left out of status output while it holds this system's default:
         // `Clone::clone` skips a true value, `Not::not` a false one.
         #[serde(default = "accelerated_by_default")]
