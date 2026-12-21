@@ -75,7 +75,7 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
         ),
         tool(
             "read_message",
-            "Read one message in full with the dialogue around it, by a message_id from search.",
+            "Read one dialogue message and the dialogue around it, by a message_id a lookup showed. For a tool result, use explain_failure to see recorded failure metadata.",
             &json!({
                 "message_id": {"type": "string"},
                 "context": {"type": "integer", "description": "Messages on each side, up to 10."}
