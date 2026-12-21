@@ -105,7 +105,11 @@ there. Never edit the main checkout while another session is active: sessions
 sharing one checkout stage each other's hunks, and a deploy or release run
 from it picks up half-done files. `main` stays the only long-lived branch.
 
-Land finished work with `tools/worktree.sh land NAME --wait`. It rebases onto
+Before calling an implementation task complete, land the validated changes and
+verify that `origin/main` contains them. Keep work on a branch or in draft when
+James asks for that.
+
+Use `tools/worktree.sh land NAME --wait` to land. It rebases onto
 `origin/main` (a conflict only in generated contract files is resolved, and
 each generated file both sides changed is regenerated and committed; see
 `tools/generate-contracts.sh`), runs `tools/pre-push.sh`, pushes the branch, opens its pull
