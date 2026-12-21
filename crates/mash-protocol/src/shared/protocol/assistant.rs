@@ -60,6 +60,25 @@ pub enum Reason {
     Failed,
 }
 
+/// What the calling agent can resolve to continue a handoff.
+#[derive(Debug, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum GapKind {
+    Clarification,
+    ExternalVerification,
+    HistoryCoverage,
+}
+
+#[derive(Debug, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Gap {
+    pub kind: GapKind,
+    pub question: String,
+    pub why: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+}
+
 /// One step of an answer, as the browser reads it.
 #[derive(Debug, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -68,6 +87,10 @@ pub enum Event {
     Searching,
     Text {
         delta: String,
+    },
+    /// Only sent to callers that asked for a structured handoff.
+    Handoff {
+        gaps: Vec<Gap>,
     },
     /// The answer is complete. `partial` says the lookups ran out first.
     Done {
@@ -84,6 +107,7 @@ pub const ANSWER_DEADLINE: std::time::Duration = std::time::Duration::from_mins(
 
 /// Optional caller-owned ID for provider routing, with conversation turns still in the body.
 pub const CONVERSATION_HEADER: &str = "x-mash-assistant-conversation";
+pub const HANDOFF_HEADER: &str = "x-mash-assistant-handoff";
 
 pub fn validate_conversation_id(id: &str) -> Result<(), crate::AppError> {
     if id.is_empty()
@@ -173,10 +197,12 @@ pub const CHAT_LOOKUPS: [&str; 20] = [
 
 /// The one lookup a report section's writer is offered.
 pub const SECTION_LOOKUP: &str = "lookup";
+/// A terminal response to a calling agent. It executes no lookup.
+pub const FINISH_HANDOFF: &str = "finish_handoff";
 
 /// Whether the gateway lets a request offer the lookup `name`.
 pub fn offered(name: &str) -> bool {
-    name == SECTION_LOOKUP || name == "ask" || CHAT_LOOKUPS.contains(&name)
+    matches!(name, SECTION_LOOKUP | FINISH_HANDOFF | "ask") || CHAT_LOOKUPS.contains(&name)
 }
 
 /// The upstream's dialect, as the gateway's address names it: requests to

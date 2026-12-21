@@ -14,8 +14,8 @@ use axum::{
 use futures_util::StreamExt;
 use mash_llm::{Call, Completion, Function, Message, Tool};
 use mash_protocol::shared::protocol::assistant::{
-    ANSWER_DEADLINE, CONVERSATION_HEADER, Dialect, Event, Question, Reason, Speaker,
-    validate_conversation_id,
+    ANSWER_DEADLINE, CONVERSATION_HEADER, Dialect, Event, FINISH_HANDOFF, HANDOFF_HEADER, Question,
+    Reason, validate_conversation_id,
 };
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -23,6 +23,7 @@ use tokio::sync::{Semaphore, mpsc};
 
 mod answer;
 mod docs;
+mod handoff;
 mod links;
 mod lookups;
 mod prompt;
@@ -30,12 +31,12 @@ mod prompt;
 mod tests;
 use answer::say;
 use links::Links;
-use lookups::{Reader, ends};
-use prompt::instructions;
+use lookups::Reader;
 
 const MAX_LOOKUPS: usize = 8;
 const MAX_TURNS: usize = 24;
 const MAX_TURN: usize = 8_000;
+const MAX_HANDOFF_ARGUMENTS: usize = 16_000;
 const MAX_REPLY_TOKENS: u32 = 8_000;
 const MAX_PROVIDER_REQUEST: usize = 512 * 1024;
 static QUESTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(4)));
@@ -86,6 +87,9 @@ pub(crate) async fn ask(
         asking,
         service,
         session_id,
+        handoff: headers
+            .get(HANDOFF_HEADER)
+            .is_some_and(|value| value == "1"),
     };
     let stream = answer::answer(context, question, permit).map(|event| {
         let event = axum::response::sse::Event::default()
@@ -104,6 +108,19 @@ struct Context {
     asking: Asking,
     service: Service,
     session_id: Option<String>,
+    handoff: bool,
+}
+
+impl Context {
+    fn model_transport(&self) -> super::model::Transport {
+        super::model::Transport {
+            app: self.app.clone(),
+            identity: self.identity.clone(),
+            service: self.service.clone(),
+            max_request: MAX_PROVIDER_REQUEST,
+            session_id: self.session_id.clone(),
+        }
+    }
 }
 
 fn session_id(identity: &Identity, id: &str) -> String {
@@ -130,7 +147,10 @@ async fn converse(
     events: &mpsc::Sender<Event>,
 ) -> Result<bool, Stop> {
     let Question { ask, local } = question;
-    let tools = lookups::tools();
+    let mut tools = lookups::tools();
+    if context.handoff {
+        tools.push(handoff::tool());
+    }
     let mut reader = Reader::new(
         ask.utc_offset.unwrap_or(0),
         context.identity.node_id.clone(),
@@ -143,44 +163,35 @@ async fn converse(
             .unwrap_or(&context.identity.node_id);
         reader.saw_chat(node, &chat.id);
     }
-    let skip = ask.messages.len().saturating_sub(MAX_TURNS);
-    let mut messages = vec![Message::text(
-        "system",
-        instructions(
-            &reader,
-            ask.open_chat.as_ref(),
-            ask.passage.as_deref(),
-            skip > 0,
-        ),
-    )];
-    messages.extend(ask.messages.iter().skip(skip).map(|turn| {
-        let role = match turn.role {
-            Speaker::User => "user",
-            Speaker::Assistant => "assistant",
-        };
-        // A long question often ends with what is being asked.
-        Message::text(role, ends(&turn.content, MAX_TURN / 2, MAX_TURN / 2))
-    }));
+    let mut messages = prompt::messages(&ask, &reader, context.handoff);
     let mut lookups = 0;
     let mut refused = false;
     let mut seen_calls = std::collections::BTreeSet::new();
     loop {
         let (mut reply, cut) = complete(context, &messages, &tools, &reader, events).await?;
-        if cut {
-            // The reply hit its length limit: any lookup it was asking for is
-            // unfinished, and its text stops mid-sentence.
-            if reply.content.is_none() {
-                return Err(failed(Reason::Failed, OUT_OF_ROOM));
-            }
-            return Ok(true);
+        if context.handoff
+            && !cut
+            && let [call] = reply.tool_calls.as_slice()
+            && call.function.name == FINISH_HANDOFF
+        {
+            handoff::send(&call.function.arguments, &reader, events).await?;
+            return Ok(refused);
         }
         let exhausted = lookups >= MAX_LOOKUPS;
-        if reply.tool_calls.is_empty() || exhausted {
-            if reply.content.is_none() {
-                let delta = NOTHING_TO_SAY.to_owned();
-                say(events, Event::Text { delta }).await;
+        if cut || reply.tool_calls.is_empty() || exhausted {
+            match &reply.content {
+                Some(text) if context.handoff => {
+                    let delta = links::mend(text, &reader);
+                    say(events, Event::Text { delta }).await;
+                }
+                None if cut => return Err(failed(Reason::Failed, OUT_OF_ROOM)),
+                None => {
+                    let delta = NOTHING_TO_SAY.to_owned();
+                    say(events, Event::Text { delta }).await;
+                }
+                Some(_) => {}
             }
-            return Ok(refused || !reply.tool_calls.is_empty());
+            return Ok(cut || refused || !reply.tool_calls.is_empty() || context.handoff);
         }
         // Whatever the model wrote beside its request was a note to itself;
         // this tells the browser to drop it.
@@ -248,16 +259,13 @@ async fn complete(
         max_tokens: MAX_REPLY_TOKENS,
         reasoning: service.config.reasoning(),
     };
-    let transport = super::model::Transport {
-        app: context.app.clone(),
-        identity: context.identity.clone(),
-        service: service.clone(),
-        max_request: MAX_PROVIDER_REQUEST,
-        session_id: context.session_id.clone(),
-    };
-    let mut stream =
-        mash_llm::stream_on(&service.config.base_url, &service.token, input, transport)
-            .map_err(|_| unreachable())?;
+    let mut stream = mash_llm::stream_on(
+        &service.config.base_url,
+        &service.token,
+        input,
+        context.model_transport(),
+    )
+    .map_err(|_| unreachable())?;
     let mut text = String::new();
     let mut links = Links::default();
     let model_error = |error: rig_core::error::ProviderError| {
@@ -282,8 +290,10 @@ async fn complete(
                 return Err(failed(Reason::Failed, "The model’s reply was too long."));
             }
             text.push_str(&delta);
-            let delta = links.pass(&delta, reader);
-            if !delta.is_empty() {
+            if !context.handoff
+                && let delta = links.pass(&delta, reader)
+                && !delta.is_empty()
+            {
                 say(events, Event::Text { delta }).await;
             }
         }
@@ -301,13 +311,19 @@ async fn complete(
                     .function
                     .raw_arguments()
                     .chars()
-                    .take(MAX_TURN)
+                    .take(if context.handoff && call.function.name == FINISH_HANDOFF {
+                        MAX_HANDOFF_ARGUMENTS
+                    } else {
+                        MAX_TURN
+                    })
                     .collect(),
             },
         })
         .collect::<Vec<_>>();
-    let delta = links.rest(reader);
-    if !delta.is_empty() {
+    if !context.handoff
+        && let delta = links.rest(reader)
+        && !delta.is_empty()
+    {
         say(events, Event::Text { delta }).await;
     }
     // Sizes and the service's own words for why it stopped; never the text.

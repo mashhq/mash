@@ -10,6 +10,7 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
         assert_eq!(headers["x-mash-group"], "group");
         assert!(headers["authorization"].to_str().unwrap().starts_with("Bearer "));
         assert_eq!(headers["x-mash-assistant-conversation"], "follow-up-1");
+        assert_eq!(headers["x-mash-assistant-handoff"], "1");
         assert_eq!(body["ask"]["open_chat"]["id"], "fixture-chat");
         assert_eq!(body["ask"]["messages"], json!([
             {"role":"user","content":"Which port?"},
@@ -20,6 +21,7 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
             ": keepalive\r\n\r\nda",
             "ta: {\"type\":\"text\",\"delta\":\"model notes\"}\n\ndata: {\"type\":\"searching\"}\n\n",
             "data: {\"type\":\"text\",\"delta\":\"[Port choice](chat:fixture-chat?message=decision).\"}\n\n",
+            "data: {\"type\":\"handoff\",\"gaps\":[{\"kind\":\"clarification\",\"question\":\"Which release?\",\"why\":\"Several releases used this port.\"}]}\n\n",
             "data: {\"type\":\"done\",\"partial\":true}\n\n",
         ];
         let stream = futures_util::stream::iter(chunks.iter().copied().map(Ok::<_, std::convert::Infallible>));
@@ -33,7 +35,7 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
     ]}))
     .unwrap();
     let mut lookups = 0;
-    let answer = core::assistant::ask(&fixture.mash.paths, ask, Some("follow-up-1"), || {
+    let answer = core::assistant::ask(&fixture.mash.paths, ask, Some("follow-up-1"), true, || {
         lookups += 1;
         std::future::ready(())
     })
@@ -52,4 +54,8 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
         json!(["chat:fixture-chat?message=decision"])
     );
     assert_eq!(result["outcome"]["status"], "partial");
+    assert_eq!(
+        result["handoff"]["gaps"],
+        json!([{"kind":"clarification", "question":"Which release?", "why":"Several releases used this port."}])
+    );
 }

@@ -1,6 +1,33 @@
 //! Grounding instructions and reader-provided context.
-use super::lookups::{Reader, clip};
-use mash_protocol::shared::protocol::assistant::OpenChat;
+use super::{
+    MAX_TURN, MAX_TURNS, handoff,
+    lookups::{Reader, clip, ends},
+};
+use mash_llm::Message;
+use mash_protocol::shared::protocol::assistant::{Ask, OpenChat, Speaker};
+
+pub(super) fn messages(ask: &Ask, reader: &Reader, handoff: bool) -> Vec<Message> {
+    let skip = ask.messages.len().saturating_sub(MAX_TURNS);
+    let mut instructions = instructions(
+        reader,
+        ask.open_chat.as_ref(),
+        ask.passage.as_deref(),
+        skip > 0,
+    );
+    if handoff {
+        instructions.push_str(handoff::INSTRUCTIONS);
+    }
+    let mut messages = vec![Message::text("system", instructions)];
+    messages.extend(ask.messages.iter().skip(skip).map(|turn| {
+        let role = match turn.role {
+            Speaker::User => "user",
+            Speaker::Assistant => "assistant",
+        };
+        // A long question often ends with what is being asked.
+        Message::text(role, ends(&turn.content, MAX_TURN / 2, MAX_TURN / 2))
+    }));
+    messages
+}
 
 pub(super) fn instructions(
     reader: &Reader,

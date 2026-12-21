@@ -26,6 +26,9 @@ pub(super) struct AskMashy {
     open_chat: Option<OpenChat>,
     /// An opaque ID reused within one conversation for provider routing. Mash stores no session for it.
     conversation_id: Option<String>,
+    /// Return actionable gaps to a calling agent. Send findings back in normal follow-up messages.
+    #[serde(default)]
+    handoff: bool,
     /// Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.
     utc_offset: Option<i32>,
 }
@@ -39,7 +42,7 @@ impl Mash {
             idempotent_hint = false,
             open_world_hint = true
         ),
-        description = "Ask Mashy to gather and synthesize evidence from retained Mash history. Uses the configured model service and can incur charges. Use only when the person asks for Mashy. Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server. For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id. Returns answer, citations and completion status."
+        description = "Ask Mashy to gather and synthesize evidence from retained Mash history. Uses the configured model service and can incur charges. Use only when the person asks for Mashy. Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server. Set handoff=true to get actionable gaps alongside the answer and citations. For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id. Include new findings in the follow-up question."
     )]
     async fn ask_mashy(
         &self,
@@ -67,23 +70,29 @@ impl Mash {
         };
         let token = context.meta.get_progress_token();
         let mut steps = 0.0;
-        let work = core::assistant::ask(&self.paths, ask, input.conversation_id.as_deref(), || {
-            steps += 1.0;
-            let notification = token.clone().map(|token| {
-                ProgressNotificationParam::new(token, steps)
-                    .with_message("Mashy is reading history")
-            });
-            let peer = context.peer.clone();
-            async move {
-                if let Some(notification) = notification {
-                    let _ = tokio::time::timeout(
-                        std::time::Duration::from_secs(2),
-                        peer.notify_progress(notification),
-                    )
-                    .await;
+        let work = core::assistant::ask(
+            &self.paths,
+            ask,
+            input.conversation_id.as_deref(),
+            input.handoff,
+            || {
+                steps += 1.0;
+                let notification = token.clone().map(|token| {
+                    ProgressNotificationParam::new(token, steps)
+                        .with_message("Mashy is reading history")
+                });
+                let peer = context.peer.clone();
+                async move {
+                    if let Some(notification) = notification {
+                        let _ = tokio::time::timeout(
+                            std::time::Duration::from_secs(2),
+                            peer.notify_progress(notification),
+                        )
+                        .await;
+                    }
                 }
-            }
-        });
+            },
+        );
         let answer = tokio::select! {
             biased;
             () = context.ct.cancelled() => return tool_result(Err(AppError::shared("the Mashy question was cancelled"))),
@@ -98,7 +107,10 @@ impl Mash {
 
 pub(super) fn result(answer: &core::assistant::Answer) -> CallToolResult {
     let citations = citations(&answer.answer);
-    let result = serde_json::json!({"answer": answer.answer, "citations": citations, "outcome": answer.outcome});
+    let mut result = serde_json::json!({"answer": answer.answer, "citations": citations, "outcome": answer.outcome});
+    if let Some(handoff) = &answer.handoff {
+        result["handoff"] = serde_json::json!(handoff);
+    }
     let (mut output, text) = match &answer.outcome {
         core::assistant::Outcome::Failed { message, .. } => {
             (CallToolResult::structured_error(result), message)

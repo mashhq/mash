@@ -282,13 +282,15 @@ read tools against your own history.
 <li>Uses the configured model service and can incur charges.</li>
 <li>Use only when the person asks for Mashy.</li>
 <li>Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server.</li>
+<li>Set handoff=true to get actionable gaps alongside the answer and citations.</li>
 <li>For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id.</li>
-<li>Returns answer, citations and completion status.</li>
+<li>Include new findings in the follow-up question.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>question</code><small>text</small><b>required</b></span><span class="about">The new question about Mash history. The configured model provider receives it.</span></div>
 <div class="param"><span class="name"><code>conversation_id</code><small>text</small></span><span class="about">An opaque ID reused within one conversation for provider routing. Mash stores no session for it.</span></div>
+<div class="param"><span class="name"><code>handoff</code><small>true or false</small></span><span class="about">Return actionable gaps to a calling agent. Send findings back in normal follow-up messages.</span></div>
 <div class="param"><span class="name"><code>messages</code><small>list of object</small></span><span class="about">Recent user and assistant turns before this question, oldest first. Reuse them for follow-ups.</span></div>
 <div class="param"><span class="name"><code>open_chat</code><small>object</small></span><span class="about">The archived chat and owning machine for questions about a specific chat.</span></div>
 <div class="param"><span class="name"><code>utc_offset</code><small>whole number</small></span><span class="about">Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.</span></div>

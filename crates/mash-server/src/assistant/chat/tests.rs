@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 
 const MODEL: &str = "fixture/model";
 
+mod handoff;
 mod project_tools;
 mod replay;
 
@@ -63,6 +64,21 @@ struct Timing {
 
 async fn ask_timed(
     question: &str,
+    seeded: bool,
+    provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
+) -> (Vec<Event>, Vec<Value>, Timing) {
+    ask_messages(
+        json!([{"role":"user","content":question}]),
+        false,
+        seeded,
+        provider,
+    )
+    .await
+}
+
+async fn ask_messages(
+    turns: Value,
+    handoff: bool,
     seeded: bool,
     provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
 ) -> (Vec<Event>, Vec<Value>, Timing) {
@@ -108,12 +124,16 @@ async fn ask_timed(
         })).unwrap()).await.unwrap();
     }
     let started = std::time::Instant::now();
-    let response = crate::test_support::client()
+    let mut request = crate::test_support::client()
         .post(format!("{}/v1/assistant/ask", service.url))
         .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
         .header("x-mash-group", &service.identity.group_id)
-        .header("x-mash-node", &service.identity.node_id)
-        .json(&json!({"ask":{"utc_offset":0,"messages":[{"role":"user","content":question}]}}))
+        .header("x-mash-node", &service.identity.node_id);
+    if handoff {
+        request = request.header(super::HANDOFF_HEADER, "1");
+    }
+    let response = request
+        .json(&json!({"ask":{"utc_offset":0,"messages":turns}}))
         .send()
         .await
         .unwrap();

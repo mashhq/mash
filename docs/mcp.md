@@ -68,6 +68,36 @@ See the [tool reference](tools.md) for the argument schema.
 }
 ```
 
+Set `handoff: true` when the calling agent will continue the work. Mashy
+returns its answer and citations plus `handoff.gaps`. Each gap includes a
+question, why it matters, and an artifact reference when Mashy has one.
+The gap kind distinguishes an ambiguity in the question, a fact that needs
+outside verification, and missing history coverage. An empty gap list means
+Mashy did not identify anything material to check.
+
+```json
+{
+  "handoff": {
+    "gaps": [
+      {
+        "kind": "external_verification",
+        "question": "Which release contains PR #42?",
+        "why": "The chat records the decision and a PR mention.",
+        "reference": "example/atlas#42"
+      }
+    ]
+  }
+}
+```
+
+The calling agent can finish with the cited answer or send what it finds as
+the next `question`. For example, “I checked the release manifest. It lists
+PR #42 in v2.4. What can we establish?” Reuse `handoff: true`, the earlier
+turns, and `conversation_id`. Mashy attributes the new finding to the caller
+or the source named in the question. If the service cannot produce a
+structured handoff, the caller receives a partial result and any available
+answer.
+
 ## Ask for a project report
 
 For a project catch-up, a decision's follow-through, recurring failures, or
