@@ -9,8 +9,10 @@ afterEach(() => {
 
 function conversation() {
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
-  install(() =>
-    Promise.resolve(
+  const requests: unknown[] = [];
+  install((_path, init) => {
+    requests.push(JSON.parse(String(init.body)));
+    return Promise.resolve(
       new Response(
         new ReadableStream<Uint8Array>({
           start(value) {
@@ -18,9 +20,10 @@ function conversation() {
           },
         }),
       ),
-    ),
-  );
+    );
+  });
   return {
+    requests,
     send(event: unknown) {
       controller?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
     },
@@ -59,5 +62,36 @@ describe("Mashy's direct tool conversation", () => {
     expect(mashy.phase).toBe("idle");
     expect(mashy.turns).toHaveLength(1);
     expect(mashy.note?.kind).toBe(ending === "stop" ? "stopped" : "error");
+  });
+
+  it("keeps the previous chat for follow-ups taken off its page", async () => {
+    const wire = conversation();
+    const chat = { id: "ports", title: "Port choice" };
+    const first = mashy.ask("Why did we choose this port?", chat);
+    wire.send({ type: "done", partial: false });
+    await first;
+    const follow = mashy.ask("What happened after that?", undefined);
+    wire.send({ type: "done", partial: false });
+    await follow;
+    expect(wire.requests[1]).toMatchObject({ open_chat: chat });
+    mashy.clear();
+    expect(mashy.contextFor()).toBeUndefined();
+  });
+
+  it("retries with the original passage and its source chat", async () => {
+    const wire = conversation();
+    const chat = { id: "ports", title: "Port choice" };
+    mashy.about("The original words", chat);
+    const first = mashy.ask("Why did we choose this?", { id: "other-screen" });
+    wire.send({ type: "failed", reason: "failed", message: "Could not finish." });
+    await first;
+    mashy.about("A new selection", { id: "new-screen" });
+    const retry = mashy.retry();
+    wire.send({ type: "done", partial: false });
+    await retry;
+    expect(wire.requests[1]).toMatchObject({
+      open_chat: chat,
+      passage: "The original words",
+    });
   });
 });

@@ -4,10 +4,13 @@ use axum::{
     http::{HeaderMap, StatusCode},
     routing::post,
 };
+use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 const MODEL: &str = "fixture/model";
+
+mod replay;
 
 fn sse(delta: &Value, finish: &str) -> String {
     format!(
@@ -29,6 +32,21 @@ async fn ask(
     seeded: bool,
     provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
 ) -> (Vec<Event>, Vec<Value>) {
+    let (events, requests, _) = ask_timed("How do I look up a chat?", seeded, provider).await;
+    (events, requests)
+}
+
+#[derive(Debug)]
+struct Timing {
+    first_answer_ms: Option<u128>,
+    total_ms: u128,
+}
+
+async fn ask_timed(
+    question: &str,
+    seeded: bool,
+    provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
+) -> (Vec<Event>, Vec<Value>, Timing) {
     let messages = Arc::new(Mutex::new(Vec::new()));
     let captured = messages.clone();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -70,28 +88,64 @@ async fn ask(
             }
         })).unwrap()).await.unwrap();
     }
+    let started = std::time::Instant::now();
     let response = crate::test_support::client()
         .post(format!("{}/v1/assistant/ask", service.url))
         .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
         .header("x-mash-group", &service.identity.group_id)
         .header("x-mash-node", &service.identity.node_id)
-        .json(&json!({"ask":{"messages":[{"role":"user","content":"How do I look up a chat?"}]}}))
+        .json(&json!({"ask":{"utc_offset":0,"messages":[{"role":"user","content":question}]}}))
         .send()
         .await
         .unwrap();
-    let status = response.status();
-    let body = response.text().await.unwrap();
+    if response.status() != StatusCode::OK {
+        let status = response.status();
+        panic!("{status}: {}", response.text().await.unwrap());
+    }
+    let (events, timing) = timed_events(response, started).await;
     // This fixture owns a disposable database and never creates search views.
     drop(service);
     server.abort();
-    assert_eq!(status, StatusCode::OK, "{body}");
-    let events = body
-        .lines()
-        .filter_map(|line| line.strip_prefix("data:"))
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
     let requests = std::mem::take(&mut *messages.lock().unwrap());
-    (events, requests)
+    (events, requests, timing)
+}
+
+async fn timed_events(
+    response: reqwest::Response,
+    started: std::time::Instant,
+) -> (Vec<Event>, Timing) {
+    let mut stream = response.bytes_stream();
+    let mut partial = Vec::new();
+    let mut events = Vec::new();
+    let mut first_answer_ms = None;
+    while let Some(bytes) = stream.next().await {
+        partial.extend_from_slice(&bytes.unwrap());
+        let Some(last) = partial.iter().rposition(|byte| *byte == b'\n') else {
+            continue;
+        };
+        for line in partial[..=last].split(|byte| *byte == b'\n') {
+            let Some(data) = line.strip_prefix(b"data:") else {
+                continue;
+            };
+            let event: Event = serde_json::from_slice(data).unwrap();
+            match &event {
+                Event::Searching => first_answer_ms = None,
+                Event::Text { delta } if !delta.trim().is_empty() && first_answer_ms.is_none() => {
+                    first_answer_ms = Some(started.elapsed().as_millis());
+                }
+                _ => {}
+            }
+            events.push(event);
+        }
+        partial.drain(..=last);
+    }
+    (
+        events,
+        Timing {
+            first_answer_ms,
+            total_ms: started.elapsed().as_millis(),
+        },
+    )
 }
 
 fn chat() -> mash_ingest::Chat {
@@ -120,11 +174,11 @@ fn chat() -> mash_ingest::Chat {
         origin: mash_ingest::subagent::Origin::default(),
         title_origin: None,
         timestamp_origins: None,
-        project: None,
-        repository: None,
+        project: Some("/work/atlas".into()),
+        repository: Some("https://github.com/example/atlas".into()),
         title: Some("Chat from canonical history".into()),
-        created_at: None,
-        updated_at: None,
+        created_at: Some(1_000),
+        updated_at: Some(1_300),
         messages: vec![
             message(
                 "fixture-message",

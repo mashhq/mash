@@ -35,6 +35,9 @@ last week, Mashy looks at messages from that period. If it reads only part
 of a long chat, check what the answer covers and ask a narrower question
 to go further.
 
+Include a project in the question to narrow a search or activity report.
+Try “What did I work on in Atlas last week?”
+
 Choose a suggested follow-up or type your own. Use **Stop** to end an answer
 in progress. On a wide screen, drag the top bar to move the panel and
 double-click the bar to reset its position. On a phone, the panel fills the
@@ -86,8 +89,10 @@ the chat changes those chapters. Without annotation, Summarize isn't offered.
 Select text in a transcript and choose **Ask Mashy**. The selection appears
 under **About this passage**. Try “Was this changed later?”
 
-The passage goes with each question while it’s pinned. Use **Remove** beside
-the passage to ask about something else.
+The passage and the chat it came from go with each question while the
+passage is pinned. Use **Remove** beside it to ask about something else.
+When you leave a transcript, follow-up questions can still use the last
+chat you asked about. Start a new Mashy conversation to clear that context.
 
 ## Set up Mashy
 

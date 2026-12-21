@@ -255,6 +255,23 @@ The Qdrant tests verify canonical commits before replay, vector reuse, stale
 certificates and recovery after interruption. Public CLI/MCP and real HTTP
 fixtures add authentication, process lifecycle and user-entry-point assertions.
 
+### Replay Mashy's history questions
+
+With the disposable PostgreSQL history and restricted analytical reader
+configured, run the focused replay.
+
+```sh
+just test mash-server --features test-support --lib -E 'test(mashy_history_replay)' --success-output immediate
+```
+
+The fixture uses the real assistant HTTP stream, canonical history and
+authorized lookups with a scripted local model. It checks which evidence
+reaches the model, whether an empty scope stays empty, and which citations
+survive in the answer. Each case prints its tool, expected evidence count,
+model turns, time to the first final answer text, and total time. Those
+timings include Mash's retrieval and streaming overhead. A scripted model
+does not measure model quality or provider latency.
+
 ### The service without containers
 
 `tools/native-service-check.sh` is the end-to-end check of the native

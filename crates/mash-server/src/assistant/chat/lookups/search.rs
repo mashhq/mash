@@ -17,6 +17,7 @@ pub(super) async fn run(
     let input: Search = parse(arguments)?;
     let period = reader.period(input.from.as_deref(), input.to.as_deref())?;
     let chat = given(input.in_chat);
+    let project = given(input.project);
     let role = input.by.map(|by| match by {
         Speaker::Reader => Role::User,
         Speaker::Agent => Role::Assistant,
@@ -24,6 +25,7 @@ pub(super) async fn run(
     let messages = chat.is_some() || role.is_some();
     let filters = [
         chat.map(|value| Filter::Chat(vec![value])),
+        project.map(|value| Filter::InProject(vec![value])),
         role.map(|value| Filter::Role(vec![value])),
         period.after.map(Filter::After),
         period.before.map(Filter::Before),

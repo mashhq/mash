@@ -56,7 +56,8 @@ class Conversation {
     return asked === this.passage ? "" : this.passage;
   }
   private controller: AbortController | undefined;
-  private context: OpenChat | undefined;
+  private context = $state<OpenChat | undefined>(undefined);
+  private passageChat = $state<OpenChat | undefined>(undefined);
 
   get busy(): boolean {
     return this.phase !== "idle";
@@ -65,6 +66,11 @@ class Conversation {
   toggle(open = !this.open): void {
     this.open = open;
     if (open) this.unread = false;
+  }
+
+  /** The selected passage or current chat, with the last chat as a fallback. */
+  contextFor(openChat?: OpenChat): OpenChat | undefined {
+    return (this.passage ? this.passageChat : undefined) ?? openChat ?? this.context;
   }
 
   /** Asks `question`, with the chat on screen if there is one. */
@@ -77,7 +83,7 @@ class Conversation {
       ...kept,
       { role: "user", content: text, ...(this.passage ? { passage: this.passage } : {}) },
     ];
-    this.context = openChat;
+    this.context = this.contextFor(openChat);
     await this.answerLast();
   }
 
@@ -115,8 +121,10 @@ class Conversation {
     this.phase = "searching";
     const controller = new AbortController();
     this.controller = controller;
+    const passage = this.turns.at(-1)?.passage;
     let finished = false;
     const heard = (event: AssistantEvent): void => {
+      if (this.controller !== controller) return;
       if (event.type === "searching") {
         // Words that came before a lookup were the model's notes to itself.
         this.phase = "searching";
@@ -149,8 +157,8 @@ class Conversation {
         role: turn.role,
         content: turn.role === "assistant" ? answer(turn.content).body : turn.content,
       }));
-      await ask(said, this.context, controller.signal, heard, this.passage);
-      if (!finished && !this.note)
+      await ask(said, this.context, controller.signal, heard, passage);
+      if (this.controller === controller && !finished && !this.note)
         this.note = {
           kind: "error",
           title: "The answer was cut short",
@@ -158,6 +166,7 @@ class Conversation {
           retry: true,
         };
     } catch (error) {
+      if (this.controller !== controller) return;
       if (controller.signal.aborted)
         this.note = { kind: "stopped", title: "Stopped", text: "", retry: true };
       else
@@ -172,14 +181,16 @@ class Conversation {
           retry: true,
         };
     } finally {
-      // Whatever was written is kept, including an answer the reader stopped.
-      if (this.answer) {
-        this.turns = [...this.turns, { role: "assistant", content: this.answer }];
-        if (!this.open) this.unread = true;
+      if (this.controller === controller) {
+        // Whatever was written is kept, including an answer the reader stopped.
+        if (this.answer) {
+          this.turns = [...this.turns, { role: "assistant", content: this.answer }];
+          if (!this.open) this.unread = true;
+        }
+        this.answer = "";
+        this.phase = "idle";
+        this.controller = undefined;
       }
-      this.answer = "";
-      this.phase = "idle";
-      this.controller = undefined;
     }
   }
 
@@ -189,14 +200,20 @@ class Conversation {
 
   clear(): void {
     this.stop();
+    this.controller = undefined;
+    this.answer = "";
+    this.phase = "idle";
     this.turns = [];
     this.note = null;
     this.passage = "";
+    this.context = undefined;
+    this.passageChat = undefined;
   }
 
   /** Opens Mashy on a passage the reader selected. */
-  about(passage: string): void {
+  about(passage: string, openChat?: OpenChat): void {
     this.passage = passage.trim();
+    this.passageChat = openChat;
     this.toggle(true);
   }
 }
