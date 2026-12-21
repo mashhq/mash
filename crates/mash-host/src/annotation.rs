@@ -11,7 +11,7 @@
 //! directory; a service in containers is given the key as
 //! `MASH_ANNOTATION_KEY` from its private settings file, never from its image.
 use super::GROUP;
-use crate::config::Assistant;
+use crate::{AppError, config::Assistant};
 
 /// The variable the server in containers reads the model service's key from.
 pub(super) const CONTAINER_KEY: &str = "MASH_ANNOTATION_KEY";
@@ -50,7 +50,8 @@ impl NodeAssistant {
 
     /// The server's `[assistant]` table, and its `[annotation]` table when
     /// the node opted in, each with the key read from `token_env`.
-    pub(super) fn table(&self, token_env: &str) -> String {
+    pub(super) fn table(&self, token_env: &str) -> Result<String, AppError> {
+        use std::fmt::Write as _;
         let assistant = &self.assistant;
         let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
         let effort = assistant
@@ -71,17 +72,24 @@ impl NodeAssistant {
             .map_or_else(String::new, |model| {
                 format!("reflection_model = {}\n", text(model))
             });
-        let gateway = format!(
+        let mut gateway = format!(
             "\n[assistant]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{reflection}reflection_max_tokens = {}\n{effort}\n[assistant.groups.{GROUP}]\n",
             text(&assistant.base_url),
             text(token_env),
             text(&assistant.model),
             assistant.reflection_max_tokens(),
         );
-        if !assistant.annotate {
-            return gateway;
+        if !assistant.tool_sets.is_empty() {
+            let tool_sets = toml::Value::try_from(&assistant.tool_sets).map_err(|error| {
+                AppError::configuration(format!("encode Mashy tool sets: {error}"))
+            })?;
+            writeln!(gateway, "tool_sets = {tool_sets}")
+                .map_err(|error| AppError::internal(error.to_string()))?;
         }
-        format!("{gateway}{}", self.annotation(token_env))
+        if assistant.annotate {
+            gateway.push_str(&self.annotation(token_env));
+        }
+        Ok(gateway)
     }
 
     /// The `[annotation]` table, with the key read from `token_env`, and
@@ -127,12 +135,12 @@ impl NodeAssistant {
     /// The tables a service without containers is configured with: the key
     /// from the node's own variable.
     #[cfg(unix)]
-    pub(super) fn native_table(&self) -> String {
-        format!(
+    pub(super) fn native_table(&self) -> Result<String, AppError> {
+        Ok(format!(
             "{}{}",
-            self.table(&self.assistant.token_env),
+            self.table(&self.assistant.token_env)?,
             self.decisions_table(None)
-        )
+        ))
     }
 
     fn decisions_table(&self, token_env: Option<&str>) -> String {
@@ -169,8 +177,13 @@ pub(super) fn kept(path: &std::path::Path, wanted: Option<&NodeAssistant>) -> bo
     let Ok(configuration) = std::fs::read_to_string(path) else {
         return false;
     };
-    let wanted = wanted.map_or_else(String::new, NodeAssistant::native_table);
-    written(&configuration).is_some_and(|tables| written(&wanted) == Some(tables))
+    let wanted = wanted
+        .map(NodeAssistant::native_table)
+        .transpose()
+        .map(Option::unwrap_or_default);
+    wanted.is_ok_and(|wanted| {
+        written(&configuration).is_some_and(|tables| written(&wanted) == Some(tables))
+    })
 }
 
 /// Changes whenever the Compose stack's `server.toml` does: the server's
@@ -182,12 +195,15 @@ pub(super) const CONTAINER_REVISION: &str = "MASH_SERVER_REVISION";
 /// the node's assistant's tables when it has one; and the lines of the
 /// stack's private settings that go with it: the file's revision, and the
 /// key the server reads, when Mash's own configuration finds one.
-pub(super) fn compose_files(base: &str, assistant: Option<&NodeAssistant>) -> (String, String) {
+pub(super) fn compose_files(
+    base: &str,
+    assistant: Option<&NodeAssistant>,
+) -> Result<(String, String), AppError> {
     use std::fmt::Write as _;
     let server = match assistant {
         Some(assistant) => format!(
             "{base}{}{}",
-            assistant.table(CONTAINER_KEY),
+            assistant.table(CONTAINER_KEY)?,
             assistant.decisions_table(Some(CONTAINER_DECISIONS_KEY))
         ),
         None => base.to_owned(),
@@ -204,7 +220,7 @@ pub(super) fn compose_files(base: &str, assistant: Option<&NodeAssistant>) -> (S
     {
         let _ = writeln!(settings, "{CONTAINER_DECISIONS_KEY}={key}");
     }
-    (server, settings)
+    Ok((server, settings))
 }
 
 #[cfg(all(test, unix))]

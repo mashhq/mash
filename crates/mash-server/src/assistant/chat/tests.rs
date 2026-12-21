@@ -28,6 +28,7 @@ use std::sync::{Arc, Mutex};
 
 const MODEL: &str = "fixture/model";
 
+mod caller_tools;
 mod handoff;
 mod project_tools;
 mod replay;
@@ -82,6 +83,16 @@ async fn ask_messages(
     seeded: bool,
     provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
 ) -> (Vec<Event>, Vec<Value>, Timing) {
+    ask_request(turns, handoff, seeded, None, provider).await
+}
+
+async fn ask_request(
+    turns: Value,
+    handoff: bool,
+    seeded: bool,
+    caller: Option<Value>,
+    provider: impl Fn(usize, &Value) -> (StatusCode, String) + Clone + Send + Sync + 'static,
+) -> (Vec<Event>, Vec<Value>, Timing) {
     let messages = Arc::new(Mutex::new(Vec::new()));
     let captured = messages.clone();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -124,19 +135,24 @@ async fn ask_messages(
         })).unwrap()).await.unwrap();
     }
     let started = std::time::Instant::now();
+    let question = json!({"ask":{"utc_offset":0,"messages":turns}});
+    let (path, body) = if let Some(caller) = caller {
+        (
+            "ask-with-tools",
+            json!({"question":question,"caller":caller}),
+        )
+    } else {
+        ("ask", question)
+    };
     let mut request = crate::test_support::client()
-        .post(format!("{}/v1/assistant/ask", service.url))
+        .post(format!("{}/v1/assistant/{path}", service.url))
         .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
         .header("x-mash-group", &service.identity.group_id)
         .header("x-mash-node", &service.identity.node_id);
     if handoff {
         request = request.header(super::HANDOFF_HEADER, "1");
     }
-    let response = request
-        .json(&json!({"ask":{"utc_offset":0,"messages":turns}}))
-        .send()
-        .await
-        .unwrap();
+    let response = request.json(&body).send().await.unwrap();
     if response.status() != StatusCode::OK {
         let status = response.status();
         panic!("{status}: {}", response.text().await.unwrap());

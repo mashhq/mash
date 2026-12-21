@@ -106,6 +106,13 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024)),
         )
         .api_route(
+            "/v1/assistant/ask-with-tools",
+            post_with(super::assistant::chat::ask_with_tools, |operation| {
+                operation.input::<Json<mash_protocol::shared::protocol::assistant::ToolQuestion>>()
+            })
+            .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024)),
+        )
+        .api_route(
             "/v1/assistant/{dialect}/models",
             get(super::assistant::models),
         )

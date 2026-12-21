@@ -29,17 +29,39 @@ fn assisting() -> Option<NodeAssistant> {
 }
 
 #[test]
+fn node_tool_sets_survive_native_and_compose_configuration() {
+    let assistant: crate::config::Assistant = toml::from_str(
+        "base_url='https://models.example.com/v1'\ntoken_env='HOME'\nmodel='example/chat'\n\
+         [[tool_sets.releases]]\nname='release_status'\ndescription='Read the release manifest.'\n\
+         input_schema={type='object',properties={tag={type='string'}}}\n",
+    )
+    .unwrap();
+    assistant.validate().unwrap();
+    let expected = assistant.tool_sets.clone();
+    let node = NodeAssistant::from_assistant(assistant);
+    for generated in [
+        node.native_table().unwrap(),
+        node.table(CONTAINER_KEY).unwrap(),
+    ] {
+        let document: toml::Table = toml::from_str(&generated).unwrap();
+        let service: mash_protocol::shared::server::configuration::Assistant =
+            document["assistant"].clone().try_into().unwrap();
+        assert_eq!(*service.group(super::GROUP).unwrap().tool_sets, expected);
+    }
+}
+
+#[test]
 fn decisions_are_configured_for_the_same_group_in_native_and_compose() {
     let mut node = assisting().unwrap();
     node.decisions = Some(toml::from_str(
         "service = 'typesafe'\nmodel = 'fixture/scorer'\ntoken_env = 'MASH_TEST_DECISIONS_KEY'\nmax_prompts_per_month = 123\n",
     ).unwrap());
     for (table, env) in [
-        (node.native_table(), "MASH_TEST_DECISIONS_KEY"),
+        (node.native_table().unwrap(), "MASH_TEST_DECISIONS_KEY"),
         (
             format!(
                 "{}{}",
-                node.table(CONTAINER_KEY),
+                node.table(CONTAINER_KEY).unwrap(),
                 node.decisions_table(Some(super::CONTAINER_DECISIONS_KEY))
             ),
             super::CONTAINER_DECISIONS_KEY,
@@ -139,8 +161,8 @@ fn background_annotation_reaches_both_runtimes_with_its_limits() {
     )
     .unwrap();
     let annotating = NodeAssistant::from_assistant(assistant);
-    let (server, _) = super::compose_files("version = 1\n", Some(&annotating));
-    let native = annotating.native_table();
+    let (server, _) = super::compose_files("version = 1\n", Some(&annotating)).unwrap();
+    let native = annotating.native_table().unwrap();
     for table in [server.trim_start_matches("version = 1\n"), native.as_str()] {
         let configured: toml::Table = table.parse().unwrap();
         let annotation: crate::shared::server::configuration::Annotation =
@@ -157,7 +179,7 @@ fn background_annotation_reaches_both_runtimes_with_its_limits() {
     }
     // Without it, neither runtime's table has a background table.
     let plain = annotating_without_background();
-    assert!(!plain.native_table().contains("background"));
+    assert!(!plain.native_table().unwrap().contains("background"));
 }
 
 fn annotating_without_background() -> NodeAssistant {
@@ -207,6 +229,7 @@ fn annotation_reasons_only_when_the_node_asks_for_it() {
         .unwrap();
         let configured: toml::Table = NodeAssistant::from_assistant(assistant)
             .native_table()
+            .unwrap()
             .parse()
             .unwrap();
         let annotation: crate::shared::server::configuration::Annotation =

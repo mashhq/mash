@@ -303,7 +303,7 @@ fn the_server_annotates_alike_in_containers_and_natively() {
         .parse()
         .unwrap();
     let (compose, settings) =
-        super::super::super::annotation::compose_files(SERVER_TOML, Some(&annotating));
+        super::super::super::annotation::compose_files(SERVER_TOML, Some(&annotating)).unwrap();
     let compose: toml::Table = compose.parse().unwrap();
     // The same table, but for the variable the key is read from: the
     // container is given it under its own name.
@@ -318,7 +318,8 @@ fn the_server_annotates_alike_in_containers_and_natively() {
     // The variable it names is one the server's container is given, and the
     // settings name the file's revision, which changes with it.
     assert!(environment("mash").contains_key("MASH_ANNOTATION_KEY"));
-    let (plain, plain_settings) = super::super::super::annotation::compose_files(SERVER_TOML, None);
+    let (plain, plain_settings) =
+        super::super::super::annotation::compose_files(SERVER_TOML, None).unwrap();
     assert_eq!(plain, SERVER_TOML);
     assert_ne!(settings.lines().next(), plain_settings.lines().next());
     assert!(plain_settings.starts_with("MASH_SERVER_REVISION="));

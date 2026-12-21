@@ -3731,6 +3731,31 @@
         ],
         "type": "object"
       },
+      "CallerToolRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "id": {
+            "description": "Unique within the returned batch.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "arguments"
+        ],
+        "type": "object"
+      },
       "Catalog": {
         "additionalProperties": false,
         "properties": {
@@ -8414,6 +8439,26 @@
             "required": [
               "type",
               "gaps"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A pause for the calling agent to run its own tools.",
+            "properties": {
+              "requests": {
+                "items": {
+                  "$ref": "#/components/schemas/CallerToolRequest"
+                },
+                "type": "array"
+              },
+              "type": {
+                "const": "caller_tools",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "requests"
             ],
             "type": "object"
           },

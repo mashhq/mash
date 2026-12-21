@@ -15,13 +15,14 @@ use futures_util::StreamExt;
 use mash_llm::{Call, Completion, Function, Message, Tool};
 use mash_protocol::shared::protocol::assistant::{
     ANSWER_DEADLINE, CONVERSATION_HEADER, Dialect, Event, FINISH_HANDOFF, HANDOFF_HEADER, Question,
-    Reason, validate_conversation_id,
+    Reason, ToolQuestion, caller_tools::CallerTools, validate_conversation_id,
 };
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::sync::{Semaphore, mpsc};
 
 mod answer;
+mod caller_tools;
 mod docs;
 mod handoff;
 mod links;
@@ -57,7 +58,29 @@ pub(crate) async fn ask(
     headers: HeaderMap,
     input: Result<Json<Question>, JsonRejection>,
 ) -> Result<Response, ApiError> {
-    let question = crate::json(input)?;
+    begin(app, identity, asking, &headers, crate::json(input)?, None)
+}
+
+pub(crate) async fn ask_with_tools(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    asking: Asking,
+    headers: HeaderMap,
+    input: Result<Json<ToolQuestion>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let ToolQuestion { question, caller } = crate::json(input)?;
+    caller.validate()?;
+    begin(app, identity, asking, &headers, question, Some(caller))
+}
+
+fn begin(
+    app: App,
+    identity: Identity,
+    asking: Asking,
+    headers: &HeaderMap,
+    question: Question,
+    mut caller: Option<CallerTools>,
+) -> Result<Response, ApiError> {
     question.ask.validate()?;
     if question.local.agents.len() > 20 {
         return Err(AppError::usage("too many machine status entries").into());
@@ -66,6 +89,16 @@ pub(crate) async fn ask(
         .assistant
         .service(&identity.group_id)
         .map_err(|error| ApiError(StatusCode::CONFLICT, error))?;
+    if let Some(caller) = &mut caller
+        && let Some(name) = &caller.tool_set
+    {
+        caller.tools = service
+            .limits
+            .tool_sets
+            .get(name)
+            .ok_or_else(|| AppError::usage("unknown Mashy tool set for this group"))?
+            .clone();
+    }
     let session_id = if let Some(id) = headers.get(CONVERSATION_HEADER) {
         let id = id
             .to_str()
@@ -87,9 +120,11 @@ pub(crate) async fn ask(
         asking,
         service,
         session_id,
-        handoff: headers
-            .get(HANDOFF_HEADER)
-            .is_some_and(|value| value == "1"),
+        handoff: caller.is_some()
+            || headers
+                .get(HANDOFF_HEADER)
+                .is_some_and(|value| value == "1"),
+        caller,
     };
     let stream = answer::answer(context, question, permit).map(|event| {
         let event = axum::response::sse::Event::default()
@@ -109,6 +144,7 @@ struct Context {
     service: Service,
     session_id: Option<String>,
     handoff: bool,
+    caller: Option<CallerTools>,
 }
 
 impl Context {
@@ -148,8 +184,12 @@ async fn converse(
 ) -> Result<bool, Stop> {
     let Question { ask, local } = question;
     let mut tools = lookups::tools();
+    let offered = context
+        .caller
+        .as_ref()
+        .map_or(&[][..], |caller| caller.tools.as_slice());
     if context.handoff {
-        tools.push(handoff::tool());
+        tools.push(handoff::tool(offered));
     }
     let mut reader = Reader::new(
         ask.utc_offset.unwrap_or(0),
@@ -164,6 +204,9 @@ async fn converse(
         reader.saw_chat(node, &chat.id);
     }
     let mut messages = prompt::messages(&ask, &reader, context.handoff);
+    if let Some(caller) = &context.caller {
+        caller_tools::add_context(&mut messages, caller);
+    }
     let mut lookups = 0;
     let mut refused = false;
     let mut seen_calls = std::collections::BTreeSet::new();
@@ -174,7 +217,7 @@ async fn converse(
             && let [call] = reply.tool_calls.as_slice()
             && call.function.name == FINISH_HANDOFF
         {
-            handoff::send(&call.function.arguments, &reader, events).await?;
+            handoff::send(&call.function.arguments, &reader, offered, events).await?;
             return Ok(refused);
         }
         let exhausted = lookups >= MAX_LOOKUPS;

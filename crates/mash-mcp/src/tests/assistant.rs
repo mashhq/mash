@@ -1,6 +1,6 @@
 use super::*;
 use axum::{Json, Router, http::HeaderMap, routing::post};
-use mash_app::shared::protocol::assistant::Ask;
+use mash_app::shared::protocol::assistant::{Ask, caller_tools::CallerTools};
 
 #[tokio::test]
 async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_answer() {
@@ -35,10 +35,17 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
     ]}))
     .unwrap();
     let mut lookups = 0;
-    let answer = core::assistant::ask(&fixture.mash.paths, ask, Some("follow-up-1"), true, || {
-        lookups += 1;
-        std::future::ready(())
-    })
+    let answer = core::assistant::ask(
+        &fixture.mash.paths,
+        ask,
+        Some("follow-up-1"),
+        true,
+        CallerTools::default(),
+        || {
+            lookups += 1;
+            std::future::ready(())
+        },
+    )
     .await
     .unwrap();
     assert_eq!(lookups, 1);
@@ -57,5 +64,57 @@ async fn mashy_follow_up_uses_authenticated_service_and_collects_only_the_final_
     assert_eq!(
         result["handoff"]["gaps"],
         json!([{"kind":"clarification", "question":"Which release?", "why":"Several releases used this port."}])
+    );
+}
+
+#[tokio::test]
+async fn mashy_returns_caller_tool_requests_without_executing_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let router = Router::new().route(
+        "/v1/assistant/ask-with-tools",
+        post(|headers: HeaderMap, Json(body): Json<serde_json::Value>| async move {
+            assert_eq!(headers["x-mash-assistant-conversation"], "release-1");
+            assert_eq!(body["caller"]["tools"][0]["name"], "release_status");
+            assert_eq!(body["question"]["ask"]["messages"][0]["content"], "Did it ship?");
+            (
+                [("content-type", "text/event-stream")],
+                concat!(
+                    "data: {\"type\":\"text\",\"delta\":\"I found the decision.\"}\n\n",
+                    "data: {\"type\":\"caller_tools\",\"requests\":[{\"id\":1,\"name\":\"release_status\",\"arguments\":{\"tag\":\"v2.4\"}}]}\n\n",
+                    "data: {\"type\":\"done\",\"partial\":false}\n\n",
+                ),
+            )
+        }),
+    );
+    let fixture = service::Fixture::start(dir.path(), router, "").await;
+    let ask = serde_json::from_value(json!({
+        "open_chat": null, "messages":[{"role":"user","content":"Did it ship?"}]
+    }))
+    .unwrap();
+    let caller = serde_json::from_value(json!({"tools":[{
+        "name":"release_status",
+        "description":"Read the release manifest.",
+        "input_schema":{"type":"object","properties":{"tag":{"type":"string"}}}
+    }]}))
+    .unwrap();
+    let answer = core::assistant::ask(
+        &fixture.mash.paths,
+        ask,
+        Some("release-1"),
+        false,
+        caller,
+        || std::future::ready(()),
+    )
+    .await
+    .unwrap();
+    let result = crate::assistant::result(&answer)
+        .structured_content
+        .unwrap();
+    assert_eq!(result["outcome"]["status"], "needs_tools");
+    assert_eq!(
+        result["tool_requests"],
+        json!([{
+            "id":1, "name":"release_status", "arguments":{"tag":"v2.4"}
+        }])
     );
 }

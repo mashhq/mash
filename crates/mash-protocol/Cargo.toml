@@ -27,7 +27,7 @@ blake3 = "1.8.5"
 minisign-verify = "0.3.0"
 jiff = { version = "1.0.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 base64 = "0.22.1"
-serde = { version = "1.0.228", features = ["derive"] }
+serde = { version = "1.0.228", features = ["derive", "rc"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"
 sqlparser = { version = "0.64", features = ["visitor"] }

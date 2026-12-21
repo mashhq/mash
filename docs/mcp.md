@@ -98,6 +98,46 @@ or the source named in the question. If the service cannot produce a
 structured handoff, the caller receives a partial result and any available
 answer.
 
+### Give Mashy a tool the caller can run
+
+Register a named tool set once in your [Mash configuration](configuration.md#register-mashy-tool-sets).
+Select it in `ask_mashy` with `"tool_set": "releases"`. You can also supply
+an inline `tools` list for a single question. Each definition names the
+tool, describes the read-only evidence it returns, and supplies an object
+JSON Schema as `input_schema`. Supply a tool set or inline tools.
+
+If Mashy needs outside evidence, it returns `outcome.status: "needs_tools"`
+and up to four `tool_requests`, each with `id`, `name`, and `arguments`.
+The calling agent checks the arguments against its tool's schema and decides
+whether it is authorized to run the request. Mashy only proposes the call.
+Supply the outcome in `tool_results` on your next question, with prior
+`messages` and the same `conversation_id`. Omit the tool set on the
+follow-up when you want a final answer using the evidence on hand.
+
+```json
+{
+  "question": "Did the port change ship?",
+  "conversation_id": "router-port-review",
+  "messages": [
+    {"role": "user", "content": "Did the port change ship?"},
+    {"role": "assistant", "content": "I found the decision and need the release manifest."}
+  ],
+  "tool_results": [
+    {
+      "id": 1,
+      "name": "release_status",
+      "status": "ok",
+      "content": "The Atlas v2.4 release manifest lists PR #42."
+    }
+  ]
+}
+```
+
+Use `error` or `declined` when a lookup fails or you skip it. Send only
+relevant evidence you can share with the configured model provider.
+The caller owns the conversation and the tool credentials. Update both the
+Mash MCP server and the Mash service to use caller tools.
+
 ## Ask for a project report
 
 For a project catch-up, a decision's follow-through, recurring failures, or

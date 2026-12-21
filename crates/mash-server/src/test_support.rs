@@ -98,8 +98,14 @@ impl Service {
     #[cfg(test)]
     fn test_assistant(group: &str, base_url: &str) -> crate::assistant::Gateway {
         let configuration: configuration::Assistant = toml::from_str(&format!(
-            "base_url={base_url:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\n[groups.{group:?}]\n"
-        )).unwrap();
+            "base_url={base_url:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\n\
+             [[groups.{group:?}.tool_sets.releases]]\nname='release_status'\n\
+             description='Read the release manifest.'\n\
+             input_schema={{type='object',properties={{tag={{type='string'}}}},required=['tag']}}\n\
+             [[groups.other.tool_sets.private]]\nname='internal_release'\n\
+             description='Read another group’s release manifest.'\ninput_schema={{type='object'}}\n"
+        ))
+        .unwrap();
         crate::assistant::Gateway::with_token(configuration, "fixture-assistant-key")
     }
 

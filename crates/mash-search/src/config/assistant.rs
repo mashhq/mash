@@ -5,6 +5,7 @@
 //! and the dashboard asks the service, sending only the machine's credential.
 //! Here `enabled` still switches Mashy off for this machine.
 use crate::AppError;
+use mash_model::assistant_tools::{ToolSets, validate_sets};
 use serde::{Deserialize, Serialize};
 
 /// Any service that speaks the `OpenAI` chat-completions format: a provider's
@@ -50,6 +51,9 @@ pub struct Assistant {
     /// quiet, within these limits; needs `annotate`. Off when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<Background>,
+    /// Named read-only tool descriptors reused by callers of the local service.
+    #[serde(default, skip_serializing_if = "ToolSets::is_empty")]
+    pub tool_sets: ToolSets,
 }
 
 /// Background annotation's opt-in: the spend limits it never passes and
@@ -148,6 +152,7 @@ const fn on() -> bool {
 
 impl Assistant {
     pub fn validate(&self) -> Result<(), AppError> {
+        validate_sets(&self.tool_sets)?;
         super::embeddings::validate_service(&self.base_url, &self.token_env, "assistant")?;
         if !(1..=100_000).contains(&self.reflection_max_tokens()) {
             return Err(AppError::configuration(
@@ -237,6 +242,7 @@ mod tests {
             annotate: false,
             annotation_reasoning_effort: None,
             background: None,
+            tool_sets: super::ToolSets::new(),
         }
     }
 

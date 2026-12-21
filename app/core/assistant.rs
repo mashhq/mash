@@ -68,6 +68,7 @@ fn offered(
         annotate: false,
         annotation_reasoning_effort: None,
         background: None,
+        tool_sets: mash_model::assistant_tools::ToolSets::new(),
     })
 }
 

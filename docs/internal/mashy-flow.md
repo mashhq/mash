@@ -32,6 +32,16 @@ conversation differently and meet at the same authenticated service route.
    same `conversation_id` for provider routing. Mash stores no conversation
    under that ID.
 
+A caller selecting a registered tool set or supplying inline caller tools uses
+the authenticated `POST /v1/assistant/ask-with-tools` route. The server resolves
+registrations within the authenticated group and includes the declarations in
+the terminal handoff schema. A request to use one ends the model turn and
+returns a typed batch to the caller. The caller owns execution and may send
+bounded results as evidence on a subsequent request. The
+[caller-tools module](../../crates/mash-server/src/assistant/chat/caller_tools.rs)
+checks requested names against that question's declarations and masks results
+before sending them to the model.
+
 For missing evidence, start with the lookup implementation and its scope.
 For an answer that ends early or a missing handoff, follow the service events
 through the dashboard relay or MCP's stream collector. The

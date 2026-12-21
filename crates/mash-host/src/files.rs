@@ -224,7 +224,7 @@ pub(super) async fn prepare(
         // and annotates when the node opted in; its configuration and
         // settings say so, and change when that does.
         let (server, annotation) =
-            super::annotation::compose_files(SERVER_TOML, annotating().as_ref());
+            super::annotation::compose_files(SERVER_TOML, annotating().as_ref())?;
         if !native {
             settings.push_str(&annotation);
         }

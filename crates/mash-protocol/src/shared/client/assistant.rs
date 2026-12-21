@@ -5,7 +5,8 @@
 //! with this machine's credential.
 use super::{Endpoint, get};
 use crate::shared::protocol::assistant::{
-    AssistantStatus, CONVERSATION_HEADER, HANDOFF_HEADER, Question, validate_conversation_id,
+    AssistantStatus, CONVERSATION_HEADER, HANDOFF_HEADER, Question, ToolQuestion,
+    validate_conversation_id,
 };
 use crate::{AppError, config::SharedConfig};
 
@@ -28,9 +29,36 @@ pub async fn ask_in_conversation(
     conversation_id: Option<&str>,
     handoff: bool,
 ) -> Result<reqwest::Response, AppError> {
+    let request = super::request(config, reqwest::Method::POST, Endpoint::AssistantAsk)?;
+    open_stream(request.json(question), conversation_id, handoff).await
+}
+
+pub async fn ask_with_tools(
+    config: &SharedConfig,
+    question: &ToolQuestion,
+    conversation_id: Option<&str>,
+) -> Result<reqwest::Response, AppError> {
+    let request = super::request(
+        config,
+        reqwest::Method::POST,
+        Endpoint::AssistantAskWithTools,
+    )?;
+    let response = open_stream(request.json(question), conversation_id, true).await?;
+    if response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(AppError::shared(
+            "this Mash service does not support caller tools; update the service",
+        ));
+    }
+    Ok(response)
+}
+
+async fn open_stream(
+    mut request: reqwest::RequestBuilder,
+    conversation_id: Option<&str>,
+    handoff: bool,
+) -> Result<reqwest::Response, AppError> {
     use tracing::Instrument;
     let span = tracing::info_span!("assistant_relay", trace_id = tracing::field::Empty);
-    let mut request = super::request(config, reqwest::Method::POST, Endpoint::AssistantAsk)?;
     if let Some(id) = conversation_id {
         validate_conversation_id(id)?;
         request = request.header(CONVERSATION_HEADER, id);
@@ -39,7 +67,6 @@ pub async fn ask_in_conversation(
         request = request.header(HANDOFF_HEADER, "1");
     }
     let response = super::correlate(request, &span)
-        .json(question)
         .send()
         .instrument(span)
         .await

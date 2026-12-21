@@ -4,6 +4,7 @@
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
 
+pub mod assistant_tools;
 pub mod attachments;
 pub mod build;
 pub mod caller;
