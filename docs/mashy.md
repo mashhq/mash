@@ -40,6 +40,18 @@ to go further.
 Include a project in the question to narrow a search or activity report.
 Try “What did I work on in Atlas last week?”
 
+For a catch-up or a standup, ask “What changed in Atlas since Friday?”
+Mashy can bring together recent conversations, saved decisions, recorded
+failures, and explicit handoffs. Ask about a particular decision to follow
+later discussion, recorded supersessions, and related repository references.
+Check the source before treating a PR mention as evidence of a release.
+
+Try “What keeps failing in our Windows CI work?” for counts and examples of
+repeated tool failures, or “Compare this month with last month” for recorded
+activity, measured sessions, and failures across two periods. Topic notes
+and measured time depend on what was recorded. Mashy includes coverage and
+links so you can check what went into the comparison.
+
 Choose a suggested follow-up or type your own. Use **Stop** to end an answer
 in progress. On a wide screen, drag the top bar to move the panel and
 double-click the bar to reset its position. On a phone, the panel fills the

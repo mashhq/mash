@@ -114,6 +114,7 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
     .into_iter()
     .chain(derived(day))
     .chain(super::advanced::tools())
+    .chain(super::project_tools::tools())
     .collect()
 }
 

@@ -285,16 +285,21 @@ async fn prefer_result_joins(
     transaction: &mut sqlx::PgConnection,
     checked: &super::sql::CheckedQuery,
 ) -> Result<(), AppError> {
-    let note_citations = ["chapter_notes", "messages", "chats"]
-        .iter()
-        .all(|table| checked.tables.contains(*table));
+    let joins_chats = checked.tables.contains("chats");
+    let note_citations = joins_chats
+        && checked.tables.contains("messages")
+        && ["chapter_notes", "annotation_facts"]
+            .iter()
+            .any(|table| checked.tables.contains(*table));
+    let project_tool_outcomes = joins_chats && checked.uses_tool_calls;
     if note_citations
+        || project_tool_outcomes
         || ["sessions", "activity_spans", "coverage"]
             .iter()
             .any(|table| checked.tables.contains(*table))
     {
         // Scoped chats are estimated at a few rows, so nested loops compare
-        // each stored session with every chat. Note/message/chat citations
+        // each stored session or tool outcome with every chat. Note citations
         // have the same underestimate: one estimated note row repeatedly
         // scans the message side (#447). Prefer a batched join within this
         // transaction's existing bounds; simple note reads retain their plan.
@@ -329,6 +334,8 @@ mod tests {
             (vec!["chapter_notes"], "on"),
             (vec!["chapter_notes", "messages"], "on"),
             (vec!["chapter_notes", "messages", "chats"], "off"),
+            (vec!["annotation_facts", "messages", "chats"], "off"),
+            (vec!["tool_calls", "chats"], "off"),
             (vec!["messages", "chats"], "on"),
             (vec!["chapter_notes", "messages", "chats"], "off"),
             (vec!["chapter_notes"], "on"),
@@ -341,7 +348,7 @@ mod tests {
                              current_setting('enable_mergejoin') AS merge_join"
                     .into(),
                 parameters: Vec::new(),
-                uses_tool_calls: false,
+                uses_tool_calls: tables.contains(&"tool_calls"),
                 ctes: std::collections::BTreeMap::new(),
                 tables: tables.into_iter().map(str::to_owned).collect(),
             };

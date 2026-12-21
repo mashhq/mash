@@ -89,6 +89,11 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 filter = 'test(=native::upgrade::tests::real::postgres_18_is_upgraded_to_19_in_place_and_survives_interruptions)'
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+[[profile.default.overrides]]
+# The manual project report benchmark seeds 12,288 canonical messages on PostgreSQL.
+filter = 'test(=assistant::chat::tests::project_tools::volume::project_tools_volume)'
+slow-timeout = { period = "60s", terminate-after = 5 }
+
 [profile.ci]
 fail-fast = false
 test-threads = "num-cpus"

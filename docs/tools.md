@@ -214,6 +214,68 @@ read tools against your own history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-project_brief">
+<summary><span class="badge">READ</span><code>project_brief</code><span class="about">Get a cited catch-up on one project across its chats: work by topic, saved decisions, recorded outcomes and failures, explicit handoffs, and annotation coverage.</span></summary>
+<ul>
+<li>Supply the project key, folder or exact display name.</li>
+<li>Defaults to the last 14 days.</li>
+<li>Uses no model.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Restrict to these authorized machines. Omit for all machines in the group.</span></div>
+<div class="param"><span class="name"><code>period</code><small>object</small></span><span class="about">The reporting period, or a recent window when omitted.</span></div>
+<div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Project key, recorded folder, or exact display name. Omit only for an all-project comparison or failure report.</span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-decision_follow_through">
+<summary><span class="badge">READ</span><code>decision_follow_through</code><span class="about">Follow a specific decision within a project.</span></summary>
+<ul>
+<li>Gives saved rationale, recorded supersessions, later dialogue and related file, commit, issue and PR observations.</li>
+<li>Uses an exact text phrase for subject and defaults to the last 90 days.</li>
+<li>A mention does not establish a merge or release.</li>
+<li>Uses no model.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>scope</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>subject</code><small>text</small><b>required</b></span><span class="about">A specific literal phrase in the decision, rationale or subject.</span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-recurring_failures">
+<summary><span class="badge">READ</span><code>recurring_failures</code><span class="about">Group observed failures by recorded tool, program, status and exit code.</span></summary>
+<ul>
+<li>Returns counts, affected chats, a representative citation and a later recorded success for the same tool and program where found in the sample chat.</li>
+<li>Missing outcomes do not establish success.</li>
+<li>Defaults to the last 30 days.</li>
+<li>Uses no model.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>scope</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>tool</code><small>text</small></span><span class="about">Optional exact name of the recorded tool or program, case insensitive.</span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-compare_periods">
+<summary><span class="badge">READ</span><code>compare_periods</code><span class="about">Compare retained work across two explicit periods.</span></summary>
+<ul>
+<li>Returns chats, messages, session activity and measured time, recorded failures, coverage and representative chats.</li>
+<li>Give nonoverlapping baseline and current periods.</li>
+<li>Optionally select a project and machines.</li>
+<li>Uses no model.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>baseline</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>current</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Restrict to these authorized machines. Omit for all machines in the group.</span></div>
+<div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Project key, recorded folder or exact display name. Omit for all projects.</span></div>
+</div>
+</details>
+
 <details class="mash-tool write" id="tool-ask_mashy">
 <summary><span class="badge">WRITE</span><code>ask_mashy</code><span class="about">Ask Mashy to gather and synthesize evidence from retained Mash history.</span></summary>
 <ul>
