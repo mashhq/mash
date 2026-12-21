@@ -130,7 +130,9 @@ pub async fn embed_texts(
         let load_ms = if loading { elapsed(load_started) } else { 0 };
         let references = input.iter().map(String::as_str).collect::<Vec<_>>();
         let embed_started = Instant::now();
-        let vectors = loaded.shared_vectors(&references)?;
+        let vectors = loaded.shared_vectors(&references).inspect_err(|_| {
+            loaded.discard_on_drop();
+        })?;
         Ok((loaded, vectors, load_ms, elapsed(embed_started)))
     })
     .await?;

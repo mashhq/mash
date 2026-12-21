@@ -96,7 +96,7 @@ async fn workload(watching: bool) {
     tokio::time::sleep(Duration::from_secs(3)).await;
     if watching {
         assert!(
-            current().unwrap().0.lock().unwrap().is_none(),
+            current().unwrap().entry.lock().unwrap().is_none(),
             "idle timer released pool"
         );
     }

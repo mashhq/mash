@@ -6,6 +6,7 @@ use crate::shared::server::Identity;
 use crate::shared::{Freshness, NodeFreshness, protocol};
 use crate::storage::Counts;
 use crate::views::qdrant::{self as qdrant_index, NodeViews};
+use mash_search::semantic::indexer::Cache as EmbeddingCache;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -69,6 +70,7 @@ pub struct Store {
     views: qdrant_index::Store,
     max_upload_bytes: u64,
     embeddings: crate::config::Embeddings,
+    embedding_cache: EmbeddingCache,
     nodes: Arc<std::sync::Mutex<HashMap<(String, String), NodeLock>>>,
     /// Serializes the short read-check-write that stamps node views. Distinct
     /// from `nodes`: certification may not run under the publication lock.
@@ -133,6 +135,7 @@ impl Store {
             views,
             max_upload_bytes,
             embeddings: crate::config::Embeddings::default(),
+            embedding_cache: EmbeddingCache::default(),
             nodes: Arc::default(),
             views_writes: Arc::default(),
             replays: Arc::default(),
@@ -165,6 +168,10 @@ impl Store {
 
     pub fn events(&self) -> &crate::shared::server::events::Hub {
         &self.events
+    }
+
+    pub fn embedding_cache(&self) -> EmbeddingCache {
+        self.embedding_cache.clone()
     }
 
     pub fn responses(&self) -> crate::redaction::Policy {
