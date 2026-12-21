@@ -9,6 +9,7 @@ mod dataset;
 pub mod declarative;
 pub mod evidence;
 pub mod graph;
+pub mod history_evidence;
 pub mod logged;
 mod schema;
 mod selection;

@@ -23,7 +23,7 @@ fn history_evidence_statements_pass_service_validation() {
         ..resume.clone()
     });
     let conversations = [Conversation::Resume(resume), current, failure]
-        .map(|request| build(request, 1_800_000_000_100).unwrap());
+        .map(|request| request.query(1_800_000_000_100, true).unwrap());
     for query in conversations
         .into_iter()
         .chain([decisions::statement(), changes::statement()])
@@ -44,11 +44,14 @@ fn replay_uses_the_caller_cutoff_and_skips_annotations_written_after_it() {
         after_ms: None,
         before_ms: Some(1_800_000_000_000),
     });
-    let query = build(request, 1_800_000_000_100).unwrap();
+    let query = request.query(1_800_000_000_100, true).unwrap();
     assert!(!query.sql.contains("annotation_facts"));
     let scope = query.selection.unwrap();
     assert_eq!(scope.end, Some(1_800_000_000_000));
-    assert_eq!(scope.start, Some(1_800_000_000_000 - FORTNIGHT_MS));
+    assert_eq!(
+        scope.start,
+        Some(1_800_000_000_000 - 14 * 24 * 60 * 60 * 1000)
+    );
     assert!(scope.exclude_subagents);
     assert_eq!(scope.projects, Some(vec!["example/repo".to_owned()]));
     assert_eq!(query.nodes, Some(vec!["desktop".to_owned()]));

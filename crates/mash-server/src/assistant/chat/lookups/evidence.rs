@@ -275,7 +275,7 @@ async fn notes(
     Ok(shown)
 }
 
-fn text<'a>(result: &ResultSet, row: &'a [Scalar], name: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(result: &ResultSet, row: &'a [Scalar], name: &str) -> Option<&'a str> {
     let index = result
         .columns
         .iter()

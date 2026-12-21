@@ -3,25 +3,8 @@
 use mash_llm::{Definition, Tool};
 use serde_json::{Value, json};
 
-/// Every lookup's name, in the order the model is offered them: the list the
-/// service's gateway holds every request to.
-pub(in crate::assistant) const NAMES: [&str; 12] = [
-    "search",
-    "chats",
-    "activity",
-    "read_chat",
-    "read_message",
-    "status",
-    "docs",
-    "memories",
-    "notes",
-    "chapter_notes",
-    "time",
-    "coverage",
-];
-
 /// One lookup the model may ask for.
-fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Tool {
+pub(super) fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Tool {
     Tool {
         r#type: "function",
         function: Definition {
@@ -128,6 +111,7 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
     ]
     .into_iter()
     .chain(derived(day))
+    .chain(super::advanced::tools())
     .collect()
 }
 

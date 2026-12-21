@@ -10,7 +10,7 @@ WITH failed_calls AS MATERIALIZED (
      LIMIT 9
 ), observed_failures AS MATERIALIZED (
     SELECT t.id, 'tool_failure'::text AS kind, t.chat_id, m.node, m.id AS message_id,
-           m.created_at AS at, m.role, left(m.content, 651) AS text, t.tool_name AS tool,
+           m.created_at AS at, m.role, CASE WHEN $include_output THEN left(m.content, 651) END AS text, t.tool_name AS tool,
            t.program, t.status, t.exit_status, t.duration_ms, t.call_message_id, t.failed_at, m.ordinal
       FROM failed_calls t
      CROSS JOIN LATERAL (

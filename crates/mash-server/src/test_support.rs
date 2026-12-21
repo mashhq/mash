@@ -64,19 +64,6 @@ impl Service {
     }
 
     #[cfg(test)]
-    pub(crate) async fn start_with_assistant(directory: &Path, base_url: &str) -> Self {
-        let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
-        Self::built(
-            directory,
-            None,
-            mash_model::redaction::Policy::ON,
-            crate::annotations::Annotations::default(),
-            Self::test_assistant(&group, base_url),
-        )
-        .await
-    }
-
-    #[cfg(test)]
     pub(crate) async fn start_analytics_with_assistant(directory: &Path, base_url: &str) -> Self {
         let identity = Identity {
             group_id: format!("mcp-{}", directory.file_name().unwrap().to_string_lossy()),

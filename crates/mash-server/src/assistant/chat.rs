@@ -113,6 +113,14 @@ async fn converse(
         ask.utc_offset.unwrap_or(0),
         context.identity.node_id.clone(),
     );
+    if let Some(chat) = &ask.open_chat {
+        let node = chat
+            .node
+            .as_deref()
+            .filter(|node| !node.is_empty())
+            .unwrap_or(&context.identity.node_id);
+        reader.saw_chat(node, &chat.id);
+    }
     let skip = ask.messages.len().saturating_sub(MAX_TURNS);
     let mut messages = vec![Message::text(
         "system",

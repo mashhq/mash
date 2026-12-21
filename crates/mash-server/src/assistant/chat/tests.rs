@@ -50,9 +50,25 @@ async fn ask(
     let server = tokio::spawn(async move { axum::serve(listener, route).await.unwrap() });
     let directory = tempfile::tempdir().unwrap();
     let service =
-        crate::test_support::Service::start_with_assistant(directory.path(), &base_url).await;
+        crate::test_support::Service::start_analytics_with_assistant(directory.path(), &base_url)
+            .await;
     if seeded {
-        service.seed(&chat()).await;
+        service.seed_history(&chat()).await;
+        service.store.history().mutate_record(&service.identity, &serde_json::from_value(json!({
+            "operation_id":"fixture-decision",
+            "change":{
+                "action":"create",
+                "scope":{"kind":"chat","id":"fixture-chat"},
+                "body":{
+                    "statement":"Use port 8080.",
+                    "rationale":"It matches the fixture router.",
+                    "review":"established",
+                    "details":{"kind":"decision","state":"accepted","decided_by":"user"},
+                    "recorded_by":"test"
+                },
+                "evidence":[{"message_id":"fixture-message","quote":"The fixture uses port 8080.","purpose":"endorsement"}]
+            }
+        })).unwrap()).await.unwrap();
     }
     let response = crate::test_support::client()
         .post(format!("{}/v1/assistant/ask", service.url))
@@ -65,7 +81,8 @@ async fn ask(
         .unwrap();
     let status = response.status();
     let body = response.text().await.unwrap();
-    service.cleanup().await;
+    // This fixture owns a disposable database and never creates search views.
+    drop(service);
     server.abort();
     assert_eq!(status, StatusCode::OK, "{body}");
     let events = body
@@ -78,6 +95,23 @@ async fn ask(
 }
 
 fn chat() -> mash_ingest::Chat {
+    use mash_model::{
+        role::Role,
+        tools::{Activity, Execution, ExecutionStatus, ToolResult},
+    };
+    let message = |id: &str, ordinal, role, content: &str, tools| mash_ingest::NormalizedMessage {
+        source: None,
+        id: id.into(),
+        ordinal,
+        context: mash_model::message_context::MessageContext::Linear,
+        role,
+        content: content.into(),
+        dialogue_text: None,
+        created_at: Some(1_000 + ordinal * 100),
+        attachments: Vec::new(),
+        tools,
+        origin: mash_model::message_origin::MessageOrigin::Person,
+    };
     mash_ingest::Chat {
         id: "fixture-chat".into(),
         provider: mash_model::provider::Provider::Codex,
@@ -91,21 +125,93 @@ fn chat() -> mash_ingest::Chat {
         title: Some("Chat from canonical history".into()),
         created_at: None,
         updated_at: None,
-        messages: vec![mash_ingest::NormalizedMessage {
-            source: None,
-            id: "fixture-message".into(),
-            ordinal: 0,
-            context: mash_model::message_context::MessageContext::Root,
-            role: mash_model::role::Role::User,
-            content: "The fixture uses port 8080.".into(),
-            dialogue_text: None,
-            created_at: Some(1_000),
-            attachments: Vec::new(),
-            tools: mash_model::tools::Activity::default(),
-            origin: mash_model::message_origin::MessageOrigin::Person,
-        }]
+        messages: vec![
+            message(
+                "fixture-message",
+                0,
+                Role::User,
+                "The fixture uses port 8080.",
+                Activity::default(),
+            ),
+            message(
+                "fixture-call",
+                1,
+                Role::Assistant,
+                "Run the fixture.",
+                Activity::call(Some("fixture_tool"), Some("fixture-call-key"), None),
+            ),
+            message(
+                "fixture-result",
+                2,
+                Role::Tool,
+                "private-fixture-tool-output-canary",
+                Activity {
+                    tool_results: vec![ToolResult {
+                        execution: Some(Execution {
+                            status: Some(ExecutionStatus::Failed),
+                            ..Execution::default()
+                        }),
+                        call_id: Some("fixture-call-key".into()),
+                        is_error: Some(true),
+                    }],
+                    ..Activity::default()
+                },
+            ),
+            message(
+                "fixture-followup",
+                3,
+                Role::Assistant,
+                "I mentioned https://github.com/example/atlas/pull/42.",
+                Activity::default(),
+            ),
+        ]
         .into(),
     }
+}
+
+#[tokio::test]
+async fn advanced_history_grounds_links_without_exposing_raw_tool_output() {
+    let (events, requests) = ask(true, |turn, body| {
+        let response = match turn {
+            0 => sse(&json!({"tool_calls":[
+                tool(0,"chat","read_chat",r#"{"chat_id":"fixture-chat"}"#),
+                tool(1,"unknown","trace_change",r#"{"message_id":"unshown"}"#),
+            ]}), "tool_calls"),
+            1 => {
+                assert!(body.to_string().contains("Find that message with a lookup first"));
+                sse(&json!({"tool_calls":[
+                    tool(0,"resume","resume_context",r#"{"chat_id":"fixture-chat"}"#),
+                    tool(1,"failure","explain_failure",r#"{"chat_id":"fixture-chat","tool":"fixture_tool"}"#),
+                    tool(2,"trace","trace_change",r#"{"message_id":"fixture-message"}"#),
+                    tool(3,"decision","decision_history",r#"{"scope":{"chat_id":"fixture-chat"}}"#),
+                ]}), "tool_calls")
+            }
+            2 => {
+                let content = body.to_string();
+                for evidence in ["The fixture uses port 8080.", "tool_failure", "status: failed",
+                    "message_id=fixture-result", "relation: mentioned", "github.com/example/atlas#42",
+                    "It matches the fixture router."] {
+                    assert!(content.contains(evidence), "{evidence}: {content}");
+                }
+                assert!(!content.contains("private-fixture-tool-output-canary"));
+                sse(&json!({"content":"The [fixture failed](chat:fixture-chat?message=fixture-result)."}), "stop")
+            }
+            _ => panic!("unexpected model turn"),
+        };
+        (StatusCode::OK, response)
+    }).await;
+    assert_eq!(requests.len(), 3);
+    let text: String = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Text { delta } => Some(delta.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(
+        text.contains("](chat:fixture-chat?message=fixture-result)"),
+        "{text}"
+    );
 }
 
 #[tokio::test]
@@ -204,7 +310,7 @@ fn question_context_and_lookup_schema_are_bounded() {
     assert!(prompt.contains("UTC+02:00"));
     assert!(!prompt.contains("unbounded"));
     let offered = lookups::tools();
-    assert_eq!(offered.len(), 12);
+    assert_eq!(offered.len(), 16);
     assert!(
         offered
             .iter()
