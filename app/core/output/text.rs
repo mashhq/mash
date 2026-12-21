@@ -230,6 +230,7 @@ pub fn render(
         Response::Chapters(value) => json(&mut out, "Chapters", value)?,
         Response::Annotations(value) => json(&mut out, "Annotations", value)?,
         Response::Graph(value) => json(&mut out, "Graph", value)?,
+        Response::HistoryEvidence(value) => json(&mut out, "History evidence", value)?,
         Response::Index(value) => operations::index(&mut out, value)?,
         Response::Forget(value) => {
             line(

@@ -12,6 +12,7 @@ pub mod coverage;
 pub mod doctor;
 pub mod evidence;
 pub mod graph;
+pub mod history_evidence;
 pub mod icons;
 mod indexing;
 pub mod insights;
@@ -385,6 +386,9 @@ async fn dispatch(
         Operation::Graph(request) => graph::execute(configuration, request)
             .await
             .map(Response::Graph),
+        Operation::HistoryEvidence(request) => history_evidence::run(configuration, request)
+            .await
+            .map(Response::HistoryEvidence),
         Operation::Status { coverage, project } => {
             inspection::status(configuration, coverage, project.as_deref())
                 .await

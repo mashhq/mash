@@ -48,6 +48,33 @@ impl Mash {
 impl Mash {
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
+        description = "Recover where work stopped in a project or a specific chat. Returns recent dialogue, explicit Mash handoffs and recorded choices or outcomes with openable message citations. The last 14 days are the default for a project. Use before_ms to replay from a past cutoff. Never indexes or calls a model. Historical claims need a fresh check before reporting live status."
+    )]
+    async fn resume_context(
+        &self,
+        Parameters(input): Parameters<core::history_evidence::Resume>,
+    ) -> CallToolResult {
+        self.execute(Operation::HistoryEvidence(
+            core::history_evidence::Request::Resume(input),
+        ))
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Find observed tool failures in one archived chat. Returns the earliest matching failures, the calling and result messages, and nearby dialogue. Use tool to filter by a recorded tool or program name and before_ms for a historical cutoff. No model or live diagnosis is run. Missing outcomes do not establish success, and a later successful call does not prove a fix."
+    )]
+    async fn explain_failure(
+        &self,
+        Parameters(input): Parameters<core::history_evidence::Failure>,
+    ) -> CallToolResult {
+        self.execute(Operation::HistoryEvidence(
+            core::history_evidence::Request::Failure(input),
+        ))
+        .await
+    }
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
         description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
     )]
     async fn query_history(&self, Parameters(input): Parameters<QueryHistory>) -> CallToolResult {

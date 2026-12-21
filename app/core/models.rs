@@ -121,6 +121,7 @@ pub enum Operation {
     Annotations(super::annotations::Request),
     /// The graph explorer's reads: a node's links, or nodes by label.
     Graph(super::graph::Request),
+    HistoryEvidence(super::history_evidence::Request),
     Status {
         coverage: Option<super::coverage::Scope>,
         /// The directory whose project's memory is reported; none reads no
@@ -217,6 +218,7 @@ pub enum Response {
     Chapters(crate::shared::protocol::chapters::ChatChapters),
     Annotations(super::annotations::Response),
     Graph(super::graph::Response),
+    HistoryEvidence(super::history_evidence::Response),
     Status(Box<StatusResponse>),
     Installation(super::installation::Report),
     Doctor(super::doctor::Response),

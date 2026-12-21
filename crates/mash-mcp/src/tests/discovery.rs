@@ -143,6 +143,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "describe_analytics",
             "describe_analytics_builder",
             "doctor",
+            "explain_failure",
             "explore_links",
             "export_history",
             "extract_records",
@@ -167,6 +168,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "query_history",
             "recall_records",
             "record",
+            "resume_context",
             "search",
             "status",
             "view"
