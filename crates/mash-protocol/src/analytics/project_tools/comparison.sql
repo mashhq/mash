@@ -22,11 +22,8 @@ WITH periods AS (
       JOIN periods p ON s.started_at>=p.starts AND s.started_at<p.ends
      GROUP BY GROUPING SETS ((p.period),(p.period,c.project_key))
 ), outcomes AS (
-    SELECT p.period,c.project_key,count(*) FILTER (WHERE t.pairing_status<>'ambiguous'
-             AND (t.exit_status<>0 OR t.status IN ('failed','error','timeout','timed_out'))) AS recorded_failures,
-           count(*) FILTER (WHERE t.pairing_status<>'ambiguous'
-             AND (t.exit_status IS NOT NULL OR t.status IN
-                  ('failed','error','timeout','timed_out','success','succeeded','ok','completed','cancelled','canceled'))) AS calls_with_recorded_outcomes,
+    SELECT p.period,c.project_key,count(*) FILTER (WHERE t.outcome='failed') AS recorded_failures,
+           count(t.outcome) AS calls_with_recorded_outcomes,
            count(*) AS tool_calls_with_time
       FROM tool_calls t JOIN selected c ON (c.source_id,c.id)=(t.source_id,t.chat_id)
       JOIN periods p ON coalesce(t.completed_at,t.started_at)>=p.starts AND coalesce(t.completed_at,t.started_at)<p.ends

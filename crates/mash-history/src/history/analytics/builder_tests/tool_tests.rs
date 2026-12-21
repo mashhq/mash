@@ -1,6 +1,68 @@
-use super::super::{QueryScope, Scalar, tests::fixture};
+use super::super::{
+    QueryScope, Scalar,
+    tests::{fixture, query, record_tool_endpoints},
+};
 use super::postgres_tests::{request, run};
 use serde_json::json;
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_analytics_tool_outcome_respects_status_exit_and_scope() {
+    let (store, identity) = fixture().await;
+    sqlx::query(
+        "INSERT INTO mash.tool_activity
+           (group_id,node_id,id,chat_id,tool_name,call_message_id,result_message_id,
+            pairing_status,duration_status,result_execution,exit_status)
+         SELECT $1,$2,id,'chat','shell','message-0','message-1',pairing,'missing',
+                jsonb_build_object('status', status),exit_code
+           FROM (VALUES
+              ('ambiguous','failed',1,'ambiguous'),
+              ('cancelled','canceled',NULL,'paired'),
+              ('exit-failure','completed',7,'paired'),
+              ('exit-success',NULL,0,'paired'),
+              ('status-failure','timed_out',0,'paired'),
+              ('status-success','ok',NULL,'paired'),
+              ('unfinished','running',NULL,'paired'),
+              ('unknown',NULL,NULL,'paired')
+           ) AS examples(id,status,exit_code,pairing)",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .execute(&store.pool)
+    .await
+    .unwrap();
+    record_tool_endpoints(&store, &identity).await;
+
+    let nodes = [identity.node_id.clone()];
+    let mut request = query("SELECT id,outcome FROM tool_calls ORDER BY id");
+    let actual = store.analyze(&identity, &nodes, &request).await.unwrap();
+    let expected = [
+        ("ambiguous", None),
+        ("cancelled", Some("cancelled")),
+        ("exit-failure", Some("failed")),
+        ("exit-success", Some("succeeded")),
+        ("status-failure", Some("failed")),
+        ("status-success", Some("succeeded")),
+        ("unfinished", None),
+        ("unknown", None),
+    ];
+    assert_eq!(
+        actual.rows,
+        expected.map(|(id, outcome)| vec![
+            Scalar::Text(id.into()),
+            outcome.map_or(Scalar::Null, |value| Scalar::Text(value.into())),
+        ])
+    );
+
+    request.selection = Some(QueryScope {
+        end: Some(1_500),
+        ..Default::default()
+    });
+    let call_only = store.analyze(&identity, &nodes, &request).await.unwrap();
+    assert_eq!(call_only.rows.len(), expected.len());
+    assert!(call_only.rows.iter().all(|row| row[1] == Scalar::Null));
+    store.retire(&identity).await.unwrap();
+}
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]

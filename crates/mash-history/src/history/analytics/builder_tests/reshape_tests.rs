@@ -458,7 +458,15 @@ async fn postgres_analytics_reshaped_tool_queries_return_what_the_message_join_r
     }))
     .unwrap();
     let mut requests = vec![
-        ("every column", query("SELECT * FROM tool_calls ORDER BY source_id,id")),
+        (
+            "legacy columns",
+            query(
+                "SELECT source_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,
+                        result_message_id,status,duration_ms,started_at,completed_at,duration_source,
+                        duration_message_id,pairing_status,duration_status,program,program_status,exit_status
+                   FROM tool_calls ORDER BY source_id,id",
+            ),
+        ),
         (
             "endpoints",
             query(
@@ -486,7 +494,7 @@ async fn postgres_analytics_reshaped_tool_queries_return_what_the_message_join_r
     let mut seen = std::collections::BTreeSet::new();
     let scopes = selections(&store, &identity, &nodes).await;
     for (index, (selected, scope)) in scopes.iter().enumerate() {
-        // Every column of every row under each selection; the requests built
+        // The original columns of every row under each selection; the requests built
         // on them under every fifth.
         let count = if index % 5 == 0 { requests.len() } else { 1 };
         for (name, request) in requests.iter().take(count) {
@@ -502,7 +510,7 @@ async fn postgres_analytics_reshaped_tool_queries_return_what_the_message_join_r
             );
             assert_eq!(actual.rows, expected, "{name} {selected:?} {scope:?}");
             assert!(!actual.truncated);
-            if *name == "every column" {
+            if *name == "legacy columns" {
                 // duration_status and pairing_status of each row read.
                 for row in &actual.rows {
                     seen.insert((format!("{:?}", row[16]), format!("{:?}", row[15])));

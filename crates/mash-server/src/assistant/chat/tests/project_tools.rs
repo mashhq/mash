@@ -21,13 +21,14 @@ async fn project_reports_reach_the_model_with_scoped_evidence_and_citations() {
                     ("brief", ["recent_chat", "saved_decision", "tool_failure"]),
                     ("trace", ["It matches the fixture router.", "github.com/example/atlas#42", "mentioned"]),
                     ("failures", ["fixture_tool", "fixture-result", "\"failures\":1"]),
-                    ("compare", ["\"period\":\"baseline\"", "\"period\":\"current\"", "\"messages\":4"]),
+                    ("compare", ["\"period\":\"baseline\"", "\"period\":\"current\"", "\"recorded_failures\":1"]),
                     ("wrong-project", ["\"chats\":0", "\"annotated_chats\":0", "coverage"]),
                 ] {
                     let shown = result(id);
                     for wanted in expected { assert!(shown.contains(wanted), "{id}: missing {wanted}: {shown}"); }
                     assert!(!shown.contains("private-fixture-tool-output-canary"));
                 }
+                assert!(result("compare").contains("\"messages\":4"));
                 assert!(!result("wrong-project").contains("fixture-chat"));
                 sse(&json!({"content":"See the [decision](chat:fixture-chat?message=fixture-message), [failure](chat:fixture-chat?message=fixture-result), and [PR mention](chat:fixture-chat?message=fixture-followup)."}), "stop")
             }

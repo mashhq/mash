@@ -98,8 +98,8 @@ pub fn schema() -> Schema {
         ),
         (
             "tool_calls",
-            "Tool invocations with measured durations and pairing evidence. program is what a shell call ran: the first word of its command once cd, env, export, source, set, NAME=value, timeout, sudo, nice, nohup, time and bash -c wrappers are taken away, as its last path segment; program_status is named, or unclassified when the command could not be read literally (a loop, a condition, an expansion), and null for tools other than a shell. exit_status is the exit code the result recorded, where it records one (Codex does; Claude Code does not).",
-            "source_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status,program,program_status,exit_status",
+            "Tool invocations with measured durations and pairing evidence. program is what a shell call ran: the first word of its command once cd, env, export, source, set, NAME=value, timeout, sudo, nice, nohup, time and bash -c wrappers are taken away, as its last path segment; program_status is named, or unclassified when the command could not be read literally (a loop, a condition, an expansion), and null for tools other than a shell. exit_status is the exit code the result recorded, where it records one (Codex does; Claude Code does not). outcome is failed for a nonzero exit or explicit failure status, succeeded for a zero exit or explicit success status, cancelled for an explicit cancellation without an exit code, and null for ambiguous pairings or no recognized outcome. Failure wins when the status and exit code disagree. Only selected endpoints contribute.",
+            "source_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status,program,program_status,exit_status,outcome",
         ),
         (
             "sessions",

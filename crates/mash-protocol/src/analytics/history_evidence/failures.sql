@@ -3,8 +3,7 @@ WITH failed_calls AS MATERIALIZED (
            t.tool_name, t.program, t.status, t.exit_status, t.duration_ms,
            coalesce(t.completed_at, t.started_at) AS failed_at
       FROM tool_calls t
-     WHERE t.chat_id = $chat AND t.pairing_status <> 'ambiguous'
-       AND (t.exit_status <> 0 OR t.status IN ('failed', 'error', 'timeout', 'timed_out'))
+     WHERE t.chat_id = $chat AND t.outcome = 'failed'
        AND ($tool = '' OR lower(t.tool_name) = $tool OR lower(t.program) = $tool)
      ORDER BY failed_at ASC NULLS LAST, t.id
      LIMIT 9
