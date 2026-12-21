@@ -68,6 +68,14 @@ and MCP activity app share a Svelte renderer. Follow the
 
 ## Code organization
 
+The [generated Rust crate map](crate-map.md) lists workspace packages and
+their direct dependencies. Run `just architecture-check` to validate the
+map, local links in this guide and the walkthroughs, and selected dependency
+and wiring boundaries. After changing a crate dependency or description,
+run `just architecture-check --write` and commit the regenerated map.
+CI suggests a walkthrough review when its entry points change and the guide
+is untouched. The prompts are advisory and the structural checks are required.
+
 CLI argument handling lives in `cli/`, stdio MCP in `crates/mash-mcp/`,
 and dashboard routes in `crates/mash-dash/`. They construct typed operations
 from `app/core/models.rs`. MCP calls the core directly.

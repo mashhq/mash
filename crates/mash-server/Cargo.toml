@@ -2,7 +2,7 @@
 name = "mash-server"
 version.workspace = true
 edition = "2024"
-description = "The authenticated HTTP service for Mash history, search and analytics"
+description = "The authenticated HTTP service for history, search, Insights and Mashy, including the model gateway and spend accounting"
 license = "MIT OR Apache-2.0"
 publish = false
 
