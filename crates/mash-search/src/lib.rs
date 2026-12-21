@@ -5,6 +5,7 @@
 //! use, not a supported API.
 // Typed async search futures include transport tracing and concurrent retrieval.
 #![recursion_limit = "256"]
+#![cfg_attr(windows, feature(f16))]
 
 #[cfg(test)]
 use mash_model::test_support;
