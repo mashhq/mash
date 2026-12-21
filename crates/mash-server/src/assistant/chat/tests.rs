@@ -248,13 +248,24 @@ async fn advanced_history_grounds_links_without_exposing_raw_tool_output() {
                     assert!(content.contains(evidence), "{evidence}: {content}");
                 }
                 assert!(!content.contains("private-fixture-tool-output-canary"));
+                sse(&json!({"tool_calls":[
+                    tool(0,"failure-message","read_message",r#"{"message_id":"fixture-result"}"#),
+                ]}), "tool_calls")
+            }
+            3 => {
+                let result = body["messages"].as_array().unwrap().iter()
+                    .find(|message| message["role"] == "tool" && message["tool_call_id"] == "failure-message")
+                    .expect("the explicit message lookup reached the model").to_string();
+                assert!(result.contains("The selected message has no dialogue to show."));
+                assert!(result.contains("I mentioned https://github.com/example/atlas/pull/42."));
+                assert!(!body.to_string().contains("private-fixture-tool-output-canary"));
                 sse(&json!({"content":"The [fixture failed](chat:fixture-chat?message=fixture-result)."}), "stop")
             }
             _ => panic!("unexpected model turn"),
         };
         (StatusCode::OK, response)
     }).await;
-    assert_eq!(requests.len(), 3);
+    assert_eq!(requests.len(), 4);
     let text: String = events
         .iter()
         .filter_map(|event| match event {

@@ -1,7 +1,7 @@
 //! Masked dialogue around a message or within one bounded transcript window.
 use super::{
     Context, MAX_RESULT, ReadChat, ReadMessage, Reader, ends, given, history, line, parse,
-    read_error, speaker,
+    read_error,
 };
 use axum::{
     Json,
@@ -350,19 +350,12 @@ pub(super) async fn read_message(
     );
     for message in &view.messages {
         let wanted = message.id == input.message_id;
-        let (who, text) = if wanted {
-            (
-                speaker(message.role.as_str()),
-                Policy::ON.text(message.content.trim()),
-            )
-        } else if let Some(dialogue) = said(message) {
-            dialogue
-        } else {
+        let Some((who, text)) = said(message) else {
+            if wanted {
+                shown.push_str("The selected message has no dialogue to show.\n");
+            }
             continue;
         };
-        if text.is_empty() {
-            continue;
-        }
         let entry = format!(
             "[{}] {who} {}{}: {}",
             message.ordinal,
