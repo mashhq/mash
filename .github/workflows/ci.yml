@@ -87,6 +87,13 @@ jobs:
           else
             python3 tools/check_migration_pins.py
           fi
+      - name: Check new PostgreSQL migrations with Squawk
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ]; then
+            bash tools/lint-postgres-migrations.sh "$BASE"
+          fi
 
   # Native locking and crash release need real Windows and macOS processes,
   # as well as Linux. Python 3.12 is the SDK's minimum supported version.

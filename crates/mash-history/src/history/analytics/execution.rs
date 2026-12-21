@@ -1,5 +1,6 @@
 use super::{
     Query, ResultSet, SCOPE, TOOLS, failure, output, parameters, provenance,
+    sql::CheckedQuery,
     trace::{TracePhase, phase},
 };
 use crate::{
@@ -13,6 +14,9 @@ use sqlx::{
 };
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
+
+#[cfg(feature = "test-support")]
+mod plans;
 
 pub(super) static CAPACITY: Semaphore = Semaphore::const_new(2);
 
@@ -79,13 +83,7 @@ impl HistoryStore {
         let started = Instant::now();
         let nodes = request.nodes.as_deref().unwrap_or(allowed_nodes);
         let checked = phase(TracePhase::Validate, async {
-            request.validate()?;
-            if nodes.len() > 1024 || nodes.iter().any(|node| !allowed_nodes.contains(node)) {
-                return Err(AppError::usage(
-                    "analytical machine selection is unavailable",
-                ));
-            }
-            parameters::check(request)
+            check_request(request, nodes, allowed_nodes)
         })
         .await?;
         let context = serde_json::json!({"nodes": nodes, "selection": request.selection});
@@ -134,7 +132,7 @@ impl HistoryStore {
         nodes: &[String],
         context: &serde_json::Value,
         request: &Query,
-        checked: &super::sql::CheckedQuery,
+        checked: &CheckedQuery,
         covered: bool,
     ) -> Result<ResultSet, AppError> {
         let mut session = phase(
@@ -144,12 +142,11 @@ impl HistoryStore {
         .await?;
         let transaction = session.connection();
         let (arguments, types) = parameters::arguments(group, context, checked, request)?;
-        let opening = format!("{SCOPE}{TOOLS} SELECT * FROM (");
-        let query = format!("{opening}{}) mash_query_answer", checked.sql);
+        let (query, offset) = scoped_statement(checked);
         let mut sent = failure::Sent {
             written: &request.sql,
             checked,
-            offset: opening.chars().count(),
+            offset,
             timeout_ms: request.limits.timeout_ms,
         };
         let columns = phase(TracePhase::Prepare, async {
@@ -201,14 +198,8 @@ impl HistoryStore {
         .await?;
         // The wire receives at most one bounded scalar JSON row at a time.
         // Both LIMIT and the payload check are service-owned numeric values.
-        let opening = format!(
-            "SELECT CASE WHEN octet_length(row_to_json(mash_query_result)::text)<={maximum_bytes} THEN row_to_json(mash_query_result)::text END FROM ("
-        );
-        sent.offset += opening.chars().count();
-        let bounded = format!(
-            "{opening}{query}) mash_query_result LIMIT {}",
-            request.limits.max_rows + 1
-        );
+        let (bounded, offset) = bounded_statement(&query, request);
+        sent.offset += offset;
         phase(
             TracePhase::ResultPlan,
             prefer_result_joins(transaction, checked),
@@ -230,6 +221,42 @@ impl HistoryStore {
         phase(TracePhase::Cleanup, session.finish()).await?;
         Ok(result)
     }
+}
+
+fn check_request(
+    request: &Query,
+    nodes: &[String],
+    allowed_nodes: &[String],
+) -> Result<CheckedQuery, AppError> {
+    request.validate()?;
+    if nodes.len() > 1024 || nodes.iter().any(|node| !allowed_nodes.contains(node)) {
+        return Err(AppError::usage(
+            "analytical machine selection is unavailable",
+        ));
+    }
+    parameters::check(request)
+}
+
+fn scoped_statement(checked: &CheckedQuery) -> (String, usize) {
+    let opening = format!("{SCOPE}{TOOLS} SELECT * FROM (");
+    (
+        format!("{opening}{}) mash_query_answer", checked.sql),
+        opening.chars().count(),
+    )
+}
+
+fn bounded_statement(query: &str, request: &Query) -> (String, usize) {
+    let maximum_bytes = request.limits.max_bytes;
+    let opening = format!(
+        "SELECT CASE WHEN octet_length(row_to_json(mash_query_result)::text)<={maximum_bytes} THEN row_to_json(mash_query_result)::text END FROM ("
+    );
+    (
+        format!(
+            "{opening}{query}) mash_query_result LIMIT {}",
+            request.limits.max_rows + 1
+        ),
+        opening.chars().count(),
+    )
 }
 
 fn bounded_result_size(result: &ResultSet, maximum_bytes: usize) -> Result<usize, AppError> {
