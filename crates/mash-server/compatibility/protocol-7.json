@@ -3023,6 +3023,90 @@
         ],
         "type": "object"
       },
+      "CallerTool": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "input_schema": {
+            "description": "An object JSON Schema. The caller validates arguments before execution."
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "input_schema"
+        ],
+        "type": "object"
+      },
+      "CallerToolResult": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "description": "Evidence relevant to the question, including a source when available.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The ID from Mashy's request in the preceding handoff.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CallerToolStatus"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "content"
+        ],
+        "type": "object"
+      },
+      "CallerToolStatus": {
+        "enum": [
+          "ok",
+          "error",
+          "declined"
+        ],
+        "type": "string"
+      },
+      "CallerTools": {
+        "additionalProperties": false,
+        "properties": {
+          "tool_results": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CallerToolResult"
+            },
+            "type": "array"
+          },
+          "tool_set": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tools": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CallerTool"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Candidates": {
         "properties": {
           "documents": {
@@ -13027,6 +13111,23 @@
         ],
         "type": "object"
       },
+      "ToolQuestion": {
+        "additionalProperties": false,
+        "description": "Separate endpoint so a service without caller tools refuses before billing.",
+        "properties": {
+          "caller": {
+            "$ref": "#/components/schemas/CallerTools"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Question"
+          }
+        },
+        "required": [
+          "question",
+          "caller"
+        ],
+        "type": "object"
+      },
       "ToolResult": {
         "additionalProperties": false,
         "description": "One reported tool result. Its output stays in the entry's content.",
@@ -15278,6 +15379,53 @@
             }
           },
           "description": "A conversation submitted by an authenticated machine, with optional local status facts.",
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/assistant/ask-with-tools": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolQuestion"
+              }
+            }
+          },
+          "description": "Separate endpoint so a service without caller tools refuses before billing.",
           "required": true
         },
         "responses": {
