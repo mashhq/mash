@@ -1,9 +1,10 @@
 //! The fixed read-only lookup set exposed to Mashy's model.
 use super::{Context, Function};
-use mash_protocol::shared::protocol::assistant::LocalStatus;
+use mash_protocol::shared::protocol::assistant::{CHAT_LOOKUPS, LocalStatus};
 use serde_json::Value;
 
 mod activity;
+mod advanced;
 mod catalogue;
 mod definitions;
 mod evidence;
@@ -14,7 +15,7 @@ mod transcript;
 pub(super) use definitions::tools;
 
 pub(super) fn offered(name: &str) -> bool {
-    definitions::NAMES.contains(&name)
+    CHAT_LOOKUPS.contains(&name)
 }
 
 const MAX_RESULT: usize = 16_000;
@@ -81,7 +82,7 @@ impl Reader {
             .any(|((machine, known, _), shown)| machine == node && known == chat && shown == id)
     }
 
-    fn saw_chat(&mut self, node: &str, chat: &str) {
+    pub(super) fn saw_chat(&mut self, node: &str, chat: &str) {
         if self.chats.len() < 4_000 && !chat.is_empty() {
             self.chats.insert((node.to_owned(), chat.to_owned()));
         }
@@ -340,7 +341,7 @@ pub(super) async fn run(
     call: &Function,
 ) -> String {
     let started = std::time::Instant::now();
-    let name = definitions::NAMES
+    let name = CHAT_LOOKUPS
         .iter()
         .copied()
         .find(|name| *name == call.name)
@@ -352,6 +353,9 @@ pub(super) async fn run(
         "read_chat" => transcript::read_chat(context, reader, &call.arguments).await,
         "read_message" => transcript::read_message(context, reader, &call.arguments).await,
         "memories" => memory::run(context, reader, &call.arguments).await,
+        "resume_context" | "explain_failure" | "decision_history" | "trace_change" => {
+            advanced::run(context, reader, name, &call.arguments).await
+        }
         "notes" | "chapter_notes" | "time" | "coverage" => {
             evidence::run(context, reader, name, &call.arguments).await
         }

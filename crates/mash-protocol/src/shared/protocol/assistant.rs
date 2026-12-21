@@ -132,7 +132,7 @@ impl Ask {
 
 /// Mashy's lookups, in the order the model is offered them. Every lookup
 /// only reads history; the gateway refuses a request offering any other.
-pub const LOOKUPS: [&str; 13] = [
+pub const CHAT_LOOKUPS: [&str; 16] = [
     "search",
     "chats",
     "activity",
@@ -145,7 +145,10 @@ pub const LOOKUPS: [&str; 13] = [
     "chapter_notes",
     "time",
     "coverage",
-    "ask",
+    "resume_context",
+    "explain_failure",
+    "decision_history",
+    "trace_change",
 ];
 
 /// The one lookup a report section's writer is offered.
@@ -153,7 +156,7 @@ pub const SECTION_LOOKUP: &str = "lookup";
 
 /// Whether the gateway lets a request offer the lookup `name`.
 pub fn offered(name: &str) -> bool {
-    name == SECTION_LOOKUP || LOOKUPS.contains(&name)
+    name == SECTION_LOOKUP || name == "ask" || CHAT_LOOKUPS.contains(&name)
 }
 
 /// The upstream's dialect, as the gateway's address names it: requests to

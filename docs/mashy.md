@@ -20,6 +20,13 @@ does. Mashy chooses its lookups directly, reads their results in the same
 conversation, and answers with links to the supporting messages. It can
 search and read bounded excerpts of chats when notes are not enough.
 
+Try “Why did we choose this, and what changed afterward?” Mashy can look
+up saved rationale and cite the messages behind a decision, then trace
+later file, commit, issue, and pull request references from that message.
+It distinguishes recorded edits and creations from reads and mentions.
+For a failing command, it can read the recorded status and exit code and
+link to the evidence in the transcript.
+
 While a lookup runs, Mashy shows **Searching your history…**. Its answer
 appears as it is written. Choose **Stop** to end a pending answer.
 
@@ -113,7 +120,10 @@ You can also set `enabled = false` in the
 
 Your question, recent turns from the conversation with Mashy, any passage
 you’ve pinned, and the chat text and memories Mashy looks up go to your
-configured model service. Writing a month sends its measured facts, its
+configured model service. A failure lookup sends structured metadata such as
+the tool and exit status, dialogue excerpts, and citations. A change trace
+sends the recorded artifact identifiers, relations, and citations. Raw tool
+output stays in the archive. Writing a month sends its measured facts, its
 chat titles and first prompts, a bounded sample of its messages and what up
 to ten lookups read. **Summarize** annotates that one chat, and sends what
 [annotation sends](insights.md#annotate-chats), only after you confirm its
