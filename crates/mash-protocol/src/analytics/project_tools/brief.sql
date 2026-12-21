@@ -51,8 +51,7 @@ WITH selected AS MATERIALIZED (
             c.project_name,left(coalesce(t.program,t.tool_name),140),
             coalesce(t.status,'nonzero exit') || coalesce(' (exit ' || t.exit_status::text || ')',''),2
        FROM tool_calls t JOIN selected c ON (c.source_id,c.id)=(t.source_id,t.chat_id)
-      WHERE t.pairing_status<>'ambiguous'
-        AND (t.exit_status<>0 OR t.status IN ('failed','error','timeout','timed_out'))
+      WHERE t.outcome='failed'
       ORDER BY coalesce(t.completed_at,t.started_at) DESC NULLS LAST,t.source_id,t.chat_id,t.id LIMIT 4)
 ), counts AS (
     SELECT count(*) AS chats, count(*) FILTER (WHERE EXISTS (

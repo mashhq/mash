@@ -2,17 +2,15 @@ WITH selected AS MATERIALIZED (
     SELECT source_id,id,node,title FROM chats WHERE ($project='' OR lower(project_name)=lower($project))
 ), outcomes AS MATERIALIZED (
     SELECT t.source_id,t.chat_id,t.id,c.node,c.title,coalesce(t.result_message_id,t.call_message_id) AS message_id,
-           coalesce(t.completed_at,t.started_at) AS at,t.tool_name,t.program,t.status,t.exit_status
+           coalesce(t.completed_at,t.started_at) AS at,t.tool_name,t.program,t.status,t.exit_status,t.outcome
       FROM tool_calls t JOIN selected c ON (c.source_id,c.id)=(t.source_id,t.chat_id)
-     WHERE t.pairing_status<>'ambiguous'
-       AND ($tool='' OR lower(t.tool_name)=$tool OR lower(t.program)=$tool)
+     WHERE ($tool='' OR lower(t.tool_name)=$tool OR lower(t.program)=$tool)
 ), failed AS MATERIALIZED (
-    SELECT * FROM outcomes WHERE exit_status<>0 OR status IN ('failed','error','timeout','timed_out')
+    SELECT * FROM outcomes WHERE outcome='failed'
 ), successful AS (
     SELECT DISTINCT ON (source_id,chat_id,tool_name,program) source_id,chat_id,tool_name,program,message_id,at
       FROM outcomes
-     WHERE (exit_status=0 OR (exit_status IS NULL AND status IN ('success','succeeded','ok','completed')))
-       AND (status IS NULL OR status NOT IN ('failed','error','timeout','timed_out'))
+     WHERE outcome='succeeded'
      ORDER BY source_id,chat_id,tool_name,program,at DESC NULLS LAST,id
 ), grouped AS MATERIALIZED (
     SELECT f.tool_name,f.program,f.status,f.exit_status,count(*) AS failures,max(f.at) AS last_failed_at,

@@ -117,6 +117,12 @@
            CASE WHEN pairing_status='ambiguous' THEN 'ambiguous'
                 WHEN recorded_duration IS NOT NULL THEN 'measured'
                 WHEN derived THEN 'derived' ELSE 'missing' END AS duration_status,
-           program,program_status,exit_status
+           program,program_status,exit_status,
+           -- Classify the selected observation, after excluding hidden endpoints.
+           CASE WHEN pairing_status='ambiguous' THEN NULL
+                WHEN exit_status<>0 OR recorded_status IN ('failed','error','timeout','timed_out') THEN 'failed'
+                WHEN exit_status=0 OR recorded_status IN ('success','succeeded','ok','completed') THEN 'succeeded'
+                WHEN recorded_status IN ('cancelled','canceled') THEN 'cancelled'
+           END AS outcome
     FROM mash_query_tool_measurements
 )
