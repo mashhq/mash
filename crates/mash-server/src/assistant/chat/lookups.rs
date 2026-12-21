@@ -243,6 +243,8 @@ struct Search {
     #[serde(default)]
     in_chat: Option<String>,
     #[serde(default)]
+    project: Option<String>,
+    #[serde(default)]
     from: Option<String>,
     #[serde(default)]
     to: Option<String>,
@@ -282,6 +284,7 @@ struct Activity {
     from: String,
     #[serde(default)]
     to: Option<String>,
+    project: Option<String>,
 }
 
 #[derive(serde::Deserialize)]

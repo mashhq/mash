@@ -1,8 +1,11 @@
 //! Counts from the calling machine, with metadata for the matching chats.
-use super::{Activity, Context, LISTED, Reader, catalogue, history, parse};
+use super::{Activity, Context, LISTED, Reader, catalogue, history, line, parse, read_error};
+use mash_model::redaction::Policy;
+use mash_protocol::analytics::{Limits, Query, QueryScope, Scalar};
 use mash_storage::{
     chat_catalog,
     history_query::{self, GroupBy, Target},
+    projects::Key,
 };
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -18,12 +21,15 @@ struct Count {
 #[derive(serde::Deserialize)]
 struct Counts {
     rows: Vec<Count>,
+    #[serde(default)]
+    truncated: bool,
 }
 
 async fn placed(
     context: &Context,
     counts: &[Count],
     after: i64,
+    project: Option<&str>,
 ) -> Result<HashMap<String, chat_catalog::Chat>, String> {
     let wanted: HashSet<_> = counts
         .iter()
@@ -39,6 +45,7 @@ async fn placed(
                     limit: 100,
                     offset,
                     node: vec![context.identity.node_id.clone()],
+                    project: project.map_or_else(Vec::new, |value| vec![value.to_owned()]),
                     after: since,
                     ..Default::default()
                 },
@@ -58,6 +65,76 @@ async fn placed(
     Ok(known)
 }
 
+async fn project_counts(
+    context: &Context,
+    project: &str,
+    after: i64,
+    before: i64,
+) -> Result<Counts, String> {
+    let mut selection = QueryScope {
+        start: Some(after),
+        end: Some(before),
+        ..QueryScope::default()
+    };
+    let mut parameters = BTreeMap::new();
+    let filter = if let Some(folder) = mash_model::project::folder(project) {
+        selection.projects = Some(vec![folder]);
+        ""
+    } else if let Some(key) = Key::of_label(project) {
+        let resolver = context
+            .app
+            .store
+            .history()
+            .project_resolver(&context.identity.group_id)
+            .await
+            .map_err(super::lookup_error)?;
+        selection.projects = Some(vec![resolver.reference(&key).key]);
+        ""
+    } else {
+        parameters.insert("project".into(), Scalar::Text(project.into()));
+        "WHERE chat_id IN (SELECT id FROM chats WHERE lower(project_name) = lower($project))"
+    };
+    let query = Query {
+        sql: format!(
+            "SELECT chat_id, count(*) FROM messages {filter} GROUP BY chat_id ORDER BY count(*) DESC, chat_id"
+        ),
+        nodes: Some(vec![context.identity.node_id.clone()]),
+        selection: Some(selection),
+        parameters,
+        limits: Limits {
+            max_rows: 1_000,
+            max_bytes: 256_000,
+            timeout_ms: 8_000,
+        },
+    };
+    let result = crate::analytics::query_data(
+        &context.app,
+        &context.identity,
+        None,
+        context.asking.clone(),
+        &query,
+    )
+    .await
+    .map_err(read_error)?;
+    let rows = result
+        .rows
+        .into_iter()
+        .map(|row| match row.as_slice() {
+            [Scalar::Text(chat), Scalar::Integer(count)] => u64::try_from(*count)
+                .map(|count| Count {
+                    group_key: chat.clone(),
+                    count,
+                })
+                .map_err(|_| "Mash could not read the project activity counts.".to_owned()),
+            _ => Err("Mash could not read the project activity counts.".to_owned()),
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(Counts {
+        rows,
+        truncated: result.truncated,
+    })
+}
+
 pub(super) async fn run(
     context: &Context,
     reader: &mut Reader,
@@ -69,30 +146,48 @@ pub(super) async fn run(
     let (Some(after), Some(before)) = (period.after, period.before) else {
         return Err("Give the first day of the period.".to_owned());
     };
-    let counted = history(
-        context,
-        None,
-        history_query::Request {
-            target: Target::Messages,
-            filter: history_query::Filter {
-                since: Some(after * 1000),
-                until: Some(before * 1000),
-                ..Default::default()
+    let project = super::given(input.project);
+    let counted = if let Some(project) = &project {
+        project_counts(context, project, after * 1000, before * 1000).await?
+    } else {
+        let rows = history(
+            context,
+            None,
+            history_query::Request {
+                target: Target::Messages,
+                filter: history_query::Filter {
+                    since: Some(after * 1000),
+                    until: Some(before * 1000),
+                    ..Default::default()
+                },
+                group_by: Some(GroupBy::Chat),
+                order: None,
+                descending: false,
+                limit: 1_000,
             },
-            group_by: Some(GroupBy::Chat),
-            order: None,
-            descending: false,
-            limit: 1_000,
+        )
+        .await?;
+        serde_json::from_value(rows)
+            .map_err(|_| "Mash could not read the activity counts.".to_owned())?
+    };
+    let Counts {
+        rows: mut counts,
+        truncated,
+    } = counted;
+    let selection = project.as_ref().map_or_else(
+        || "on this machine".to_owned(),
+        |project| {
+            format!(
+                "on this machine in project {}",
+                line(&Policy::ON.text(project), 180)
+            )
         },
-    )
-    .await?;
-    let Counts { rows: mut counts } = serde_json::from_value(counted)
-        .map_err(|_| "Mash could not read the activity counts.".to_owned())?;
+    );
     if counts.is_empty() {
-        return Ok("No chat from this machine has messages in that period.".to_owned());
+        return Ok(format!("No chat {selection} has messages in that period."));
     }
     counts.sort_by_key(|count| std::cmp::Reverse(count.count));
-    let known = placed(context, &counts, after).await?;
+    let known = placed(context, &counts, after, project.as_deref()).await?;
     let mut agents = BTreeMap::<&str, usize>::new();
     let mut projects = BTreeMap::<&str, usize>::new();
     for chat in known.values() {
@@ -101,13 +196,10 @@ pub(super) async fn run(
             .entry(catalogue::project(&chat.metadata))
             .or_default() += 1;
     }
-    let extent = if counts.len() == 1_000 {
-        "At least "
-    } else {
-        ""
-    };
+    let bounded = truncated || counts.len() == 1_000;
+    let extent = if bounded { "At least " } else { "" };
     let mut shown = format!(
-        "{extent}{} chats from this machine had messages from {} to {} (the reader's clock).\nChats by agent: {}.\nChats by project: {}.\nBusiest first; \"then\" is the number of messages in the period, tool activity included:\n",
+        "{extent}{} chats {selection} had messages from {} to {} (the reader's clock).\nChats by agent: {}.\nChats by project: {}.\nBusiest first; \"then\" is the number of messages in the period, tool activity included:\n",
         counts.len(),
         input.from.trim(),
         to.trim(),
@@ -121,7 +213,7 @@ pub(super) async fn run(
             counts.len() - known.len()
         );
     }
-    if counts.len() == 1_000 {
+    if bounded {
         shown.push_str(
             "This period could contain more chats. Narrow the period for a complete breakdown.\n",
         );

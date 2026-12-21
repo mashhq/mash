@@ -32,6 +32,7 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
                 "exact": {"type": "boolean", "description": "True to match the words themselves instead of the meaning: every word must appear in one message. Put a phrase in double quotes to match it as written. Use it for names, numbers, identifiers and remembered phrases."},
                 "by": {"type": "string", "enum": ["reader", "agent"], "description": "Only messages written by the reader, or only by their coding agent. Use reader for what they said, asked or decided."},
                 "in_chat": {"type": "string", "description": "A chat_id, to search inside that chat only."},
+                "project": {"type": "string", "description": "A project address, key, or name the reader supplied or a lookup showed. Searches that project only."},
                 "from": {"type": "string", "description": format!("Only messages from this day on. {day}")},
                 "to": {"type": "string", "description": format!("Only messages up to and including this day. {day}")},
                 "more": {"type": "integer", "description": "The number a previous search gave for its next results."}
@@ -56,7 +57,8 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
             "What the reader worked on in a period: every chat with messages in it, how many messages each had then, and totals by agent and project. Use it first for any question about a day, week or month, and for counting.",
             &json!({
                 "from": {"type": "string", "description": format!("The first day. {day}")},
-                "to": {"type": "string", "description": format!("The last day, included; leave out for the one day. {day}")}
+                "to": {"type": "string", "description": format!("The last day, included; leave out for the one day. {day}")},
+                "project": {"type": "string", "description": "A project address, key, or name the reader supplied or a lookup showed. Counts only that project."}
             }),
             &["from"],
         ),

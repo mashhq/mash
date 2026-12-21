@@ -42,6 +42,7 @@ const openChat = $derived.by((): OpenChat | undefined => {
     ...(title ? { title: plainTitle(title) } : {}),
   };
 });
+const questionChat = $derived(mashy.contextFor(openChat));
 const suggestions = $derived(
   mashy.passage
     ? PASSAGE_QUESTIONS
@@ -323,7 +324,7 @@ function selected(): void {
 }
 async function askAbout(): Promise<void> {
   if (!picked) return;
-  mashy.about(picked.text);
+  mashy.about(picked.text, openChat);
   picked = null;
   document.getSelection()?.removeAllRanges();
   following = true;
@@ -364,7 +365,7 @@ function followed(event: MouseEvent): void {
       <button type="button" aria-label="Close Mashy" title="Close" onclick={() => void close()}><Icon icon={XIcon} size={18} /></button>
     </header>
     <div class="mashy-log" bind:this={log} onscroll={scrolled} aria-live="polite" aria-busy={mashy.busy}>
-      {#if openChat}<span class="mashy-ctx"><i></i>About: {openChat.title ?? `chat ${openChat.id.slice(-8)}`}</span>{/if}
+      {#if questionChat}<span class="mashy-ctx"><i></i>About: {questionChat.title ?? `chat ${questionChat.id.slice(-8)}`}</span>{/if}
       {#if empty && unset}
         <MashyUnset leave={() => void close()} />
       {:else if empty}
