@@ -2,6 +2,9 @@
 use crate::{AppError, config::Embeddings};
 use std::time::Duration;
 
+#[cfg(windows)]
+pub mod worker;
+
 // This identifies the inference recipe, independently of execution location.
 pub const RECIPE: &str =
     "minilm-l6-v2:751bff37182d3f1213fa05d7196b954e230abad9:onnx-f32:mean-mask:512:l2:v1";

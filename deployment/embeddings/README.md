@@ -1,16 +1,40 @@
-# Remote embeddings on Modal
+# Remote embeddings
 
-Mash embeds locally through Core ML on Apple Silicon, DirectML on Windows,
-and the CPU elsewhere. Install the selected models with `mash models install`.
-Optional indexing inference can instead run on Modal's GPUs. Mash does not ship
-a standalone NVIDIA worker or a local CUDA dependency stack.
+Mash embeds locally through Core ML on Apple Silicon, Windows ML with a DirectML
+fallback on Windows, and the CPU elsewhere. Install the selected models with
+`mash models install`. Optional indexing inference can run on a Windows ML
+worker or on Modal's GPUs.
 
 The optional authenticated remote client remains available for an explicitly
 configured endpoint implementing [`openapi.json`](openapi.json). Query embeddings stay local and offline-capable;
 remote indexing sends prepared dialogue text and therefore needs the person's
 explicit configuration. The endpoint gets no database access.
 
-## Deploy explicitly
+## Run a Windows ML worker
+
+Install Mash and its models on a Windows machine with a supported GPU. Build
+the standalone worker from the repository root in an x64 Windows build
+environment.
+
+```powershell
+mash models install
+cargo build --locked --release -p mash-search --bin mash-embedding-worker
+.\target\release\mash-embedding-worker.exe --listen 127.0.0.1:56875 --models "$env:USERPROFILE\.mash\models" --token-file "$env:USERPROFILE\.mash\embedding-worker\token"
+```
+
+Give the worker a private token file containing 32 random bytes encoded as
+64 hexadecimal digits. Use the same token in the Mash server's
+`MASH_EMBEDDING_TOKEN` setting and configure the worker's HTTPS `/embed` URL.
+On a native Mash server, set `MASH_EMBEDDINGS=remote`, `MASH_EMBEDDINGS_URL`
+and `MASH_EMBEDDING_TOKEN` in the service's `.env` file.
+
+The worker listens on loopback. Use a private HTTPS reverse proxy such as
+Tailscale Serve for access from another machine. For unattended operation,
+run it under a Windows account that can access the installed model and Windows
+ML provider, and supervise it with Windows Task Scheduler. It keeps one model
+session loaded and exits if the installed recipe or Windows ML is unavailable.
+
+## Deploy on Modal
 
 From this directory, using your configured Modal account:
 
