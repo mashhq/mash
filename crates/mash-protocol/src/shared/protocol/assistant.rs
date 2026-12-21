@@ -1,7 +1,6 @@
-//! The service's model gateway: every language-model request Mash makes for
-//! the dashboard (Mashy's answers, a report's sections and Your month, an
-//! interpretation, a question's steps) goes through the service, which adds
-//! its own key. A machine sends only its own credential. The gateway speaks
+//! The authenticated Mashy question stream and model gateway. Every
+//! language-model request goes through the service, which adds its own key.
+//! A machine sends only its own credential. The gateway speaks
 //! the configured upstream's own `OpenAI`-compatible dialect, so a request is
 //! forwarded as the client built it, within the service's rules: the models
 //! it names, the lookups listed here and no others, a reply allowance and the
@@ -82,6 +81,23 @@ pub enum Event {
 
 /// Room for nine bounded provider turns and eight scoped reads.
 pub const ANSWER_DEADLINE: std::time::Duration = std::time::Duration::from_mins(18);
+
+/// Optional caller-owned ID for provider routing, with conversation turns still in the body.
+pub const CONVERSATION_HEADER: &str = "x-mash-assistant-conversation";
+
+pub fn validate_conversation_id(id: &str) -> Result<(), crate::AppError> {
+    if id.is_empty()
+        || id.len() > 128
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err(crate::AppError::usage(
+            "conversation_id must contain 1–128 ASCII letters, digits, dots, underscores or hyphens",
+        ));
+    }
+    Ok(())
+}
 
 /// A conversation submitted by an authenticated machine, with optional local status facts.
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]

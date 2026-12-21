@@ -9,12 +9,13 @@ use axum::response::{
 use axum::{
     Json,
     extract::{Extension, State, rejection::JsonRejection},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
 };
 use futures_util::StreamExt;
 use mash_llm::{Call, Completion, Function, Message, Tool};
 use mash_protocol::shared::protocol::assistant::{
-    ANSWER_DEADLINE, Event, Question, Reason, Speaker,
+    ANSWER_DEADLINE, CONVERSATION_HEADER, Dialect, Event, Question, Reason, Speaker,
+    validate_conversation_id,
 };
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -52,6 +53,7 @@ pub(crate) async fn ask(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
     asking: Asking,
+    headers: HeaderMap,
     input: Result<Json<Question>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let question = crate::json(input)?;
@@ -63,6 +65,15 @@ pub(crate) async fn ask(
         .assistant
         .service(&identity.group_id)
         .map_err(|error| ApiError(StatusCode::CONFLICT, error))?;
+    let session_id = if let Some(id) = headers.get(CONVERSATION_HEADER) {
+        let id = id
+            .to_str()
+            .map_err(|_| AppError::usage("invalid conversation ID"))?;
+        validate_conversation_id(id)?;
+        (service.config.dialect() == Dialect::Openrouter).then(|| session_id(&identity, id))
+    } else {
+        None
+    };
     let permit = QUESTIONS.clone().try_acquire_owned().map_err(|_| {
         ApiError(
             StatusCode::TOO_MANY_REQUESTS,
@@ -74,6 +85,7 @@ pub(crate) async fn ask(
         identity,
         asking,
         service,
+        session_id,
     };
     let stream = answer::answer(context, question, permit).map(|event| {
         let event = axum::response::sse::Event::default()
@@ -91,6 +103,16 @@ struct Context {
     identity: Identity,
     asking: Asking,
     service: Service,
+    session_id: Option<String>,
+}
+
+fn session_id(identity: &Identity, id: &str) -> String {
+    let mut hash = blake3::Hasher::new_derive_key("Mash assistant OpenRouter session routing");
+    for value in [&identity.group_id, &identity.node_id, id] {
+        hash.update(&(value.len() as u64).to_le_bytes());
+        hash.update(value.as_bytes());
+    }
+    hash.finalize().to_hex().to_string()
 }
 
 /// Why a conversation ended without an answer.
@@ -231,6 +253,7 @@ async fn complete(
         identity: context.identity.clone(),
         service: service.clone(),
         max_request: MAX_PROVIDER_REQUEST,
+        session_id: context.session_id.clone(),
     };
     let mut stream =
         mash_llm::stream_on(&service.config.base_url, &service.token, input, transport)

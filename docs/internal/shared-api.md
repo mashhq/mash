@@ -23,7 +23,7 @@ surface without duplicating every request schema.
 | `/v1/archive`, `/v1/archive/import` | Portable canonical export and transactional import |
 | `/v1/events`, `/v1/status`, `/v1/heartbeat` | Bounded change notifications and service state |
 | `/v1/join/*`, `/v1/admin/*` | Machine enrollment and separately authorized administration |
-| `/v1/assistant`, `/v1/assistant/{dialect}/*` | The model gateway: every dashboard model request, sent on with the service's key |
+| `/v1/assistant`, `/v1/assistant/ask`, `/v1/assistant/{dialect}/*` | Mashy questions and the model gateway, using the service's model key |
 
 ## Protocol versions
 
@@ -439,6 +439,14 @@ are not sent. The dashboard relays these routes at `/api/annotations/*`;
 machine itself, or a services configuration), like a memory review.
 
 ### Model gateway
+
+`POST /v1/assistant/ask` takes `protocol::assistant::Question` with the
+machine's credential and streams `protocol::assistant::Event` as server-sent
+events. The service runs the read-only lookups and charges the group's model
+budget. The caller supplies prior turns as part of each request. An optional
+`X-Mash-Assistant-Conversation` header carries an opaque routing ID for
+OpenRouter. The service scopes it to the authenticated group and machine
+before forwarding it as `session_id`. Dropping the stream drops the work.
 
 Every language-model request of the dashboard's (Mashy, report sections and
 Your month, interpretations, question steps) goes to the service's gateway

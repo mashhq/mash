@@ -12,6 +12,7 @@ mash-model = { path = "../mash-model" }
 mash-ingest = { path = "../mash-ingest" }
 blake3 = "1.8.5"
 futures-util = "0.3"
+pulldown-cmark = { version = "0.13.4", default-features = false }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 schemars = "1.2"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -24,7 +25,6 @@ mash-server = { path = "../mash-server", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-ingest = { path = "../mash-ingest", features = ["test-support"] }
 mash-app = { path = "../../app", features = ["test-support"] }
-pulldown-cmark = { version = "0.13.4", default-features = false }
 shlex = "2.0.1"
 tempfile = "3.27.0"
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }

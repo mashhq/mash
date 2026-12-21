@@ -48,6 +48,9 @@ pub(super) struct Completion {
     /// parameter sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     provider: Option<Provider>,
+    /// Assigned by the service from the authenticated conversation header.
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub(super) session_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]

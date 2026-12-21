@@ -83,6 +83,7 @@ impl Session<'_> {
                 identity: self.driver.identity.clone(),
                 service: self.model.clone(),
                 max_request: 2 * reflection::MAX_INPUT,
+                session_id: None,
             },
         )
         .await?;

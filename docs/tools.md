@@ -7,9 +7,9 @@ These are the tools an agent sees once [Mash is connected](agents.md), or that
 agent in plain words and it picks the tool. Open a tool to see what it does
 and accepts; the descriptions are the ones your agent reads.
 
-**READ** tools never change your index. **WRITE** tools do. Nothing runs from
-this page: the dashboard's tool explorer runs the read tools against your own
-history.
+**READ** tools only retrieve data. **WRITE** tools can change data or use a
+paid model. Nothing runs from this page. The dashboard's tool explorer runs
+read tools against your own history.
 
 ## Search and read chats
 
@@ -211,6 +211,25 @@ history.
 <div class="param"><span class="name"><code>artifact</code><small>object</small></span><span class="about">A specific file, issue, pull request or commit. Required with a project.</span></div>
 <div class="param"><span class="name"><code>before_ms</code><small>whole number</small></span><span class="about">Exclusive UTC epoch milliseconds. A project defaults to 30 days after the anchor.</span></div>
 <div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Search this project across authorized machines for the given artifact. Without a project, read only the anchor's chat.</span></div>
+</div>
+</details>
+
+<details class="mash-tool write" id="tool-ask_mashy">
+<summary><span class="badge">WRITE</span><code>ask_mashy</code><span class="about">Ask Mashy to gather and synthesize evidence from retained Mash history.</span></summary>
+<ul>
+<li>Uses the configured model service and can incur charges.</li>
+<li>Use only when the person asks for Mashy.</li>
+<li>Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server.</li>
+<li>For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id.</li>
+<li>Returns answer, citations and completion status.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>question</code><small>text</small><b>required</b></span><span class="about">The new question about Mash history. The configured model provider receives it.</span></div>
+<div class="param"><span class="name"><code>conversation_id</code><small>text</small></span><span class="about">An opaque ID reused within one conversation for provider routing. Mash stores no session for it.</span></div>
+<div class="param"><span class="name"><code>messages</code><small>list of object</small></span><span class="about">Recent user and assistant turns before this question, oldest first. Reuse them for follow-ups.</span></div>
+<div class="param"><span class="name"><code>open_chat</code><small>object</small></span><span class="about">The archived chat and owning machine for questions about a specific chat.</span></div>
+<div class="param"><span class="name"><code>utc_offset</code><small>whole number</small></span><span class="about">Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.</span></div>
 </div>
 </details>
 

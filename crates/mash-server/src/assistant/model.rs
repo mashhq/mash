@@ -15,6 +15,7 @@ pub(crate) struct Transport {
     pub(crate) identity: Identity,
     pub(crate) service: Service,
     pub(crate) max_request: usize,
+    pub(crate) session_id: Option<String>,
 }
 
 const MAX_REPLY: usize = 2 * 1024 * 1024;
@@ -86,6 +87,7 @@ impl HttpClientExt for Transport {
             permit,
             &body,
             true,
+            self.session_id.as_deref(),
         )
         .await
         .map_err(|error| refused(error.0))?;

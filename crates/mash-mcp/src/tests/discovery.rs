@@ -140,6 +140,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         [
             "analyze_history",
             "annotate",
+            "ask_mashy",
             "decision_history",
             "describe_analytics",
             "describe_analytics_builder",

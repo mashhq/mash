@@ -109,7 +109,7 @@ pub(crate) async fn completions(
     .await
     .map_err(|_| AppError::usage("the assistant request was not received in time"))?
     .map_err(|_| AppError::usage("the assistant request exceeds 2 MiB or could not be read"))?;
-    send_checked(app, identity, service, permit, &body, true).await
+    send_checked(app, identity, service, permit, &body, true, None).await
 }
 
 /// Send a service-owned non-streaming request through the checked gateway.
@@ -120,7 +120,7 @@ pub(crate) async fn buffered(
     body: &[u8],
 ) -> Result<axum::http::Response<Bytes>, ApiError> {
     let permit = admit(&app.assistant)?;
-    let (parts, body) = send_checked(app, identity, service, permit, body, false)
+    let (parts, body) = send_checked(app, identity, service, permit, body, false, None)
         .await?
         .into_parts();
     let body = axum::body::to_bytes(body, MAX_REPLY)
@@ -147,11 +147,13 @@ pub(super) async fn send_checked(
     permit: OwnedSemaphorePermit,
     body: &[u8],
     streaming_allowed: bool,
+    session_id: Option<&str>,
 ) -> Result<Response, ApiError> {
     if body.len() > MAX_REQUEST {
         return Err(AppError::usage("the assistant request exceeds 2 MiB").into());
     }
-    let completion = Completion::checked(body, &service.config)?;
+    let mut completion = Completion::checked(body, &service.config)?;
+    completion.session_id = session_id.map(str::to_owned);
     let streams = completion.streams();
     if streams && !streaming_allowed {
         return Err(AppError::usage("This assistant request uses a buffered reply.").into());

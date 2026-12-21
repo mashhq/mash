@@ -57,10 +57,10 @@ With the Mash plugin connected, ask your agent to use your past work.
   HTML, or PDF. [Export a transcript](docs/dashboard.md#save-a-transcript)
 - **Search from Raycast.** Find a past chat from Raycast as you type, read
   it there, or open it in its agent. [Mash for Raycast](#mash-for-raycast)
-- <img src="dashboard/public/mashy.png" alt="" width="20"> **Mashy, an optional dashboard assistant.**
+- <img src="dashboard/public/mashy.png" alt="" width="20"> **Mashy, an optional assistant.**
   Bring your own model service and API key to ask questions about your history
   and get links to chats and saved decisions.
-  [Set up Mashy](docs/mashy.md#set-up-mashy)
+  [Set up Mashy](docs/mashy.md#set-up-mashy) for the dashboard or an MCP client.
 - **GPU acceleration for semantic search.** Optional embeddings use Windows ML
   or DirectML on supported Windows GPUs, Core ML on Apple silicon, or the CPU
   when local acceleration is unavailable. Indexing can also use a configured
