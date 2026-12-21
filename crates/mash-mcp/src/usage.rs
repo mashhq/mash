@@ -35,10 +35,12 @@ where
 {
     let started = Started::now();
     let tool = request.name.to_string();
-    let arguments = request.arguments.clone().map_or_else(
-        || serde_json::Value::Object(serde_json::Map::new()),
-        serde_json::Value::Object,
-    );
+    // The question and prior turns contain conversation history, not tool diagnostics.
+    let arguments = if tool == "ask_mashy" {
+        serde_json::Value::Object(serde_json::Map::new())
+    } else {
+        serde_json::Value::Object(request.arguments.clone().unwrap_or_default())
+    };
     let client = context.peer.peer_info().map(|info| {
         (
             info.client_info.name.clone(),

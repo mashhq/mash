@@ -1,5 +1,5 @@
-//! The language model this machine's dashboard uses, as the Mash service
-//! offers it: every model request goes to the service's gateway with this
+//! Access to Mashy's question service and to the models it offers.
+//! Every model request goes to the service's gateway with this
 //! machine's own credential, and the service sends it on with its own key.
 //! No machine holds the model's key. The node's `[assistant]` table, when it
 //! has one, still switches Mashy off for this machine; on the person's own
@@ -7,6 +7,9 @@
 use crate::config::{Assistant, ResolvedConfig, SharedConfig};
 use crate::shared::protocol::assistant::AssistantStatus;
 use crate::{AppError, model::gateway};
+
+mod questions;
+pub use questions::{Answer, Outcome, ask};
 
 /// Machine-local, read-only status facts for the service-owned question.
 /// Performs no history or model request. Call on the blocking worker.

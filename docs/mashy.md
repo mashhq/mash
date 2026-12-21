@@ -1,5 +1,7 @@
 # Ask Mashy
 
+Agents can also [ask Mashy through MCP](mcp.md#ask-mashy-from-an-mcp-client).
+
 Mashy is an optional assistant in the dashboard. Use it to find decisions
 in past chats, check where work stopped, or explain a passage you’re reading.
 It uses a model service and API key you provide. [Set up Mashy](#set-up-mashy).

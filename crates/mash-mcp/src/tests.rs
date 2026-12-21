@@ -4,6 +4,7 @@ use rmcp::model::CallToolRequestParams;
 use serde_json::json;
 
 mod analytics_builder;
+mod assistant;
 mod attachments;
 mod chats;
 mod coverage;

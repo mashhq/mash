@@ -46,6 +46,20 @@ fn checked(body: &Value) -> Result<Completion, String> {
 }
 
 #[test]
+fn provider_session_ids_are_only_added_by_the_service() {
+    let mut untrusted = mashy();
+    untrusted["session_id"] = json!("client-value");
+    assert!(checked(&untrusted).is_err());
+
+    let mut checked = checked(&mashy()).unwrap();
+    checked.session_id = Some("service-value".into());
+    assert_eq!(
+        serde_json::to_value(checked).unwrap()["session_id"],
+        "service-value"
+    );
+}
+
+#[test]
 fn a_request_as_mash_sends_it_passes_with_the_services_reasoning() {
     let completion = checked(&mashy()).unwrap();
     assert!(completion.streams());

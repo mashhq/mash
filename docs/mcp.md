@@ -41,6 +41,33 @@ its next call, and a new build that fails to start is reported by name. Agents
 that do not refresh their tool list mid-session, such as Codex by default, reach
 tools added by the upgrade through `mash_call`.
 
+## Ask Mashy from an MCP client
+
+Once the Mash service has an [assistant model configured](mashy.md#set-up-mashy),
+set `MASH_MCP_ALLOW_MASHY=1` in your MCP client's environment for the Mash
+server and restart that connection. Ask your agent to use `ask_mashy` for a
+question like “Why did we choose port 8080?” Mashy runs on the Mash service
+and returns its answer, source links, and whether it could finish. Model calls
+use the service's configured provider and count toward its spending limits.
+
+For “Did we ever reverse that decision?” send the earlier question and
+answer as `messages`, alongside the new `question`. Reuse the same opaque
+`conversation_id` throughout that exchange and supply `open_chat` if it is
+about a particular archived chat. Your caller carries the conversation with
+it. On OpenRouter the ID helps route turns to the same provider cache.
+See the [tool reference](tools.md) for the argument schema.
+
+```json
+{
+  "question": "Did we ever reverse that decision?",
+  "conversation_id": "router-port-review",
+  "messages": [
+    {"role": "user", "content": "Why did we choose port 8080?"},
+    {"role": "assistant", "content": "Port 8080 matched the router configuration."}
+  ]
+}
+```
+
 ## Chart your chat activity
 
 Ask your agent to use Mash to chart the chats you started over the past

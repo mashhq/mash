@@ -21,6 +21,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "explain_failure",
             "decision_history",
             "trace_change",
+            "ask_mashy",
         ],
     ),
     (
@@ -76,9 +77,9 @@ These are the tools an agent sees once [Mash is connected](agents.md), or that
 agent in plain words and it picks the tool. Open a tool to see what it does
 and accepts; the descriptions are the ones your agent reads.
 
-**READ** tools never change your index. **WRITE** tools do. Nothing runs from
-this page: the dashboard's tool explorer runs the read tools against your own
-history.
+**READ** tools only retrieve data. **WRITE** tools can change data or use a
+paid model. Nothing runs from this page. The dashboard's tool explorer runs
+read tools against your own history.
 ";
 
 /// Text safe inside the page's HTML, on one line, with `backticked` words

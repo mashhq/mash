@@ -1,4 +1,22 @@
 use super::{Event, Reader, Reason, lookups, prompt};
+
+#[test]
+fn assistant_routing_id_is_stable_and_scoped_to_the_authenticated_machine() {
+    let mut identity = crate::Identity {
+        group_id: "group".into(),
+        node_id: "machine".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    let session = super::session_id(&identity, "conversation");
+    assert_eq!(session, super::session_id(&identity, "conversation"));
+    assert_ne!(session, super::session_id(&identity, "another"));
+    identity.node_id = "other".into();
+    assert_ne!(session, super::session_id(&identity, "conversation"));
+    identity.node_id = "machine".into();
+    identity.group_id = "other".into();
+    assert_ne!(session, super::session_id(&identity, "conversation"));
+}
 use axum::{
     Json, Router,
     http::{HeaderMap, StatusCode},
