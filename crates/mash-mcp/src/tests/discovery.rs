@@ -140,6 +140,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         [
             "analyze_history",
             "annotate",
+            "decision_history",
             "describe_analytics",
             "describe_analytics_builder",
             "doctor",
@@ -171,6 +172,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "resume_context",
             "search",
             "status",
+            "trace_change",
             "view"
         ]
     );

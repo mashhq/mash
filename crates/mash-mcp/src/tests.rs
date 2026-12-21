@@ -7,6 +7,7 @@ mod analytics_builder;
 mod attachments;
 mod chats;
 mod coverage;
+mod decisions_and_changes;
 mod export;
 mod fusion;
 mod guidance;

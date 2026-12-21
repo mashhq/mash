@@ -9,6 +9,11 @@ use std::collections::BTreeMap;
 
 use super::evidence::{context::clip, lookups::text};
 
+mod changes;
+mod decisions;
+pub use changes::{Artifact, Change, Trace};
+pub use decisions::{Decision, DecisionHistory};
+
 const RESUME: &str = include_str!("history_evidence/resume.sql");
 const NOTES: &str = include_str!("history_evidence/notes.sql");
 const FAILURES: &str = include_str!("history_evidence/failures.sql");
@@ -54,6 +59,8 @@ pub struct Failure {
 pub enum Request {
     Resume(Resume),
     Failure(Failure),
+    Decisions(DecisionHistory),
+    Trace(Trace),
 }
 
 #[derive(Debug, Serialize)]
@@ -66,6 +73,15 @@ pub enum Response {
     Failure {
         failures: Vec<Event>,
         dialogue: Vec<Event>,
+        provenance: Provenance,
+    },
+    Decisions {
+        decisions: Vec<Decision>,
+        provenance: Provenance,
+    },
+    Trace {
+        anchor: LookupView,
+        changes: Vec<Change>,
         provenance: Provenance,
     },
 }
@@ -100,7 +116,7 @@ pub struct Event {
     #[serde(skip_serializing_if = "Option::is_none")]
     duration_ms: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    call: Option<View>,
+    call: Option<LookupView>,
     lookup: Lookup,
 }
 
@@ -117,18 +133,21 @@ enum Kind {
 
 #[derive(Debug, Serialize)]
 struct Lookup {
-    view: View,
+    view: LookupView,
 }
 
-#[derive(Debug, Serialize)]
-struct View {
-    id: String,
-    shared: String,
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LookupView {
+    /// Message ID from lookup.view.
+    pub id: String,
+    /// Machine ID from lookup.view.
+    pub shared: String,
 }
 
-fn build(request: Request, now: i64) -> Result<Query, AppError> {
+fn build(request: Conversation, now: i64) -> Result<Query, AppError> {
     let (sql, nodes, scope, chat_id, tool, annotations, rows) = match request {
-        Request::Resume(resume) => {
+        Conversation::Resume(resume) => {
             let end = resume.before_ms.unwrap_or(now);
             let (nodes, chat_id, default_start) = match (resume.chat, &resume.project, resume.nodes)
             {
@@ -159,7 +178,7 @@ fn build(request: Request, now: i64) -> Result<Query, AppError> {
                 29,
             )
         }
-        Request::Failure(failure) => {
+        Conversation::Failure(failure) => {
             let scope = QueryScope {
                 start: failure.after_ms,
                 end: failure.before_ms,
@@ -217,37 +236,37 @@ fn build(request: Request, now: i64) -> Result<Query, AppError> {
 mod tests;
 
 pub async fn run(configuration: &ResolvedConfig, request: Request) -> Result<Response, AppError> {
-    let failure = matches!(request, Request::Failure(_));
+    let request = match request {
+        Request::Resume(input) => Conversation::Resume(input),
+        Request::Failure(input) => Conversation::Failure(input),
+        Request::Decisions(input) => return decisions::run(configuration, input).await,
+        Request::Trace(input) => return changes::run(configuration, input).await,
+    };
+    conversation(configuration, request).await
+}
+
+enum Conversation {
+    Resume(Resume),
+    Failure(Failure),
+}
+
+async fn conversation(
+    configuration: &ResolvedConfig,
+    request: Conversation,
+) -> Result<Response, AppError> {
+    let failure = matches!(request, Conversation::Failure(_));
     let chat = match &request {
-        Request::Resume(resume) => resume.chat.clone(),
-        Request::Failure(failure) => Some(failure.chat.clone()),
+        Conversation::Resume(resume) => resume.chat.clone(),
+        Conversation::Failure(failure) => Some(failure.chat.clone()),
     };
     let mut query = build(request, jiff::Timestamp::now().as_millisecond())?;
     let server = super::required_shared(configuration)?;
     if let Some(chat) = chat {
-        let revision = crate::shared::client::analytics::revision(
-            server,
-            &RevisionQuery {
-                nodes: Some(vec![chat.node.clone()]),
-            },
-        )
-        .await?;
-        let source_id = revision
-            .sources
-            .into_iter()
-            .find(|source| source.node == chat.node)
-            .map(|source| source.id)
-            .ok_or_else(|| {
-                AppError::not_found("the chat's machine is outside the available history")
-            })?;
         // Bind the physical chat before the analytical views expand their
         // tool and message relations. A WHERE clause on the final result
         // alone can leave those relations reading an entire machine.
         if let Some(scope) = &mut query.selection {
-            scope.chats = Some(vec![ChatRef {
-                source_id,
-                chat_id: chat.chat_id,
-            }]);
+            scope.chats = Some(vec![resolve_chat(server, chat).await?]);
         }
     }
     let mut result = crate::shared::client::analytics::query(server, &query).await?;
@@ -271,6 +290,30 @@ pub async fn run(configuration: &ResolvedConfig, request: Request) -> Result<Res
         }
     };
     Ok(response)
+}
+
+async fn resolve_chat(
+    server: &crate::config::SharedConfig,
+    chat: Chat,
+) -> Result<ChatRef, AppError> {
+    let revision = crate::shared::client::analytics::revision(
+        server,
+        &RevisionQuery {
+            nodes: Some(vec![chat.node.clone()]),
+        },
+    )
+    .await?;
+    let source = revision
+        .sources
+        .into_iter()
+        .find(|source| source.node == chat.node)
+        .ok_or_else(|| {
+            AppError::not_found("the chat's machine is outside the available history")
+        })?;
+    Ok(ChatRef {
+        source_id: source.id,
+        chat_id: chat.chat_id,
+    })
 }
 
 fn provenance(query: Query, mut result: ResultSet) -> Provenance {
@@ -309,7 +352,7 @@ fn events(result: &ResultSet, output: crate::redaction::Policy) -> Result<Vec<Ev
             };
             let shown = |name| field(name).map(|value| clip(&output.text(&value), snippet));
             let node = field("node").ok_or_else(invalid)?;
-            let opened = |id| View {
+            let opened = |id| LookupView {
                 id,
                 shared: node.clone(),
             };

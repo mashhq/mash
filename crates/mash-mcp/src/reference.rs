@@ -19,6 +19,8 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "query_history",
             "resume_context",
             "explain_failure",
+            "decision_history",
+            "trace_change",
         ],
     ),
     (
