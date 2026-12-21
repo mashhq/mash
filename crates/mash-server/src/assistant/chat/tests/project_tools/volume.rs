@@ -6,6 +6,7 @@ use mash_protocol::analytics::{
     ResultSet, Scalar,
     project_tools::{Comparison, Failures, FollowThrough, Period, Project, Request},
 };
+use std::{fs::OpenOptions, path::Path};
 
 const START: i64 = 1_700_000_000_000;
 const DAY: i64 = 86_400_000;
@@ -60,8 +61,9 @@ async fn project_tools_volume() {
     ];
     let client = crate::test_support::client();
     let token = std::env::var("MASH_TEST_API_TOKEN").unwrap();
-    for (name, request) in requests {
-        let plan = request.plan(START + 4 * DAY).unwrap();
+    let queries =
+        requests.map(|(name, request)| (name, request.plan(START + 4 * DAY).unwrap().query));
+    for (name, query) in &queries {
         let mut times = Vec::new();
         for _ in 0..7 {
             let started = std::time::Instant::now();
@@ -70,7 +72,7 @@ async fn project_tools_volume() {
                 .bearer_auth(&token)
                 .header("x-mash-group", &service.identity.group_id)
                 .header("x-mash-node", &service.identity.node_id)
-                .json(&plan.query)
+                .json(query)
                 .send()
                 .await
                 .unwrap();
@@ -92,6 +94,26 @@ async fn project_tools_volume() {
             CHATS * ROUNDS * 4,
             &times[1..]
         );
+    }
+    if let Some(directory) =
+        std::env::var_os("MASH_PROJECT_REPORT_PLANS").filter(|directory| !directory.is_empty())
+    {
+        let directory = Path::new(&directory);
+        std::fs::create_dir_all(directory).unwrap();
+        for (name, query) in &queries {
+            let plan = service
+                .store
+                .history()
+                .explain_for_test(&service.identity, query)
+                .await
+                .unwrap();
+            let file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(directory.join(format!("{name}.json")))
+                .unwrap();
+            serde_json::to_writer_pretty(file, &plan).unwrap();
+        }
     }
 }
 
@@ -121,6 +143,29 @@ async fn seed(service: &crate::test_support::Service) {
 
 fn check_report(name: &str, result: &ResultSet) {
     assert!(!result.rows.is_empty(), "{name}");
+    assert!(!result.truncated, "{name}");
+    let column = |name| {
+        result
+            .columns
+            .iter()
+            .position(|column| column.name == name)
+            .unwrap()
+    };
+    if name == "brief" {
+        let kind = column("kind");
+        let coverage = result
+            .rows
+            .iter()
+            .find(|row| row[kind] == Scalar::Text("coverage".into()))
+            .unwrap();
+        assert_eq!(coverage[column("chats")], Scalar::Integer(CHATS / 4));
+        for row in &result.rows {
+            if let Scalar::Text(chat_id) = &row[column("chat_id")] {
+                let index: i64 = chat_id.strip_prefix("volume-").unwrap().parse().unwrap();
+                assert_eq!(index % 4, 0, "project brief included {chat_id}");
+            }
+        }
+    }
     if name == "follow_through" {
         assert!(
             result
@@ -131,21 +176,9 @@ fn check_report(name: &str, result: &ResultSet) {
         );
     }
     if name == "compare_periods" {
-        let messages = result
-            .columns
-            .iter()
-            .position(|column| column.name == "messages")
-            .unwrap();
-        let failures = result
-            .columns
-            .iter()
-            .position(|column| column.name == "recorded_failures")
-            .unwrap();
-        let scope = result
-            .columns
-            .iter()
-            .position(|column| column.name == "scope")
-            .unwrap();
+        let messages = column("messages");
+        let failures = column("recorded_failures");
+        let scope = column("scope");
         assert_eq!(result.rows.len(), 10);
         let overall: Vec<_> = result
             .rows
@@ -159,17 +192,15 @@ fn check_report(name: &str, result: &ResultSet) {
         }
     }
     if name == "failures" {
-        let success = result
-            .columns
-            .iter()
-            .position(|column| column.name == "later_success_id")
-            .unwrap();
-        assert!(
-            result
-                .rows
-                .iter()
-                .any(|row| matches!(row[success], Scalar::Text(_)))
+        assert_eq!(result.rows.len(), 1);
+        let row = &result.rows[0];
+        assert_eq!(row[column("failures")], Scalar::Integer(CHATS / 4 * 11));
+        assert_eq!(row[column("chats")], Scalar::Integer(CHATS / 4));
+        assert_eq!(
+            row[column("chats_with_later_success")],
+            Scalar::Integer(CHATS / 4)
         );
+        assert!(matches!(row[column("later_success_id")], Scalar::Text(_)));
     }
 }
 

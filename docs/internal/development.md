@@ -1795,6 +1795,14 @@ A migration still unmerged on its branch may be edited; re-pin it there with
 the same command after deleting its old line. Once it is on `main` its pin is
 fixed.
 
+Run `just lint-migrations` to check new migration files with Squawk against
+the branch's fork from `origin/main`. Pass a base revision to compare with
+another tree. Local checks also include untracked migrations. The same script
+runs in CI and uses npm to run the pinned Squawk CLI. It checks transactional
+migrations with SQLx's default transaction behavior and honors SQLx's
+`-- no-transaction` directive. The checksum check still applies to every
+released migration.
+
 ## Using Mash in Codex during development
 
 Point Codex at the build output so rebuilding does not require copying or

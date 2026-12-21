@@ -271,17 +271,27 @@ coverage:
 test-cleanup owner=OWNER:
     bash tools/clean-test-containers.sh {{ owner }}
 
+# Check scoped report results and optionally capture actual PostgreSQL plans
+[group('test')]
+verify-project-reports plans='':
+    MASH_PROJECT_REPORT_PLANS={{ quote(plans) }} just test mash-server --features test-support --lib -E 'test(project_tools_volume)' --run-ignored ignored-only --success-output immediate
+
 # ---- quality ----------------------------------------------------------------
 
-# rustfmt's check, Biome in dashboard/ and site/, and Raycast's lint (Clippy is `clippy`)
+# Formatting checks, frontend lints and new PostgreSQL migration checks
 [group('quality')]
-lint: lint-rust lint-dashboard lint-site lint-raycast
+lint: lint-rust lint-dashboard lint-site lint-raycast lint-migrations
 
 # rustfmt's check for the workspace and the desktop app
 [group('quality')]
 lint-rust:
     cargo fmt --check
     cargo fmt --check --manifest-path desktop/src-tauri/Cargo.toml
+
+# Squawk's PostgreSQL migration checks against the branch base or an explicit revision
+[group('quality')]
+lint-migrations base='':
+    bash tools/lint-postgres-migrations.sh {{ quote(base) }}
 
 # Biome's check of dashboard/
 [group('quality')]

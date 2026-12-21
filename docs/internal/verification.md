@@ -272,14 +272,23 @@ model turns, time to the first final answer text, and total time. Those
 timings include Mash's retrieval and streaming overhead. A scripted model
 does not measure model quality or provider latency.
 
-The manual project-report benchmark seeds 96 chats across four projects and
-12,288 messages with mixed tool outcomes and cited decisions. Each report
-uses the authenticated query route and prints its first run plus six warm
-samples. Use a disposable PostgreSQL history database and analytical reader.
+The manual project-report check seeds 96 chats across four projects and
+12,288 messages with mixed tool outcomes and cited decisions. It checks
+project scope, counts and evidence through the authenticated query route and
+prints the first run plus six warm samples per report. Use a disposable
+PostgreSQL history database, restricted analytical reader and fixture API token.
 
 ```sh
-just test mash-server --features test-support --lib -E 'test(project_tools_volume)' --run-ignored ignored-only --success-output immediate
+just verify-project-reports
+just verify-project-reports /path/to/new-plan-directory
 ```
+
+The second command captures one JSON plan per report after the timing samples.
+PostgreSQL runs the same bounded result statement with
+`EXPLAIN (ANALYZE, BUFFERS, TIMING OFF, FORMAT JSON)` under the fixture's
+restricted reader. Compare actual rows, loops and buffer activity across
+revisions. The HTTP timings also cover provenance and coverage queries, which
+are outside these result plans.
 
 ### The service without containers
 
