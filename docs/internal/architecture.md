@@ -40,9 +40,9 @@ embedding or reranking workers use the existing authenticated, bounded
 inference contracts. Experimental Core ML reranking requires explicit
 configuration.
 
-The dashboard assistant calls only the configured OpenAI-compatible service.
-Its fixed read-only lookup tools pass through the same core and output masking.
-The key stays in the dashboard process.
+The dashboard and MCP both send Mashy questions to the authenticated Mash
+service. The server owns the model key, lookup allowlist, and request and spend
+limits. Follow a question through the [Mashy walkthrough](mashy-flow.md).
 
 ## Insights analysis and charts
 
@@ -58,17 +58,13 @@ The query language clients share (builder, SQL checker, datasets) lives in
 `crates/mash-protocol/src/analytics/`, and its execution in
 `crates/mash-history/src/history/analytics/`.
 
-The Mash server handles bounded numerical datasets, analysis and chart hint
+The Mash server handles bounded numerical datasets, analysis and chart
 validation. Historical NMF and LDA results retain their original provenance.
-Each chart result carries a renderer-neutral hint (`ChartSpec`, returned as
-`visualization`) that each surface draws itself: the dashboard draws every
-kind on LayerChart (`dashboard/src/components/ChartView.svelte`, with rows
-worked out in `dashboard/src/lib/chartView.ts` and `chartData.ts`) except word
-clouds, which it lays out and draws as SVG itself (`dashboard/src/lib/wordcloud.ts`),
-and it places the cluster map's regions itself (`dashboard/src/lib/mapRegions.ts`).
-It reads no Vega or Vega-Lite definition. Source identities,
-revisions and coverage remain attached to analyses and exports. The typed
-contracts live in `crates/mash-protocol/src/insights/`.
+Results carry rows, provenance and an optional renderer-neutral `ChartSpec`
+in `visualization`. The typed contracts live in
+[`mash-protocol`](../../crates/mash-protocol/src/insights/). The dashboard
+and MCP activity app share a Svelte renderer. Follow the
+[Insights walkthrough](insights-flow.md) from SQL to a rendered chart.
 
 ## Code organization
 
@@ -104,11 +100,12 @@ and durable-write ordering are explicit boundaries. See the
   refresh. Only the service (`mash-server`) depends on `mash-history`; every
   client reaches history through `mash-protocol`.
 - `crates/mash-host/` owns the service on this computer: the native service
-  owner, the Compose launcher and Insights installation.
-- `crates/mash-llm/` owns the model client the service's gateway, annotation
-  and the dashboard's assistant share.
-- `crates/mash-storage/` retains common history, memory and retrieval data
-  models used across those layers.
+  owner, the Compose launcher and service registration.
+- `crates/mash-server/src/insights/` owns native analysis, chart validation and
+  saved report handling. `crates/mash-server/src/assistant/` owns Mashy and
+  the model gateway, which uses the bounded model client in `crates/mash-llm/`.
+- `crates/mash-storage/` owns shared history, memory and retrieval types and
+  query contracts. The PostgreSQL implementation lives in `mash-history`.
 - `crates/mash-search/src/views/qdrant/` owns typed REST reads/setup, bounded
   gRPC document writes, collection validation and dense/BM25 retrieval.
 - `crates/mash-search/src/views/materialize.rs` prepares canonical dialogue,
