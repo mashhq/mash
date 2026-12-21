@@ -17,6 +17,8 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "list_attachments",
             "get_attachment",
             "query_history",
+            "resume_context",
+            "explain_failure",
         ],
     ),
     (

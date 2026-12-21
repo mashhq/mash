@@ -29,6 +29,7 @@ impl Operation {
             Self::Chapters { .. } => "chapters",
             Self::Annotations(_) => "annotations",
             Self::Graph(_) => "graph",
+            Self::HistoryEvidence(_) => "history_evidence",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
@@ -105,6 +106,7 @@ impl Operation {
             | Self::Installation { .. }
             | Self::Analytics(_)
             | Self::Graph(_)
+            | Self::HistoryEvidence(_)
             | Self::Query { .. }
             | Self::ListAttachments { .. }
             | Self::GetAttachment { .. }

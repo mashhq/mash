@@ -13,32 +13,28 @@ records and recent chats without reading them; this reads them. Hosts may prefix
 ## Gather
 
 Follow `/mash:history` for discovery, live tool help, source reading and
-attribution. Use the stopping point to focus the investigation.
+attribution. Use the stopping point to focus the investigation. When the
+running Mash offers `resume_context`, give it the project or the selected
+chat and machine. It gathers recent dialogue, explicit handoffs and recorded
+choices with message citations. Use `explain_failure` on a chat when the
+handoff mentions a failing command and you need its observed result.
 
 1. Call the `index` tool once, so chats that ended moments ago, and any
    handoff written in them, are searchable. If it fails or is busy, carry
-   on and say the newest work may be missing. Then call `help` with
-   `tool: "search"` for the current arguments; live help is authoritative.
-2. Find the most recent chats for this project. With words after the
-   command, `search` for them restricted to this project. Otherwise start
-   from the recent chats in the Mash note at the start of this session,
-   which carry `view=` references; without that note, use `list_chats`,
-   newest first, and keep the chats that belong to this project. Search
-   needs a query, so it cannot list the latest chats by itself. Include all
-   authorized machines unless the person requested a narrower selection,
-   and leave out the current session.
-3. Look for a handoff first: `search` this project for the exact words
-   "Mash handoff". Word search matches chats that merely mention a
-   handoff, including earlier resume reports, so keep only messages that
-   begin with the line `Mash handoff:`. The newest such message is a brief
-   the person left on purpose, so
-   lead with it, and check the chats after it for anything newer.
-4. Read the end of the three or so most recent with `view`: the last
-   requests and replies are what matter. Read further back only where the
-   ending depends on it.
-5. Call `recall_records` with this project's scope for decisions and
+   on and say the newest work may be missing.
+2. Read the `resume_context` evidence. Follow its `lookup.view` citations
+   when excerpts leave a question open. With words after the command, also
+   `search` for them restricted to this project. Include all authorized
+   machines unless the person requested a narrower selection. Leave out
+   the current session when choosing evidence.
+3. If `resume_context` is unavailable or leaves material gaps, start from
+   the recent chats in the Mash note at the start of the session or use
+   `list_chats`. Search this project for the exact words "Mash handoff".
+   Keep only replies that begin with `Mash handoff:`, then read the
+   newest related chats with `view` to check for changes.
+4. Call `recall_records` with this project's scope for decisions and
    preferences that bear on that work.
-6. Check available working-tree changes, referenced artifacts and live task
+5. Check available working-tree changes, referenced artifacts and live task
    state read-only before reporting them as current. Resolve later corrections
    against older plans and distinguish user decisions from agent proposals.
    Identify anything known only from the historical conversation.

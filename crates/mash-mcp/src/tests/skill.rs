@@ -54,6 +54,8 @@ fn mcp(tool: &str, text: &str) -> Result<(), String> {
             input.input.validate().map_err(|error| error.error.message)
         }
         "view" => arguments::<View>(text).map(|_| ()),
+        "resume_context" => arguments::<core::history_evidence::Resume>(text).map(|_| ()),
+        "explain_failure" => arguments::<core::history_evidence::Failure>(text).map(|_| ()),
         "list_records" => arguments::<ListRecords>(text)?
             .operation()
             .map(|_| ())

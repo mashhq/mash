@@ -75,6 +75,28 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
     };
     Ok(vec![
         example(
+            "resume_context",
+            crate::core::history_evidence::Resume {
+                project: Some("owner/project".into()),
+                chat: None,
+                nodes: None,
+                after_ms: None,
+                before_ms: None,
+            },
+        )?,
+        example(
+            "explain_failure",
+            crate::core::history_evidence::Failure {
+                chat: crate::core::history_evidence::Chat {
+                    chat_id: "RETURNED_CHAT_ID".into(),
+                    node: "MACHINE_ID".into(),
+                },
+                tool: None,
+                after_ms: None,
+                before_ms: None,
+            },
+        )?,
+        example(
             "record",
             crate::record::Record::arguments(&crate::records::Mutation {
                 operation_id: "NEW_STABLE_OPERATION_ID".into(),

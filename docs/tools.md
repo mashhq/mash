@@ -141,6 +141,42 @@ history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-resume_context">
+<summary><span class="badge">READ</span><code>resume_context</code><span class="about">Recover where work stopped in a project or a specific chat.</span></summary>
+<ul>
+<li>Returns recent dialogue, explicit Mash handoffs and recorded choices or outcomes with openable message citations.</li>
+<li>The last 14 days are the default for a project.</li>
+<li>Use before_ms to replay from a past cutoff.</li>
+<li>Never indexes or calls a model.</li>
+<li>Historical claims need a fresh check before reporting live status.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>after_ms</code><small>whole number</small></span><span class="about">Inclusive UTC epoch milliseconds. Defaults to 14 days ago for a project.</span></div>
+<div class="param"><span class="name"><code>before_ms</code><small>whole number</small></span><span class="about">Exclusive UTC epoch milliseconds. Set to a past time for a replay.</span></div>
+<div class="param"><span class="name"><code>chat</code><small>object</small></span><span class="about">Read one chat instead of selecting the most recent chats in a project.</span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Limit a project to these machines.</span></div>
+<div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Project key or recorded project folder. Use a project or a chat.</span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-explain_failure">
+<summary><span class="badge">READ</span><code>explain_failure</code><span class="about">Find observed tool failures in one archived chat.</span></summary>
+<ul>
+<li>Returns the earliest matching failures, the calling and result messages, and nearby dialogue.</li>
+<li>Use tool to filter by a recorded tool or program name and before_ms for a historical cutoff.</li>
+<li>No model or live diagnosis is run.</li>
+<li>Missing outcomes do not establish success, and a later successful call does not prove a fix.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>chat</code><small>object</small><b>required</b></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>after_ms</code><small>whole number</small></span><span class="about">Inclusive UTC epoch milliseconds.</span></div>
+<div class="param"><span class="name"><code>before_ms</code><small>whole number</small></span><span class="about">Exclusive UTC epoch milliseconds.</span></div>
+<div class="param"><span class="name"><code>tool</code><small>text</small></span><span class="about">Exact recorded tool or shell program name, case insensitive.</span></div>
+</div>
+</details>
+
 ## Analyze history
 
 <details class="mash-tool read" id="tool-describe_analytics_builder">
