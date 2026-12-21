@@ -97,6 +97,29 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
             },
         )?,
         example(
+            "decision_history",
+            crate::core::history_evidence::DecisionHistory {
+                project: Some("owner/project".into()),
+                chat: None,
+                nodes: None,
+                subject: Some("database engine".into()),
+                after_ms: None,
+                before_ms: None,
+            },
+        )?,
+        example(
+            "trace_change",
+            crate::core::history_evidence::Trace {
+                anchor: crate::core::history_evidence::LookupView {
+                    id: "RETURNED_MESSAGE_ID".into(),
+                    shared: "MACHINE_ID".into(),
+                },
+                project: None,
+                artifact: None,
+                before_ms: None,
+            },
+        )?,
+        example(
             "record",
             crate::record::Record::arguments(&crate::records::Mutation {
                 operation_id: "NEW_STABLE_OPERATION_ID".into(),

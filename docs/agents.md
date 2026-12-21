@@ -112,6 +112,7 @@ different Mash executable.
 Ask your agent:
 
 - “Use Mash to find what we decided about authentication.”
+- “Why did we choose this approach, and what did we change afterward?”
 - “Find the chat where we discussed this repository's deployment.”
 - “What did we work on last week? Show me the messages behind the answer.”
 - “Find the earlier conversation about this error.”
@@ -119,6 +120,12 @@ Ask your agent:
 The agent searches, reads the messages behind the results, and answers with
 the chat's title, date, or a link as its source. It gives raw session and
 message IDs only if you ask for them.
+
+For decisions, Mash can return the rationale saved with a record and the
+messages it cites. From a cited message, it can trace later file, commit,
+issue, and pull request references in that chat or follow a specific artifact
+across chats in the same project. An artifact that was only mentioned appears
+as a mention. See the [tool reference](tools.md#tool-decision_history).
 
 To invoke the skill explicitly, use `/mash:history` in Claude Code. In
 Codex or Copilot, select `history`. In OpenCode, Antigravity or Cursor, select

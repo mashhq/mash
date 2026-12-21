@@ -73,6 +73,35 @@ impl Mash {
         ))
         .await
     }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Find decisions in one chat or project and read the evidence behind them. Returns saved decisions with their recorded rationale, review and state, and recorded choices with quotes and message citations. Use subject for a literal phrase and before_ms to exclude evidence recorded at or after a cutoff. A recorded choice can be an observation; consult its citation before attributing approval. The default project window is 30 days."
+    )]
+    async fn decision_history(
+        &self,
+        Parameters(input): Parameters<core::history_evidence::DecisionHistory>,
+    ) -> CallToolResult {
+        self.execute(Operation::HistoryEvidence(
+            core::history_evidence::Request::Decisions(input),
+        ))
+        .await
+    }
+
+    #[tool(
+        annotations(read_only_hint = true, destructive_hint = false),
+        description = "Trace what Mash observed after a cited message. Give its lookup.view as anchor. Returns cited file, commit, issue and PR references, with made, edited, read and mentioned distinguished. By default stays in the anchor's chat. To follow one artifact across chats give project and artifact; that search defaults to the next 30 days. Sequence alone does not establish cause or current repository state."
+    )]
+    async fn trace_change(
+        &self,
+        Parameters(input): Parameters<core::history_evidence::Trace>,
+    ) -> CallToolResult {
+        self.execute(Operation::HistoryEvidence(
+            core::history_evidence::Request::Trace(input),
+        ))
+        .await
+    }
+
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
         description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."

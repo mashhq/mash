@@ -177,6 +177,43 @@ history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-decision_history">
+<summary><span class="badge">READ</span><code>decision_history</code><span class="about">Find decisions in one chat or project and read the evidence behind them.</span></summary>
+<ul>
+<li>Returns saved decisions with their recorded rationale, review and state, and recorded choices with quotes and message citations.</li>
+<li>Use subject for a literal phrase and before_ms to exclude evidence recorded at or after a cutoff.</li>
+<li>A recorded choice can be an observation; consult its citation before attributing approval.</li>
+<li>The default project window is 30 days.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>after_ms</code><small>whole number</small></span><span class="about">Inclusive UTC epoch milliseconds. Defaults to 30 days ago for a project.</span></div>
+<div class="param"><span class="name"><code>before_ms</code><small>whole number</small></span><span class="about">Exclusive UTC epoch milliseconds for cited and recorded evidence.</span></div>
+<div class="param"><span class="name"><code>chat</code><small>object</small></span><span class="about">Read one chat and its machine.</span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Limit a project to these authorized machines.</span></div>
+<div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Project key or recorded folder. Give a project or a chat.</span></div>
+<div class="param"><span class="name"><code>subject</code><small>text</small></span><span class="about">Optional literal phrase in the decision, subject or rationale.</span></div>
+</div>
+</details>
+
+<details class="mash-tool read" id="tool-trace_change">
+<summary><span class="badge">READ</span><code>trace_change</code><span class="about">Trace what Mash observed after a cited message.</span></summary>
+<ul>
+<li>Give its lookup.view as anchor.</li>
+<li>Returns cited file, commit, issue and PR references, with made, edited, read and mentioned distinguished.</li>
+<li>By default stays in the anchor's chat.</li>
+<li>To follow one artifact across chats give project and artifact; that search defaults to the next 30 days.</li>
+<li>Sequence alone does not establish cause or current repository state.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>anchor</code><small>object</small><b>required</b></span><span class="about">Copy lookup.view from a decision or another message.</span></div>
+<div class="param"><span class="name"><code>artifact</code><small>object</small></span><span class="about">A specific file, issue, pull request or commit. Required with a project.</span></div>
+<div class="param"><span class="name"><code>before_ms</code><small>whole number</small></span><span class="about">Exclusive UTC epoch milliseconds. A project defaults to 30 days after the anchor.</span></div>
+<div class="param"><span class="name"><code>project</code><small>text</small></span><span class="about">Search this project across authorized machines for the given artifact. Without a project, read only the anchor's chat.</span></div>
+</div>
+</details>
+
 ## Analyze history
 
 <details class="mash-tool read" id="tool-describe_analytics_builder">

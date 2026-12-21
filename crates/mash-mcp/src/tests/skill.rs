@@ -56,6 +56,10 @@ fn mcp(tool: &str, text: &str) -> Result<(), String> {
         "view" => arguments::<View>(text).map(|_| ()),
         "resume_context" => arguments::<core::history_evidence::Resume>(text).map(|_| ()),
         "explain_failure" => arguments::<core::history_evidence::Failure>(text).map(|_| ()),
+        "decision_history" => {
+            arguments::<core::history_evidence::DecisionHistory>(text).map(|_| ())
+        }
+        "trace_change" => arguments::<core::history_evidence::Trace>(text).map(|_| ()),
         "list_records" => arguments::<ListRecords>(text)?
             .operation()
             .map(|_| ())
