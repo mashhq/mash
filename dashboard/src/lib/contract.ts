@@ -2645,6 +2645,17 @@ export interface components {
              */
             total: number;
         };
+        CallerToolRequest: {
+            arguments: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uint8
+             * @description Unique within the returned batch.
+             */
+            id: number;
+            name: string;
+        };
         Catalog: {
             chats: components["schemas"]["Chat2"][];
             sources: components["schemas"]["Source2"][];
@@ -4147,6 +4158,10 @@ export interface components {
             gaps: components["schemas"]["Gap"][];
             /** @constant */
             type: "handoff";
+        } | {
+            requests: components["schemas"]["CallerToolRequest"][];
+            /** @constant */
+            type: "caller_tools";
         } | {
             partial: boolean;
             /** @constant */

@@ -279,6 +279,32 @@ request is never retried. A month the page starts writing by itself may be
 written once more when Mashy's reply is not a reflection at all; see
 [Insights](insights.md).
 
+### Register Mashy tool sets
+
+Register tool definitions once for agents that ask Mashy about your history.
+On a computer managed by `mash services start`, add a named set to the
+node's existing `[assistant]` configuration and run `mash services start`
+again.
+
+```toml
+[[assistant.tool_sets.releases]]
+name = "release_status"
+description = "Read the release manifest for a repository and tag."
+input_schema = { type = "object", required = ["repo", "tag"], additionalProperties = false, properties = { repo = { type = "string" }, tag = { type = "string" } } }
+```
+
+Add another `[[assistant.tool_sets.releases]]` entry for another tool in
+the same set. A group can register up to 32 sets with up to six tools in each.
+On a server you configure directly, use
+`[[assistant.groups.personal.tool_sets.releases]]` in `server.toml`, replacing
+`personal` with the authorized group, then restart the service. Remove a set
+from the configuration and restart to unregister it.
+
+Registration describes the tool. Install and authorize the actual lookup in
+the calling agent's environment, then name the set in
+[`ask_mashy`](mcp.md#give-mashy-a-tool-the-caller-can-run). Definitions contain
+names, descriptions and schemas. Keep credentials with the caller.
+
 ## Friction decisions
 
 [Your month](insights.md#priorities-habits-friction-and-repeats) counts

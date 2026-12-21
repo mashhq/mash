@@ -286,6 +286,9 @@ fn assistant_revision(
         reflection_max_tokens: configured
             .as_ref()
             .and_then(|assistant| assistant.reflection_max_tokens),
+        tool_sets: configured
+            .as_ref()
+            .map_or_default(|assistant| assistant.tool_sets.clone()),
         reflection_model: configured.and_then(|assistant| assistant.reflection_model),
         enabled: true,
     };

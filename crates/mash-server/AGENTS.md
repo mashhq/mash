@@ -92,6 +92,11 @@ the same guarantees everywhere: an opt-in service the configuration names,
 bounded single-attempt requests that are never retried by themselves, masked
 input, untrusted output that is schema-validated and citation-checked, and
 no tool that writes, runs commands, reads files or reaches the network.
+The authenticated MCP caller-tools route may return bounded requests for the
+calling agent to consider. Mash owns no executor for those tools. A request
+can name a tool set registered for the authenticated group or supply inline
+declarations. Results are caller-supplied evidence and stay out of archive
+citation validation. Keep the model gateway's own tool allowlist fixed.
 What every kind of model work spends is estimated, reserved before each
 request, capped and counted by one module, `crates/mash-llm/src/spend.rs`; do not add
 another estimator, price cache or limit check. Work sent in more than one
@@ -99,10 +104,9 @@ request holds each on a `spend::Meter`, including an annotation run and
 each request in a question conversation. Every prompt that writes prose about the
 person (Summarize and annotation, topic names, a reflection's sections)
 states `protocol::wording::RULE`, and that prose, never a quote copied from
-a chat, is checked with `wording::gendered` before it is kept. Mashy, report sections and
-the monthly reflection, interpret and question conversations keep their
-orchestration in the dashboard (or the asking client) but send each request
-through the service's assistant gateway (`/v1/assistant/{dialect}/chat/completions`,
+a chat, is checked with `wording::gendered` before it is kept. Mashy
+orchestrates questions in the service. Clients that make their own model
+requests send them through the assistant gateway (`/v1/assistant/{dialect}/chat/completions`,
 `crates/mash-server/src/assistant*`) with the machine credential: the
 service's `[assistant]` table names the model service, its key's variable,
 the models and, per group, monthly token and dollar limits; the gateway

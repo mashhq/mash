@@ -8,6 +8,8 @@
 use crate::config::ReasoningEffort;
 use serde::{Deserialize, Serialize};
 
+pub mod caller_tools;
+
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Speaker {
@@ -92,6 +94,10 @@ pub enum Event {
     Handoff {
         gaps: Vec<Gap>,
     },
+    /// A pause for the calling agent to run its own tools.
+    CallerTools {
+        requests: Vec<caller_tools::CallerToolRequest>,
+    },
     /// The answer stream finished. A partial reply can omit requested details or a handoff.
     Done {
         partial: bool,
@@ -130,6 +136,14 @@ pub struct Question {
     pub ask: Ask,
     #[serde(default)]
     pub local: LocalStatus,
+}
+
+/// Separate endpoint so a service without caller tools refuses before billing.
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ToolQuestion {
+    pub question: Question,
+    pub caller: caller_tools::CallerTools,
 }
 
 /// Facts about the reader's machine which only the dashboard can inspect.

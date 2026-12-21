@@ -1,7 +1,10 @@
 //! Collect the service's answer stream for clients that return one result.
 use super::{AppError, local_status};
 use crate::core::Paths;
-use crate::shared::protocol::assistant::{Ask, Event, Gap, Question, Reason};
+use crate::shared::protocol::assistant::{
+    Ask, Event, Gap, Question, Reason, ToolQuestion,
+    caller_tools::{CallerToolRequest, CallerTools},
+};
 use serde::Serialize;
 
 const MAX_EVENT_BYTES: usize = 512 * 1024;
@@ -12,6 +15,8 @@ pub struct Answer {
     pub answer: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub handoff: Option<Handoff>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tool_requests: Vec<CallerToolRequest>,
     #[serde(flatten)]
     pub outcome: Outcome,
 }
@@ -26,6 +31,7 @@ pub struct Handoff {
 pub enum Outcome {
     Complete,
     Partial,
+    NeedsTools,
     Failed { reason: Reason, message: String },
 }
 
@@ -35,9 +41,11 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
     ask: Ask,
     conversation_id: Option<&str>,
     want_handoff: bool,
-    mut searching: impl FnMut() -> F + Send,
+    caller: CallerTools,
+    searching: impl FnMut() -> F + Send,
 ) -> Result<Answer, AppError> {
     ask.validate()?;
+    caller.validate()?;
     let path = paths.configuration()?;
     let (server, local) = crate::blocking(move || {
         let config = crate::config::load(Some(&path))?;
@@ -55,13 +63,33 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
         Ok((server, local))
     })
     .await?;
-    let mut response = crate::shared::client::assistant::ask_in_conversation(
-        &server,
-        &Question { ask, local },
-        conversation_id,
-        want_handoff,
-    )
-    .await?;
+    let question = Question { ask, local };
+    let caller_tools = !caller.is_empty();
+    let response = if caller_tools {
+        crate::shared::client::assistant::ask_with_tools(
+            &server,
+            &ToolQuestion { question, caller },
+            conversation_id,
+        )
+        .await?
+    } else {
+        crate::shared::client::assistant::ask_in_conversation(
+            &server,
+            &question,
+            conversation_id,
+            want_handoff,
+        )
+        .await?
+    };
+    collect(response, want_handoff, caller_tools, searching).await
+}
+
+async fn collect<F: std::future::Future<Output = ()> + Send>(
+    mut response: reqwest::Response,
+    want_handoff: bool,
+    caller_tools: bool,
+    mut searching: impl FnMut() -> F + Send,
+) -> Result<Answer, AppError> {
     if !response.status().is_success() {
         return Err(crate::shared::client::assistant::question_error(response).await);
     }
@@ -77,6 +105,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
 
     let mut answer = String::new();
     let mut handoff = None;
+    let mut tool_requests = Vec::new();
     let mut line = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| interrupted())? {
         for segment in chunk.split_inclusive(|byte| *byte == b'\n') {
@@ -99,6 +128,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
                 Some(Event::Searching) => {
                     answer.clear();
                     handoff = None;
+                    tool_requests.clear();
                     searching().await;
                 }
                 Some(Event::Text { delta }) => {
@@ -112,22 +142,31 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
                         handoff = Some(Handoff { gaps });
                     }
                 }
+                Some(Event::CallerTools { requests }) => {
+                    if caller_tools {
+                        tool_requests = requests;
+                    }
+                }
                 Some(Event::Done { partial }) => {
                     let partial = partial || (want_handoff && handoff.is_none());
                     return Ok(Answer {
                         answer,
                         handoff,
-                        outcome: if partial {
+                        outcome: if !tool_requests.is_empty() {
+                            Outcome::NeedsTools
+                        } else if partial {
                             Outcome::Partial
                         } else {
                             Outcome::Complete
                         },
+                        tool_requests,
                     });
                 }
                 Some(Event::Failed { reason, message }) => {
                     return Ok(Answer {
                         answer: String::new(),
                         handoff: None,
+                        tool_requests: Vec::new(),
                         outcome: Outcome::Failed { reason, message },
                     });
                 }

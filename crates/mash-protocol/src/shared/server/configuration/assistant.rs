@@ -11,8 +11,10 @@ use super::env_name;
 use crate::AppError;
 use crate::config::{Decisions, Reasoning, ReasoningEffort};
 use crate::shared::protocol::assistant::Dialect;
+use mash_model::assistant_tools::{ToolSets, validate_sets};
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +47,9 @@ pub struct Assistant {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GroupAssistant {
+    /// Approved tool declarations reusable by callers authenticated for this group.
+    #[serde(default)]
+    pub tool_sets: Arc<ToolSets>,
     /// Tokens, input and output together; unlimited when absent.
     #[serde(default)]
     pub monthly_token_limit: Option<u64>,
@@ -86,6 +91,7 @@ impl Assistant {
         )?;
         for (group, limits) in &self.groups {
             crate::config::validate_identifier(group, "group_id")?;
+            validate_sets(&limits.tool_sets)?;
             if let Some(decisions) = &limits.decisions {
                 decisions.validate()?;
             }

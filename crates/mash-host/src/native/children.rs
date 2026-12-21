@@ -75,7 +75,10 @@ pub(super) fn server_config(
             reports.display()
         ))
     })?;
-    let annotation = annotation.map_or_else(String::new, NodeAssistant::native_table);
+    let annotation = annotation
+        .map(NodeAssistant::native_table)
+        .transpose()?
+        .unwrap_or_default();
     Ok(format!(
         "# Written by the Mash service each time it starts.\n\
          version = 1\n\

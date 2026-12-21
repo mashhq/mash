@@ -1,7 +1,8 @@
 //! A terminal model response for an agent that will continue the work.
-use super::{Event, Reader, Reason, Stop, failed, links, say};
+use super::{Event, Reader, Reason, Stop, caller_tools, failed, links, say};
 use mash_llm::{Definition, Tool};
 use mash_model::redaction::Policy;
+use mash_protocol::shared::protocol::assistant::caller_tools::CallerTool;
 use mash_protocol::shared::protocol::assistant::{FINISH_HANDOFF, Gap};
 use serde::Deserialize;
 use serde_json::json;
@@ -24,8 +25,8 @@ for missing or incomplete archived evidence. Copy a concrete reference when you
 have one. Never claim that a mention proves a merge or release. Send an empty
 gaps array when the evidence is sufficient.";
 
-pub(super) fn tool() -> Tool {
-    Tool {
+pub(super) fn tool(offered: &[CallerTool]) -> Tool {
+    let mut tool = Tool {
         r#type: "function",
         function: Definition {
             name: FINISH_HANDOFF.to_owned(),
@@ -57,7 +58,11 @@ pub(super) fn tool() -> Tool {
                 }
             }),
         },
+    };
+    if !offered.is_empty() {
+        tool.function.parameters["properties"]["tool_requests"] = caller_tools::schema(offered);
     }
+    tool
 }
 
 #[derive(Deserialize)]
@@ -65,6 +70,8 @@ pub(super) fn tool() -> Tool {
 struct Draft {
     answer: String,
     gaps: Vec<Gap>,
+    #[serde(default)]
+    tool_requests: Vec<caller_tools::DraftRequest>,
 }
 
 fn bounded(text: &str, maximum: usize) -> bool {
@@ -74,10 +81,16 @@ fn bounded(text: &str, maximum: usize) -> bool {
 pub(super) async fn send(
     arguments: &str,
     reader: &Reader,
+    offered: &[CallerTool],
     events: &mpsc::Sender<Event>,
 ) -> Result<(), Stop> {
     let invalid = || failed(Reason::Failed, "Mashy did not return a usable handoff.");
-    let Draft { answer, mut gaps } = serde_json::from_str(arguments).map_err(|_| invalid())?;
+    let Draft {
+        answer,
+        mut gaps,
+        tool_requests,
+    } = serde_json::from_str(arguments).map_err(|_| invalid())?;
+    let requests = caller_tools::requests(tool_requests, offered)?;
     if !bounded(&answer, MAX_ANSWER)
         || gaps.len() > MAX_GAPS
         || gaps.iter().any(|gap| {
@@ -99,5 +112,6 @@ pub(super) async fn send(
     let delta = links::mend(&Policy::ON.text(answer.trim()), reader);
     say(events, Event::Text { delta }).await;
     say(events, Event::Handoff { gaps }).await;
+    caller_tools::send(requests, events).await;
     Ok(())
 }

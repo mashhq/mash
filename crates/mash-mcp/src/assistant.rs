@@ -1,6 +1,9 @@
 //! Agent access to the existing Mashy question service.
 use super::{Mash, core, tool_result};
-use mash_app::shared::protocol::assistant::{Ask, OpenChat, Speaker, Turn};
+use mash_app::shared::protocol::assistant::{
+    Ask, OpenChat, Speaker, Turn,
+    caller_tools::{CallerTool, CallerToolResult, CallerTools},
+};
 use mash_model::AppError;
 use pulldown_cmark::{Event, Parser, Tag};
 use rmcp::{
@@ -29,6 +32,15 @@ pub(super) struct AskMashy {
     /// Return actionable gaps to a calling agent. Send findings back in normal follow-up messages.
     #[serde(default)]
     handoff: bool,
+    /// Name of a group tool set registered in the Mash service's configuration.
+    /// Use either `tool_set` or inline tools.
+    tool_set: Option<String>,
+    /// Optional read-only tools the calling agent can run when Mashy requests them.
+    #[serde(default)]
+    tools: Vec<CallerTool>,
+    /// Results of the preceding batch of caller tool requests, identified by ID and name.
+    #[serde(default)]
+    tool_results: Vec<CallerToolResult>,
     /// Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.
     utc_offset: Option<i32>,
 }
@@ -42,7 +54,7 @@ impl Mash {
             idempotent_hint = false,
             open_world_hint = true
         ),
-        description = "Ask Mashy to gather and synthesize evidence from retained Mash history. Uses the configured model service and can incur charges. Use only when the person asks for Mashy. Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server. Set handoff=true to get actionable gaps alongside the answer and citations. For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id. Include new findings in the follow-up question."
+        description = "Ask Mashy to gather and synthesize evidence from retained Mash history. Uses the configured model service and can incur charges. Use only when the person asks for Mashy. Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server. Set handoff=true to get actionable gaps. Select a registered tool_set or supply inline tools you can run for read-only evidence. When outcome.status is needs_tools, review each tool request before running it and send back tool_results on a follow-up. For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id."
     )]
     async fn ask_mashy(
         &self,
@@ -75,6 +87,11 @@ impl Mash {
             ask,
             input.conversation_id.as_deref(),
             input.handoff,
+            CallerTools {
+                tool_set: input.tool_set,
+                tools: input.tools,
+                tool_results: input.tool_results,
+            },
             || {
                 steps += 1.0;
                 let notification = token.clone().map(|token| {
@@ -110,6 +127,9 @@ pub(super) fn result(answer: &core::assistant::Answer) -> CallToolResult {
     let mut result = serde_json::json!({"answer": answer.answer, "citations": citations, "outcome": answer.outcome});
     if let Some(handoff) = &answer.handoff {
         result["handoff"] = serde_json::json!(handoff);
+    }
+    if !answer.tool_requests.is_empty() {
+        result["tool_requests"] = serde_json::json!(answer.tool_requests);
     }
     let (mut output, text) = match &answer.outcome {
         core::assistant::Outcome::Failed { message, .. } => {

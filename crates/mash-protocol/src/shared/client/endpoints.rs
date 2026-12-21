@@ -38,6 +38,7 @@ pub enum Endpoint {
     GraphFind,
     Assistant,
     AssistantAsk,
+    AssistantAskWithTools,
     References,
     View,
     Contexts,
@@ -125,6 +126,7 @@ impl Endpoint {
             Self::GraphFind => "graph/find",
             Self::Assistant => "assistant",
             Self::AssistantAsk => "assistant/ask",
+            Self::AssistantAskWithTools => "assistant/ask-with-tools",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -162,7 +164,7 @@ impl Endpoint {
         } else if matches!(self, Self::Events) {
             // A stream stays open; its reader reconnects after this long.
             Duration::from_secs(3600)
-        } else if matches!(self, Self::AssistantAsk) {
+        } else if matches!(self, Self::AssistantAsk | Self::AssistantAskWithTools) {
             super::super::protocol::assistant::ANSWER_DEADLINE
                 .saturating_add(Duration::from_secs(15))
         } else if matches!(self, Self::Attachment) {

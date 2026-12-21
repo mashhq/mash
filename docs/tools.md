@@ -282,9 +282,10 @@ read tools against your own history.
 <li>Uses the configured model service and can incur charges.</li>
 <li>Use only when the person asks for Mashy.</li>
 <li>Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server.</li>
-<li>Set handoff=true to get actionable gaps alongside the answer and citations.</li>
+<li>Set handoff=true to get actionable gaps.</li>
+<li>Select a registered tool_set or supply inline tools you can run for read-only evidence.</li>
+<li>When outcome.status is needs_tools, review each tool request before running it and send back tool_results on a follow-up.</li>
 <li>For follow-ups send prior messages, the same chat if relevant, and the same opaque conversation_id.</li>
-<li>Include new findings in the follow-up question.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
@@ -293,6 +294,9 @@ read tools against your own history.
 <div class="param"><span class="name"><code>handoff</code><small>true or false</small></span><span class="about">Return actionable gaps to a calling agent. Send findings back in normal follow-up messages.</span></div>
 <div class="param"><span class="name"><code>messages</code><small>list of object</small></span><span class="about">Recent user and assistant turns before this question, oldest first. Reuse them for follow-ups.</span></div>
 <div class="param"><span class="name"><code>open_chat</code><small>object</small></span><span class="about">The archived chat and owning machine for questions about a specific chat.</span></div>
+<div class="param"><span class="name"><code>tool_results</code><small>list of object</small></span><span class="about">Results of the preceding batch of caller tool requests, identified by ID and name.</span></div>
+<div class="param"><span class="name"><code>tool_set</code><small>text</small></span><span class="about">Name of a group tool set registered in the Mash service's configuration. Use either <code>tool_set</code> or inline tools.</span></div>
+<div class="param"><span class="name"><code>tools</code><small>list of object</small></span><span class="about">Optional read-only tools the calling agent can run when Mashy requests them.</span></div>
 <div class="param"><span class="name"><code>utc_offset</code><small>whole number</small></span><span class="about">Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.</span></div>
 </div>
 </details>
