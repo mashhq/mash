@@ -8195,7 +8195,7 @@
             "additionalProperties": false,
             "properties": {
               "accelerated": {
-                "description": "On Windows, embed through `DirectML` on the machine's GPU while\nindexing, using the CPU when no usable GPU is found. On unless set\nto false there; ignored on other systems.",
+                "description": "On Windows, indexing prefers Windows ML, then `DirectML`, then\nthe CPU. Set false to use the CPU. Other systems ignore this setting.",
                 "type": "boolean"
               },
               "backend": {

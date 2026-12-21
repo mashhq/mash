@@ -4091,9 +4091,8 @@ export interface components {
         EmbeddingTextBudget: number;
         Embeddings: {
             /**
-             * @description On Windows, embed through `DirectML` on the machine's GPU while
-             *     indexing, using the CPU when no usable GPU is found. On unless set
-             *     to false there; ignored on other systems.
+             * @description On Windows, indexing prefers Windows ML, then `DirectML`, then
+             *     the CPU. Set false to use the CPU. Other systems ignore this setting.
              */
             accelerated?: boolean;
             /** @constant */

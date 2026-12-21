@@ -29,7 +29,7 @@ pub(super) enum EmbeddingPoolBackend {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
     CoreMl(Box<CoreMlEmbeddingPool>),
     #[cfg(windows)]
-    DirectMl(Box<TextEmbedding>),
+    WindowsGpu(Box<TextEmbedding>, &'static str),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -134,7 +134,7 @@ impl EmbeddingPool {
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             EmbeddingPoolBackend::CoreMl(_) => "core-ml",
             #[cfg(windows)]
-            EmbeddingPoolBackend::DirectMl(_) => "directml",
+            EmbeddingPoolBackend::WindowsGpu(_, engine) => engine,
         }
     }
 
@@ -166,9 +166,9 @@ impl EmbeddingPool {
         #[cfg(windows)]
         let fallback = if accelerated {
             match super::windows_gpu::load(root) {
-                Ok(model) => {
+                Ok((model, engine)) => {
                     return Ok(Self {
-                        backend: EmbeddingPoolBackend::DirectMl(Box::new(model)),
+                        backend: EmbeddingPoolBackend::WindowsGpu(Box::new(model), engine),
                         assets_lease: None,
                         fallback: None,
                     });
@@ -210,7 +210,9 @@ impl EmbeddingPool {
             #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
             EmbeddingPoolBackend::CoreMl(embedding) => embedding.embed(groups),
             #[cfg(windows)]
-            EmbeddingPoolBackend::DirectMl(model) => super::windows_gpu::embed(model, groups),
+            EmbeddingPoolBackend::WindowsGpu(model, engine) => {
+                super::windows_gpu::embed(model, groups, engine)
+            }
         }
     }
 }

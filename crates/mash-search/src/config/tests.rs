@@ -675,7 +675,7 @@ fn redaction_switches_default_on_and_reach_the_service() {
 }
 
 #[test]
-fn local_reranking_defaults_to_directml_on_windows_and_honors_opt_out() {
+fn local_reranking_defaults_to_gpu_on_windows_and_honors_opt_out() {
     let prefix = "version = 1\n[providers]\n";
     let default = Reranking::Local {
         accelerated: cfg!(windows),

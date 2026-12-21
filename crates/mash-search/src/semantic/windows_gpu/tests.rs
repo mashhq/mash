@@ -1,6 +1,5 @@
-use super::{embedding, load, load_reranker, reranker};
+use super::{load, load_accelerated_reranker, load_directml_embedding, load_reranker};
 use crate::semantic::windows_runtime::catalog;
-use fastembed::{AutoDevicePolicy, InitOptionsUserDefined, RerankInitOptionsUserDefined};
 use std::path::PathBuf;
 
 #[test]
@@ -18,7 +17,10 @@ fn windows_ml_fastembed_preserves_directml_outputs() {
 
     // Load DirectML first to exercise registration after Mash has already
     // created its process-wide ONNX Runtime environment.
-    let baseline_vectors = load(&assets).unwrap().embed(texts, Some(4)).unwrap();
+    let baseline_vectors = load_directml_embedding(&assets)
+        .unwrap()
+        .embed(texts, Some(4))
+        .unwrap();
     let baseline_scores = load_reranker(&assets)
         .unwrap()
         .rerank(query, texts, false, Some(4))
@@ -32,10 +34,8 @@ fn windows_ml_fastembed_preserves_directml_outputs() {
             .any(|device| device.ep().ok() == Some("TensorRT-RTX"))
     );
 
-    let embedding_options = InitOptionsUserDefined::default()
-        .with_environment(env.clone())
-        .with_auto_device(AutoDevicePolicy::PreferGPU);
-    let mut model = embedding(&assets, embedding_options, "Windows ML").unwrap();
+    let (mut model, engine) = load(&assets).unwrap();
+    assert_eq!(engine, "windows-ml");
     let vectors = model.embed(texts, Some(4)).unwrap();
     assert_eq!(vectors.len(), texts.len());
     for (expected, actual) in baseline_vectors.iter().zip(vectors) {
@@ -46,13 +46,9 @@ fn windows_ml_fastembed_preserves_directml_outputs() {
         assert!(cosine > 0.999, "embedding cosine {cosine}");
     }
 
-    let reranking_options = RerankInitOptionsUserDefined::default()
-        .with_environment(env)
-        .with_auto_device(AutoDevicePolicy::PreferGPU);
-    let reranked = reranker(&assets, reranking_options, "Windows ML")
-        .unwrap()
-        .rerank(query, texts, false, Some(4))
-        .unwrap();
+    let (mut ranker, engine) = load_accelerated_reranker(&assets).unwrap();
+    assert_eq!(engine, "windows-ml");
+    let reranked = ranker.rerank(query, texts, false, Some(4)).unwrap();
     assert_eq!(reranked.len(), texts.len());
     for (expected, actual) in baseline_scores.iter().zip(reranked) {
         assert_eq!(expected.index, actual.index);

@@ -12,6 +12,22 @@ use fastembed::{
 use ort::ep;
 use std::path::Path;
 
+pub(super) fn load(root: &Path) -> Result<(TextEmbedding, &'static str), AppError> {
+    #[cfg(all(target_arch = "x86_64", target_env = "msvc"))]
+    if let Some(environment) = windows_ml() {
+        let options = InitOptionsUserDefined::default()
+            .with_environment(environment)
+            .with_auto_device(fastembed::AutoDevicePolicy::PreferGPU);
+        match embedding(root, options, "Windows ML") {
+            Ok(model) => return Ok((model, "windows-ml")),
+            Err(error) => {
+                tracing::warn!(reason = %error.error.message, "Windows ML could not load embeddings; trying DirectML");
+            }
+        }
+    }
+    load_directml_embedding(root).map(|model| (model, "directml"))
+}
+
 pub(crate) fn load_accelerated_reranker(
     root: &Path,
 ) -> Result<(TextRerank, &'static str), AppError> {
@@ -44,7 +60,7 @@ fn windows_ml() -> Option<ort::environment::Environment> {
 /// Load the model on the machine's GPU and run it once, so a machine without
 /// a usable one is found out before indexing starts.
 #[tracing::instrument(name = "load_directml_embedding", skip_all)]
-pub(super) fn load(root: &Path) -> Result<TextEmbedding, AppError> {
+fn load_directml_embedding(root: &Path) -> Result<TextEmbedding, AppError> {
     // ONNX Runtime skips software adapters, so this fails where there is no
     // DirectX 12 GPU, and it keeps small shape operations on the CPU.
     let provider = ep::DirectML::default().build().error_on_failure();
@@ -83,10 +99,11 @@ fn embedding(
     Ok(embedding)
 }
 
-#[tracing::instrument(name = "directml_embedding_batch", skip_all, fields(inputs = groups.len()))]
+#[tracing::instrument(name = "windows_gpu_embedding_batch", skip_all, fields(inputs = groups.len(), engine = engine))]
 pub(super) fn embed(
     model: &mut TextEmbedding,
     groups: &[EmbeddingGroup],
+    engine: &str,
 ) -> Result<Vec<Vec<f32>>, AppError> {
     let texts = groups
         .iter()
@@ -95,7 +112,7 @@ pub(super) fn embed(
     // One wave is one device batch.
     model
         .embed(texts, Some(groups.len().max(1)))
-        .map_err(|error| AppError::model(format!("DirectML embedding inference failed: {error}")))
+        .map_err(|error| AppError::model(format!("{engine} embedding inference failed: {error}")))
 }
 
 /// The reranker the CPU runs, on the GPU, run once before it is offered.
