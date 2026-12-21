@@ -434,25 +434,9 @@ The workspace is the executables' package `mash` (the repository root), their
 command line `mash-cli` (`cli/`), the application library `mash-app` (`app/`)
 and the crates under `crates/`. These default commands cover all of them.
 
-| Crate | Holds | Depends on |
-| --- | --- | --- |
-| `mash-query` | Pure query validation and literal matching | nothing of ours |
-| `mash-fleet` | Developer fleet CLI and readiness probe | nothing of ours |
-| `mash-model` | Vocabulary every layer shares: roles, providers, tool activity, attachments, credential masking, platform helpers, the typed error | nothing of ours |
-| `mash-ingest` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
-| `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-ingest` |
-| `mash-search` | Configuration, the embedding and reranking models, service Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
-| `mash-protocol` | What clients and the service share: the service API's wire types, the authenticated service client, durable native delivery (the upload queue), shared retrieval, the analytics query language (builder and SQL checker), the server's configuration and the Insights runtime's answers. No SQLx | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search` |
-| `mash-history` | The service's canonical PostgreSQL history: schema and migrations, the store that commits it and synchronizes the search views (`store`), chapters, archives and analytical execution. Only the service depends on it | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol` |
-| `mash-llm` | The model client: bounded, single-attempt requests to the configured model service, the service's gateway and spend accounting | `mash-model`, `mash-search`, `mash-protocol` |
-| `mash-host` | The service on this computer: the native service owner, the Compose launcher and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
-| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-host` |
-| `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics, Insights, Mashy and the model gateway | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
-| `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-ingest` |
-| `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-model`, `mash-ingest` |
-| `mash-cli` (`cli/`) | The `mash` command line: argument parsing and output | `mash-app`, `mash-mcp`, `mash-dash`, `mash-model` |
-| `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-ingest`, `mash-protocol`, `mash-search` |
-| `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, `mash` a few lines over `mash-cli` and `mash-server` a few lines over `mash-server`'s own process arguments (`cli.rs` there), the commit stamped into them, the Windows delay-load hook, and the CLI contract tests. Each program links only its own crate, so `mash` has no service or SQLx in it | `mash-cli`, `mash-server`, `mash-model` |
+The [generated crate map](crate-map.md) shows the direct workspace dependencies.
+The [architecture guide](architecture.md) explains how the crates run together
+and how to refresh the map after a manifest change.
 
 The application library is being divided from the bottom up so that an edit recompiles only its
 own crate and the ones above it; the measurements under
@@ -460,8 +444,8 @@ own crate and the ones above it; the measurements under
 internal: an item is `pub` there so another workspace crate can use it, not as
 a supported API, which is why they allow the Clippy lints that ask for
 published-API documentation. A crate lists only the crates it names in its own
-code, and one that only its tests use is a development dependency, so the table
-is the whole graph. A lower crate never refers to a higher one. When
+code, and one that only its tests use is a development dependency.
+A lower crate never refers to a higher one. When
 a function needs a type from above, it belongs with that type: masking a
 search result is `ChatMetadata::redact`, next to `ChatMetadata`, not in
 `mash-model`'s `redaction`. Inside `mash-app`, `crate::role`, `crate::AppError`

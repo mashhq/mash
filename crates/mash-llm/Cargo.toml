@@ -2,7 +2,7 @@
 name = "mash-llm"
 version.workspace = true
 edition = "2024"
-description = "Mash's model client: bounded, single-attempt requests to the configured language model service, its gateway and spend accounting"
+description = "Mash's model client for bounded, single-attempt requests to the configured language model service"
 license = "MIT OR Apache-2.0"
 publish = false
 

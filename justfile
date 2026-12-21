@@ -356,6 +356,12 @@ file-lines *args:
 agent-guides:
     python3 tools/check_agent_guides.py
 
+# Validate the crate map and architecture boundaries, or refresh the map with --write
+[group('quality')]
+[positional-arguments]
+architecture-check *args:
+    python3 tools/check_architecture.py "$@"
+
 # Check the Python pipe SDK and its compatibility with legacy history records
 [group('test')]
 connector-sdk-check:

@@ -78,6 +78,16 @@ jobs:
         run: python3 tools/check_css_budget.py
       - name: Check root and scoped agent guides
         run: python3 tools/check_agent_guides.py
+      - name: Check the architecture map and suggest walkthroughs to review
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}"; then
+            python3 tools/check_architecture.py --against "$BASE" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            python3 tools/check_architecture.py
+          fi
       - name: Keep released migrations as they were released
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
