@@ -13,7 +13,7 @@ static LINK: LazyLock<Option<regex::Regex>> =
 /// Puts right what models get wrong in the links they write: a memory named
 /// by its short id gets its real one, and a chat on this machine loses a
 /// machine name that would send the browser looking elsewhere.
-fn mend(text: &str, reader: &Reader) -> String {
+pub(super) fn mend(text: &str, reader: &Reader) -> String {
     let (Some(link), Some(short_id)) = (LINK.as_ref(), SHORT_ID.as_ref()) else {
         return text.to_owned();
     };

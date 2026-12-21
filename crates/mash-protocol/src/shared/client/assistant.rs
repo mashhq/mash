@@ -5,7 +5,7 @@
 //! with this machine's credential.
 use super::{Endpoint, get};
 use crate::shared::protocol::assistant::{
-    AssistantStatus, CONVERSATION_HEADER, Question, validate_conversation_id,
+    AssistantStatus, CONVERSATION_HEADER, HANDOFF_HEADER, Question, validate_conversation_id,
 };
 use crate::{AppError, config::SharedConfig};
 
@@ -19,13 +19,14 @@ pub async fn ask(
     config: &SharedConfig,
     question: &Question,
 ) -> Result<reqwest::Response, AppError> {
-    ask_in_conversation(config, question, None).await
+    ask_in_conversation(config, question, None, false).await
 }
 
 pub async fn ask_in_conversation(
     config: &SharedConfig,
     question: &Question,
     conversation_id: Option<&str>,
+    handoff: bool,
 ) -> Result<reqwest::Response, AppError> {
     use tracing::Instrument;
     let span = tracing::info_span!("assistant_relay", trace_id = tracing::field::Empty);
@@ -33,6 +34,9 @@ pub async fn ask_in_conversation(
     if let Some(id) = conversation_id {
         validate_conversation_id(id)?;
         request = request.header(CONVERSATION_HEADER, id);
+    }
+    if handoff {
+        request = request.header(HANDOFF_HEADER, "1");
     }
     let response = super::correlate(request, &span)
         .json(question)

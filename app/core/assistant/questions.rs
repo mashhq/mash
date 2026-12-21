@@ -1,7 +1,7 @@
 //! Collect the service's answer stream for clients that return one result.
 use super::{AppError, local_status};
 use crate::core::Paths;
-use crate::shared::protocol::assistant::{Ask, Event, Question, Reason};
+use crate::shared::protocol::assistant::{Ask, Event, Gap, Question, Reason};
 use serde::Serialize;
 
 const MAX_EVENT_BYTES: usize = 512 * 1024;
@@ -10,8 +10,15 @@ const MAX_ANSWER_BYTES: usize = 64 * 1024;
 #[derive(Serialize)]
 pub struct Answer {
     pub answer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handoff: Option<Handoff>,
     #[serde(flatten)]
     pub outcome: Outcome,
+}
+
+#[derive(Serialize)]
+pub struct Handoff {
+    pub gaps: Vec<Gap>,
 }
 
 #[derive(Serialize)]
@@ -27,6 +34,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
     paths: &Paths,
     ask: Ask,
     conversation_id: Option<&str>,
+    want_handoff: bool,
     mut searching: impl FnMut() -> F + Send,
 ) -> Result<Answer, AppError> {
     ask.validate()?;
@@ -51,6 +59,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
         &server,
         &Question { ask, local },
         conversation_id,
+        want_handoff,
     )
     .await?;
     if !response.status().is_success() {
@@ -67,6 +76,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
     }
 
     let mut answer = String::new();
+    let mut handoff = None;
     let mut line = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(|_| interrupted())? {
         for segment in chunk.split_inclusive(|byte| *byte == b'\n') {
@@ -88,6 +98,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
             match event {
                 Some(Event::Searching) => {
                     answer.clear();
+                    handoff = None;
                     searching().await;
                 }
                 Some(Event::Text { delta }) => {
@@ -96,9 +107,16 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
                     }
                     answer.push_str(&delta);
                 }
+                Some(Event::Handoff { gaps }) => {
+                    if want_handoff {
+                        handoff = Some(Handoff { gaps });
+                    }
+                }
                 Some(Event::Done { partial }) => {
+                    let partial = partial || (want_handoff && handoff.is_none());
                     return Ok(Answer {
                         answer,
+                        handoff,
                         outcome: if partial {
                             Outcome::Partial
                         } else {
@@ -109,6 +127,7 @@ pub async fn ask<F: std::future::Future<Output = ()> + Send>(
                 Some(Event::Failed { reason, message }) => {
                     return Ok(Answer {
                         answer: String::new(),
+                        handoff: None,
                         outcome: Outcome::Failed { reason, message },
                     });
                 }
