@@ -9,15 +9,21 @@ import shutil
 import subprocess
 import tarfile
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 from connector_canary_catalog import Channel
+from connector_canary_model import FIXTURE_CHANNELS, configure, fixture_model
 from connector_canary_read import FIRST, SECOND, VALUE
 
 
 class CaptureUnavailable(Exception):
     """The upstream binary did not produce the expected native test session."""
+
+
+def uses_fixture_model(name: str, channel: Channel) -> bool:
+    return name in FIXTURE_CHANNELS and not os.environ.get(channel.credential or "")
 
 
 def isolated_environment(home: Path) -> dict[str, str]:
@@ -197,7 +203,10 @@ def capture(
     base: Path,
     observe_first: Callable[[list[Path]], None],
 ) -> list[Path]:
-    if channel.credential is None or not os.environ.get(channel.credential):
+    use_fixture = uses_fixture_model(name, channel)
+    if not use_fixture and (
+        channel.credential is None or not os.environ.get(channel.credential)
+    ):
         requirement = channel.credential or "an external synthetic desktop capture"
         raise CaptureUnavailable(f"Capture requires {requirement}")
     work = base / "project"
@@ -210,14 +219,15 @@ def capture(
     if not reports_version(found, version):
         raise CaptureUnavailable("Installed agent did not report the requested version")
     (work / "canary.txt").write_text(VALUE + "\n", encoding="utf-8")
-    if name.startswith("opencode"):
+    if name.startswith("opencode") and not use_fixture:
         (work / "opencode.json").write_text(
             json.dumps(
                 {"permission": {"*": "deny", "read": "allow"}, "share": "disabled"}
             ),
             encoding="utf-8",
         )
-    env[channel.credential] = os.environ[channel.credential]
+    if channel.credential and not use_fixture:
+        env[channel.credential] = os.environ[channel.credential]
     roots_by_reader = {
         "codex": Path(env["CODEX_HOME"]) / "sessions",
         "claude-code": Path(env["CLAUDE_CONFIG_DIR"]) / "projects",
@@ -232,9 +242,20 @@ def capture(
         "Reply with the exact contents of that file. Do not edit any file or use the network."
     )
     second = f"{SECOND}. Reply again with the exact value you read from canary.txt."
-    if VALUE not in run([*start, first], work, env, "Initial prompt"):
-        raise CaptureUnavailable("Initial agent reply omitted the synthetic file value")
-    observe_first(roots)
-    if VALUE not in run([*resume, second], work, env, "Resume prompt"):
-        raise CaptureUnavailable("Resumed agent reply omitted the synthetic file value")
+    with fixture_model() if use_fixture else nullcontext() as model:
+        if model is not None:
+            configure(name, work, env, model.endpoint)
+        if VALUE not in run([*start, first], work, env, "Initial prompt"):
+            raise CaptureUnavailable(
+                "Initial agent reply omitted the synthetic file value"
+            )
+        if model is not None and not model.read_confirmed:
+            raise CaptureUnavailable(
+                "The fixture model did not receive the file read result"
+            )
+        observe_first(roots)
+        if VALUE not in run([*resume, second], work, env, "Resume prompt"):
+            raise CaptureUnavailable(
+                "Resumed agent reply omitted the synthetic file value"
+            )
     return roots
