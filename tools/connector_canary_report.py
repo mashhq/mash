@@ -56,14 +56,19 @@ def publish(report: Result, repo: str, run_id: str) -> None:
     )
     if any(issue["title"] == title for issue in existing):
         return
+    reproduction = (
+        "Re-run the capture with the same version using "
+        f"`just connector-canary capture {report.channel} {report.version} "
+        "--reader target/debug/mash-agent-connector`. "
+        if CHANNELS[report.channel].credential
+        else "Replay the two revisions from the matching desktop release. "
+    )
     body = (
         f"The {report.reader} reader failed the synthetic session from "
         f"{report.channel} version {report.version} on {report.system}.\n\n"
         f"{report.detail}\n\n"
         f"[Canary run](https://github.com/{repo}/actions/runs/{run_id})\n\n"
-        f"Re-run the capture with the same version using "
-        f"`connector_canary.py capture {report.channel} {report.version} "
-        "--reader target/debug/mash-agent-connector`. See "
+        f"{reproduction}See "
         f"[the capture and replay instructions](https://github.com/{repo}/blob/main/docs/internal/connectors.md#upstream-release-canaries). "
         "Only share a minimized, sanitized synthetic fixture.\n"
     )

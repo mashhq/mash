@@ -216,7 +216,7 @@ def verify(before: Snapshot, after: Snapshot, *, records_tools: bool) -> None:
         row["role"] == "assistant" and VALUE in dialogue(row) for row in before.rows
     ):
         raise CanaryFailure(
-            "Native history omitted the assistant's answer containing the file value"
+            "Native history omitted the initial assistant answer containing the file value"
         )
     previous_answers = {
         row["id"]
