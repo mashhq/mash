@@ -41,6 +41,15 @@ its next call, and a new build that fails to start is reported by name. Agents
 that do not refresh their tool list mid-session, such as Codex by default, reach
 tools added by the upgrade through `mash_call`.
 
+## Use advanced SQL
+
+The standard MCP connection offers typed tools for history and analytics.
+If you need to run custom analytical SQL through MCP, set
+`MASH_MCP_ALLOW_SQL=1` in the Mash server entry of your MCP client's
+environment and restart the connection. This adds `describe_analytics` and
+`query_analytics`. In a query, write placeholders as `$name` and put their
+values in `parameters`. The `--lean` connection offers its smaller tool set.
+
 ## Ask Mashy from an MCP client
 
 Once the Mash service has an [assistant model configured](mashy.md#set-up-mashy),
@@ -140,9 +149,15 @@ Mash MCP server and the Mash service to use caller tools.
 
 ## Ask for a project report
 
-For a project catch-up, a decision's follow-through, recurring failures, or
-a two-period comparison, see the [project reports in the tool reference](tools.md#tool-project_brief).
-These four tools read the same evidence Mashy uses and run without a model.
+Ask “Give me a timeline of what I’ve been working on in this project.”
+Your agent can use `analyze_history` with `request.action = "project_timeline"`
+and the project name or key. Mash returns up to 32 conversations with dated
+spans, citations and coverage from the last 30 days by default. A span runs
+from the chat's start to its last recorded update. It can start before the
+window and can include idle time.
+
+For a catch-up, a decision's follow-through, recurring failures or a two-period
+comparison, see the [project reports](tools.md#tool-project_brief).
 
 ## Chart your chat activity
 

@@ -71,7 +71,8 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     let server = server.await.expect("server task");
     let tools = client.list_all_tools().await.expect("tools/list");
     assert_filter_schema(&tools);
-    let analytics = tools
+    let advanced = Mash::offering(Offered::All, true).list_all();
+    let analytics = advanced
         .iter()
         .find(|tool| tool.name == "query_analytics")
         .unwrap();
@@ -110,7 +111,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .get("anyOf")
         .and_then(serde_json::Value::as_array)
         .unwrap();
-    assert_eq!(alternatives.len(), 2);
+    assert_eq!(alternatives.len(), 3);
     let analysis_schema = serde_json::to_string(&analysis.input_schema).unwrap();
     for field in [
         "request",
@@ -122,6 +123,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         "timeline",
         "min_share",
         "stored_topics",
+        "project_timeline",
     ] {
         assert!(analysis_schema.contains(&format!("\"{field}\"")));
     }
@@ -144,7 +146,6 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "compare_periods",
             "decision_follow_through",
             "decision_history",
-            "describe_analytics",
             "describe_analytics_builder",
             "doctor",
             "explain_failure",
@@ -168,7 +169,6 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "models_install",
             "project_brief",
             "projects",
-            "query_analytics",
             "query_analytics_builder",
             "query_history",
             "recall_records",
@@ -190,7 +190,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         properties.get("request").is_some(),
         "typed requests are discoverable"
     );
-    assert!(properties.get("sql").is_some());
+    assert!(properties.get("sql").is_none());
     assert!(properties.get("shared").is_none());
     assert!(properties.get("node").is_some());
     let write_guard = write_gate.lock().await;

@@ -27,6 +27,12 @@ For decisions, distinguish user approval from assistant proposals. Cite message
 evidence; titles, scores and empty results do not establish decisions or absence.
 Recorded coverage and retained counts do not prove complete history.
 
+For a project timeline, use `analyze_history` with
+`request.action = "project_timeline"`, a project, and optionally `days`.
+Use the dated spans and openable citations to choose milestones. For counts
+and charts, start with the typed analytics builder. Use raw SQL only when
+enabled and the question requires a custom read the typed tools cannot express.
+
 When asked why something was built or decided a certain way, look at the code,
 its comments and Git history first. If those do not say, use `recall_records`
 with the file's project-relative path as `file`, then `search` for the words

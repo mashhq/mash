@@ -14,6 +14,19 @@ async fn call(
         .unwrap()
 }
 
+async fn assert_sql_is_unavailable_by_default(
+    client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
+) {
+    let absent = client
+        .call_tool(CallToolRequestParams::new("query_analytics"))
+        .await;
+    assert!(absent.is_err());
+    let hidden = call(client, "help", json!({"tool":"query_analytics"})).await;
+    assert_eq!(hidden.is_error, Some(true));
+    let bypass = call(client, "query_history", json!({"sql":"SELECT 1"})).await;
+    assert_eq!(bypass.is_error, Some(true), "{bypass:?}");
+}
+
 #[tokio::test]
 async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() {
     let directory = tempfile::tempdir().unwrap();
@@ -30,7 +43,8 @@ async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() 
         model_work: Arc::new(tokio::sync::Semaphore::new(0)),
     };
     let (server_io, client_io) = tokio::io::duplex(64 * 1024);
-    let task = tokio::spawn(async move { server.serve(server_io).await.unwrap().waiting().await });
+    let running = server.clone();
+    let task = tokio::spawn(async move { running.serve(server_io).await.unwrap().waiting().await });
     let client = ().serve(client_io).await.unwrap();
 
     let catalogue = call(&client, "describe_analytics_builder", json!({})).await;
@@ -62,7 +76,10 @@ async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() 
 
     let mut sql = inspection["query"].clone();
     sql["chart"] = serde_json::Value::Null;
-    let sql = call(&client, "query_analytics", sql).await;
+    assert_sql_is_unavailable_by_default(&client).await;
+    let sql = server
+        .query_analytics(Parameters(serde_json::from_value(sql).unwrap()))
+        .await;
     assert_ne!(sql.is_error, Some(true), "{sql:?}");
     let sql = sql.structured_content.unwrap();
     assert_eq!(answer["result"]["rows"], sql["rows"]);
@@ -85,12 +102,11 @@ async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() 
         assert_eq!(rejected.is_error, Some(true), "{rejected:?}");
     }
     // A mistaken query is told what to change, and that retrying will not help.
-    let mistaken = call(
-        &client,
-        "query_analytics",
-        json!({"sql":"SELECT created_at FROM chats"}),
-    )
-    .await;
+    let mistaken = server
+        .query_analytics(Parameters(
+            serde_json::from_value(json!({"sql":"SELECT created_at FROM chats"})).unwrap(),
+        ))
+        .await;
     assert_eq!(mistaken.is_error, Some(true), "{mistaken:?}");
     let error = &mistaken.structured_content.as_ref().unwrap()["error"];
     assert_eq!(error["kind"], "usage");

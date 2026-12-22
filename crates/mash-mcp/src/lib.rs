@@ -34,7 +34,10 @@ pub mod guidance;
 mod insights_app;
 mod listing;
 mod notify;
+mod offering;
 use listing::ListRecords;
+use offering::OFFERED;
+pub use offering::Offered;
 mod record;
 mod results;
 use results::{tool_result, tool_result_detailed};
@@ -206,63 +209,6 @@ impl Mash {
         .await
     }
 }
-
-impl Mash {
-    /// The tools as agents see them: every tool the SDK registered, each with
-    /// its input schema reduced to what a model needs to call it.
-    pub(crate) fn tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        let mut router = Self::tool_router()
-            + Self::analytics_tools()
-            + Self::acting_routers()
-            + Self::assistant_router()
-            + Self::insights_app_router();
-        for route in router.map.values_mut() {
-            route.attr.input_schema = std::sync::Arc::new(schema::plain(&route.attr.input_schema));
-        }
-        router
-    }
-
-    /// The tools one kind of server offers.
-    fn offering(offered: Offered) -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        let mut router = Self::tools();
-        if offered == Offered::Lean {
-            router.map.retain(|name, _| LEAN.contains(&name.as_ref()));
-        }
-        router
-    }
-
-    /// The tools this process serves. A process serves one MCP connection,
-    /// so what it offers is settled once, when it starts.
-    fn served() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        Self::offering(OFFERED.get().copied().unwrap_or_default())
-    }
-}
-
-/// Which tools a server offers.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Offered {
-    /// Every tool.
-    #[default]
-    All,
-    /// Only finding and reading history and memories: for a model with little
-    /// context to spare, or an agent that should not write or maintain.
-    Lean,
-}
-
-/// The lean set. Each of these only reads.
-const LEAN: [&str; 8] = [
-    "search",
-    "list_chats",
-    "view",
-    "list_records",
-    "recall_records",
-    "get_record",
-    "status",
-    "help",
-];
-
-static OFFERED: std::sync::OnceLock<Offered> = std::sync::OnceLock::new();
-
 #[tool_router]
 impl Mash {
     #[tool(

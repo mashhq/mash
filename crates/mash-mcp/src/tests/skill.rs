@@ -41,6 +41,7 @@ fn mcp(tool: &str, text: &str) -> Result<(), String> {
         return Err(format!("unregistered tool {tool}"));
     }
     match tool {
+        "analyze_history" => crate::analytics::validate_analysis_example(text),
         "search" => {
             let input = arguments::<Search>(text)?;
             core::validate_search_request(&Request {

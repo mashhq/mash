@@ -338,8 +338,8 @@ async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
 
 #[test]
 fn the_lean_set_offers_only_tools_that_find_and_read() {
-    let all = Mash::offering(Offered::All).list_all();
-    let lean = Mash::offering(Offered::Lean).list_all();
+    let all = Mash::offering(Offered::All, true).list_all();
+    let lean = Mash::offering(Offered::Lean, true).list_all();
     let mut names: Vec<&str> = lean.iter().map(|tool| tool.name.as_ref()).collect();
     names.sort_unstable();
     assert_eq!(

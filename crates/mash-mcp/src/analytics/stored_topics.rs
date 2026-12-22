@@ -6,8 +6,22 @@ use serde::Deserialize;
 #[serde(untagged)]
 #[schemars(extend("type" = "object"))]
 pub(super) enum Analyze {
+    Timeline(TimelineQuery),
     Stored(Box<StoredQuery>),
     Legacy(Box<core::insights::analysis::Query>),
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TimelineQuery {
+    nodes: Option<Vec<String>>,
+    request: TimelineRequest,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case")]
+enum TimelineRequest {
+    ProjectTimeline(core::history_evidence::project_tools::Timeline),
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -32,18 +46,28 @@ enum Action {
 }
 
 impl Analyze {
-    pub(super) fn into_request(self) -> core::insights::Request {
+    pub(super) fn operation(self) -> crate::Operation {
         match self {
+            Self::Timeline(query) => {
+                let TimelineRequest::ProjectTimeline(input) = query.request;
+                let request = core::history_evidence::project_tools::Request::Timeline {
+                    input,
+                    nodes: query.nodes,
+                };
+                crate::Operation::HistoryEvidence(core::history_evidence::Request::Project(request))
+            }
             Self::Stored(query) => {
                 let Action::StoredTopics = query.request.action;
-                core::insights::Request::StoredTopics(Box::new(
+                crate::Operation::Analytics(core::insights::Request::StoredTopics(Box::new(
                     core::insights::stored_topics::Query {
                         nodes: query.nodes,
                         selection: query.request.selection,
                     },
-                ))
+                )))
             }
-            Self::Legacy(query) => core::insights::Request::Analysis(query),
+            Self::Legacy(query) => {
+                crate::Operation::Analytics(core::insights::Request::Analysis(query))
+            }
         }
     }
 }
@@ -58,12 +82,16 @@ mod tests {
             r#"{"request":{"action":"stored_topics","selection":{"start":0,"end":1000}}}"#,
         )
         .unwrap();
-        let core::insights::Request::StoredTopics(query) = input.into_request() else {
+        let crate::Operation::Analytics(core::insights::Request::StoredTopics(query)) =
+            input.operation()
+        else {
             panic!("stored read")
         };
         assert_eq!(query.selection.start, Some(0));
         let legacy: Analyze = serde_json::from_str(r#"{"request":{"action":"topics"}}"#).unwrap();
-        let core::insights::Request::Analysis(query) = legacy.into_request() else {
+        let crate::Operation::Analytics(core::insights::Request::Analysis(query)) =
+            legacy.operation()
+        else {
             panic!("legacy fit")
         };
         assert_eq!(

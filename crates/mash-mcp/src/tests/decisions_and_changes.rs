@@ -105,6 +105,109 @@ async fn seed_trace(backend: &mash_server::test_support::Service) {
 }
 
 #[tokio::test]
+async fn project_timeline_returns_scoped_chat_spans_without_raw_sql() {
+    let root = tempfile::tempdir().unwrap();
+    let backend = mash_server::test_support::Service::start(root.path()).await;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let now = i64::try_from(now.as_millis()).unwrap();
+    let day = 86_400_000;
+    seed(
+        &backend,
+        "active-atlas",
+        "atlas",
+        vec![
+            message("outside-window", 0, now - 40 * day, Role::User, "Old work"),
+            message(
+                "first-in-window",
+                1,
+                now - 2 * day,
+                Role::User,
+                "Review the migration",
+            ),
+            message(
+                "last-in-window",
+                2,
+                now - day,
+                Role::Assistant,
+                "Migration reviewed",
+            ),
+        ],
+    )
+    .await;
+    seed(
+        &backend,
+        "inactive-atlas",
+        "atlas",
+        vec![message(
+            "old-chat",
+            0,
+            now - 40 * day,
+            Role::User,
+            "Previous work",
+        )],
+    )
+    .await;
+    seed(
+        &backend,
+        "other-project",
+        "globe",
+        vec![message(
+            "different-chat",
+            0,
+            now - day,
+            Role::User,
+            "Other work",
+        )],
+    )
+    .await;
+    let config = root.path().join("config.toml");
+    std::fs::write(&config, backend.configuration()).unwrap();
+    let server = Mash {
+        paths: Arc::new(Paths {
+            config: Some(config),
+            models_dir: None,
+        }),
+        gate: Arc::default(),
+        runtime: None,
+        model_work: Arc::new(tokio::sync::Semaphore::new(0)),
+    };
+    let (server_io, client_io) = tokio::io::duplex(128 * 1024);
+    let serving = tokio::spawn(async move { server.serve(server_io).await.unwrap() });
+    let client = ().serve(client_io).await.unwrap();
+    let service = serving.await.unwrap();
+    let reply = client
+        .call_tool(
+            CallToolRequestParams::new("analyze_history").with_arguments(
+                json!({"request":{"action":"project_timeline","project":"example/atlas"}})
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ),
+        )
+        .await
+        .unwrap();
+    assert_ne!(reply.is_error, Some(true), "{reply:?}");
+    let result = reply.structured_content.unwrap();
+    let rows = result["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{result}");
+    let row = &rows[0];
+    assert_eq!(row["chat_id"], "active-atlas");
+    assert_eq!(
+        row["lookup"]["view"],
+        json!({"id":"active-atlas","shared":"machine"})
+    );
+    assert!(row["started_at"].as_str().unwrap() < row["ended_at"].as_str().unwrap());
+    assert!(row.get("outcome").is_none());
+    assert_eq!(result["sources"][0]["node"], "machine");
+    assert_eq!(result["truncated"], false);
+    client.cancel().await.unwrap();
+    service.waiting().await.unwrap();
+    backend.cleanup().await;
+}
+
+#[tokio::test]
 async fn decisions_and_changes_chain_citations_and_keep_scope_and_order() {
     let root = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(root.path()).await;

@@ -829,8 +829,9 @@ mash query --sql 'SELECT agent, count(*) AS chats FROM chats GROUP BY agent ORDE
 In **Explore**, run the same query, choose a chart and use **SVG** or **PNG** to
 save the chart. Results may include sensitive history. Choose what to share.
 
-Open the schema in **Explore** or use `describe_analytics` to discover the analytical
-views. They cover sources, chats, messages, turns, tool calls, working sessions,
+Open the schema in **Explore** to discover the analytical views, or use
+`describe_analytics` from an [MCP connection with SQL enabled](mcp.md#use-advanced-sql).
+The views cover sources, chats, messages, turns, tool calls, working sessions,
 activity spans and their coverage, memories and evidence,
 the history of saved memory in `memory_records`, `memory_events` and
 `memory_links`, your reviews of it in `memory_reviews`, and how often it is
@@ -1167,13 +1168,15 @@ when their interpretation needs updating.
 
 With the [Mash plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
-can discover the schema and run bounded queries through `describe_analytics`
-and `query_analytics`, or find themes and related chats with `analyze_history`.
-It returns data and a chart hint that the host draws with its own tools. Open Insights to explore the chart interactively.
+can discover measures through `describe_analytics_builder` and run a typed query
+with `query_analytics_builder`. For “What have I been working on in this
+project?”, it can use the [project timeline action](mcp.md#ask-for-a-project-report).
+The agent can draw a chart from the returned rows. Open Insights to explore
+the data interactively.
 
 For a free-form question, the agent chooses Mash's tools directly: search
 and read the relevant messages, recall saved decisions, or query the
-analytical views for counts. It reads the results and answers in the same
+typed analytics builder for counts. It reads the results and answers in the same
 conversation, citing the messages behind its claims. No question plan is
 required. Keep project, machine and period filters on each lookup, and
 distinguish stored annotation claims from the original dialogue.
