@@ -338,7 +338,8 @@ def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
         ]
         return [*start, "-p"], [*start, "--continue", "-p"]
     if name == "cursor-agent":
-        start += ["--output-format", "text", "--mode", "ask"]
+        # Cursor requires explicit trust for the disposable workspace in print mode.
+        start += ["--trust", "--output-format", "text", "--mode", "ask"]
         return [*start, "-p"], [*start, "--continue", "-p"]
     if name == "antigravity-cli":
         start += ["--no-server", "--mode", "plan", "--model", "gemini-3.6-flash-low"]
