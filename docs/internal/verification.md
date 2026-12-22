@@ -26,7 +26,12 @@ The required workflows select checks from the merge candidate's changed
 paths. A change limited to the Python connector canary harness and its VS Code
 fixture runs the focused connector canary tooling job. Unclassified files
 still select every area. The required CI check verifies that every selected
-job ran successfully.
+required job ran successfully.
+
+The connector SDK and desktop checks require Linux and Windows for merges.
+Their macOS ARM64 jobs run the same tests on eligible candidates and report
+their own results. They can still be queued or fail when the candidate merges.
+This keeps hosted macOS runner shortages from holding the merge queue open.
 
 The CI test selection adviser proposes suites for the same merge candidate
 in a separate, read-only agentic workflow. The audit compares its proposal with

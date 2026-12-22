@@ -106,22 +106,21 @@ jobs:
             bash tools/lint-postgres-migrations.sh "$BASE"
           fi
 
-  # Native locking and crash release need real Windows and macOS processes,
-  # as well as Linux. Python 3.12 is the SDK's minimum supported version.
+  # Native locking and crash release need real processes. Python 3.12 is the
+  # SDK's minimum supported version.
   connector-sdk:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # Keep Darwin ARM64 coverage on an explicit supported image.
-        os: [ubuntu-latest, windows-latest, macos-26]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &connector-sdk-steps
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -141,6 +140,19 @@ jobs:
           uv run --project connector-sdk/examples/hermes_engineer ruff format --check connector-sdk/examples/hermes_engineer
           uv run --project connector-sdk/examples/hermes_engineer ty check connector-sdk/examples/hermes_engineer
           uv run --project connector-sdk/examples/hermes_engineer python -m pytest connector-sdk/examples/hermes_engineer/tests
+
+  # Report macOS results independently so scarce hosted ARM64 runners cannot
+  # hold the merge gate open. Use the same tests and keep their real conclusion.
+  connector-sdk-macos:
+    name: connector-sdk (macos-26)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: macos-26
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps: *connector-sdk-steps
 
   protocol:
     needs: changes
