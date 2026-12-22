@@ -189,7 +189,7 @@ def inspect(args: argparse.Namespace) -> Result:
             "Retained both turns and stable native session and message IDs",
         )
         if args.command == "capture" and uses_fixture_model(args.channel, channel):
-            detail += " using the loopback fixture model"
+            detail += " using the fixture model"
     except CaptureUnavailable as error:
         status, detail = "capture_unavailable", str(error)
     except CanaryFailure as error:

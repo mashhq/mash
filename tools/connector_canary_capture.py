@@ -114,6 +114,8 @@ def install(
         return base / "node_modules" / ".bin" / command
     if name == "antigravity-cli":
         return install_antigravity(version, base)
+    if name == "copilot-vscode":
+        return install_vscode(version, base)
     if name != "cursor-agent":
         raise CaptureUnavailable(
             "This desktop writer needs a capture from an authenticated disposable profile"
@@ -140,10 +142,12 @@ def install(
     return candidates[0]
 
 
-def download_archive(url: str, archive: Path) -> None:
+def download_archive(
+    url: str, archive: Path, *, max_bytes: int = 256 * 1024**2
+) -> None:
     request = Request(url, headers={"User-Agent": "mash-connector-canary"})
     with urlopen(request, timeout=30) as response, archive.open("wb") as file:
-        remaining = 256 * 1024 * 1024
+        remaining = max_bytes
         while chunk := response.read(64 * 1024):
             remaining -= len(chunk)
             if remaining < 0:
@@ -190,6 +194,110 @@ def install_antigravity(version: str, base: Path) -> Path:
             "Pinned Antigravity CLI archive could not be installed"
         ) from error
     return base / "antigravity"
+
+
+def install_vscode(version: str, base: Path) -> Path:
+    feed = "https://update.code.visualstudio.com/api/update/linux-x64/stable/latest"
+    archive = base / "vscode.tar.gz"
+    try:
+        with urlopen(feed, timeout=15) as response:
+            manifest = json.loads(response.read(16 * 1024))
+        if manifest["productVersion"] != version:
+            raise CaptureUnavailable("VS Code manifest moved to a different release")
+        prefix = "https://vscode.download.prss.microsoft.com/dbazure/download/stable/"
+        allowed = rf"{re.escape(prefix)}[a-f0-9]{{40}}/code-stable-x64-[0-9]+\.tar\.gz"
+        url, checksum = manifest["url"], manifest["sha256hash"]
+        if not re.fullmatch(allowed, url) or not re.fullmatch(
+            r"[a-f0-9]{64}", checksum
+        ):
+            raise CaptureUnavailable(
+                "VS Code manifest contains an invalid archive reference"
+            )
+        download_archive(url, archive, max_bytes=512 * 1024**2)
+        with archive.open("rb") as file:
+            if hashlib.file_digest(file, "sha256").hexdigest() != checksum:
+                raise CaptureUnavailable("VS Code archive checksum did not match")
+        with tarfile.open(archive, "r:gz") as source:
+            members = source.getmembers()
+            if sum(member.size for member in members) > 1536 * 1024**2:
+                raise CaptureUnavailable(
+                    "VS Code archive exceeds its extracted size bound"
+                )
+            source.extractall(base, members=members, filter="data")
+    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError) as error:
+        raise CaptureUnavailable(
+            "Pinned VS Code archive could not be installed"
+        ) from error
+    return base / "VSCode-linux-x64" / "bin" / "code"
+
+
+def capture_vscode(
+    binary: Path,
+    work: Path,
+    env: dict[str, str],
+    observe_first: Callable[[list[Path]], None],
+) -> list[Path]:
+    if shutil.which("dbus-run-session") is None:
+        raise CaptureUnavailable("VS Code capture requires dbus-run-session")
+    base = work.parent
+    profile = base / "vscode"
+    extension = Path(__file__).parent / "fixtures" / "vscode-canary"
+    user = profile / "User"
+    user.mkdir(parents=True)
+    (user / "settings.json").write_text(
+        json.dumps(
+            {
+                "chat.agent.enabled": False,
+                "extensions.autoUpdate": False,
+                "security.workspace.trust.enabled": False,
+                "telemetry.telemetryLevel": "off",
+                "update.mode": "none",
+                "workbench.startupEditor": "none",
+            }
+        ),
+        encoding="utf-8",
+    )
+    env["MASH_CANARY_VSCODE_ROOT"] = str(base)
+    command = [
+        "dbus-run-session",
+        "--",
+        "timeout",
+        "--kill-after=5s",
+        "55s",
+        str(binary.parents[1] / "code"),
+        "--ozone-platform=headless",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--user-data-dir",
+        str(profile),
+        "--extensions-dir",
+        str(base / "extensions"),
+        "--extensionDevelopmentPath",
+        str(extension.resolve()),
+        str(work),
+    ]
+    result = base / "vscode-result"
+
+    def launch(label: str) -> None:
+        result.unlink(missing_ok=True)
+        run(command, work, env, label, timeout=65)
+        if not result.is_file() or result.read_text(encoding="utf-8").strip() != VALUE:
+            raise CaptureUnavailable(f"{label} did not finish its synthetic chat turn")
+
+    launch("Initial VS Code launch")
+    observe_first([user])
+    sessions = [
+        file.stem
+        for file in user.glob("workspaceStorage/*/chatSessions/*")
+        if file.suffix in {".jsonl", ".json"} and file.is_file()
+    ]
+    if len(set(sessions)) != 1:
+        raise CaptureUnavailable(
+            "VS Code fixture could not locate its chat for reopening"
+        )
+    env["MASH_CANARY_VSCODE_SESSION"] = sessions[0]
+    launch("Resumed VS Code launch")
+    return [user]
 
 
 def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
@@ -268,6 +376,8 @@ def capture(
     if not reports_version(found, version):
         raise CaptureUnavailable("Installed agent did not report the requested version")
     (work / "canary.txt").write_text(VALUE + "\n", encoding="utf-8")
+    if name == "copilot-vscode":
+        return capture_vscode(binary, work, env, observe_first)
     if name.startswith("opencode") and not use_fixture:
         (work / "opencode.json").write_text(
             json.dumps(

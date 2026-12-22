@@ -80,6 +80,7 @@ class CanariesTest(unittest.TestCase):
         captures = {entry["channel"]: entry["capture"] for entry in plan["include"]}
         self.assertEqual(captures["codex"], "fixture")
         self.assertEqual(captures["antigravity-cli"], "fixture")
+        self.assertEqual(captures["copilot-vscode"], "fixture")
         self.assertEqual(captures["antigravity-ide"], "manual")
         self.assertEqual(captures["cursor-ide"], "manual")
         self.assertEqual(

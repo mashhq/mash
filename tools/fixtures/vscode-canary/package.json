@@ -1,0 +1,33 @@
+{
+  "name": "mash-writer-canary",
+  "publisher": "mash-test",
+  "version": "0.0.1",
+  "engines": { "vscode": "^1.100.0" },
+  "main": "./main.cjs",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "chatParticipants": [
+      {
+        "id": "mash-test.writer-canary",
+        "name": "mash-canary",
+        "fullName": "Mash Writer Canary",
+        "description": "Exercise the editor's native local chat history"
+      }
+    ],
+    "languageModelChatProviders": [
+      { "vendor": "mashfixture", "displayName": "Mash Fixture" }
+    ],
+    "languageModelTools": [
+      {
+        "name": "mash_canary_read",
+        "displayName": "Mash Fixture Read",
+        "modelDescription": "Read the canary fixture file.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        }
+      }
+    ]
+  }
+}
