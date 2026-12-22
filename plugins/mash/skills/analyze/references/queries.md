@@ -246,10 +246,12 @@ percentiles require more computation than counts or means.
 }
 ```
 
-## Which agents save memory, and how much of it is still in use?
+## Advanced SQL for memory usage
 
-Saved memory is in SQL views, not builder measures: pass the SQL to
-`query_analytics`. `agent` comes from the chat each record was saved in, not
+For individual memories and review state, use `list_records` or
+`recall_records`. The examples below aggregate memory usage through
+`query_analytics` when the connection has explicitly enabled SQL.
+`agent` comes from the chat each record was saved in, not
 from the name the agent signed it with. A record is in use while it is
 established, accepted or active, and its quoted evidence still matches.
 

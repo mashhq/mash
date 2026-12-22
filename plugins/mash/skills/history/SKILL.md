@@ -13,7 +13,7 @@ installed skill may describe another release; live help is authoritative.
 <!-- Generated from Rust MCP definitions; do not edit. -->
 
 ```json mcp:help
-{"expected_contract":"070e64f9b946d40958d9aa236de0db11e183e344553fb1a71706e8e8f8d2312e","tool":"search","topic":"discovery"}
+{"expected_contract":"2c6fe438e0b7d1753cf1fe9c2e515e09d76ee1179ee59b997b72f751e3a9bd8e","tool":"search","topic":"discovery"}
 ```
 
 
@@ -31,6 +31,12 @@ Omit unused filters. Preserve provider, project, time and machine filters.
 For decisions, distinguish user approval from assistant proposals. Cite message
 evidence; titles, scores and empty results do not establish decisions or absence.
 Recorded coverage and retained counts do not prove complete history.
+
+For a project timeline, use `analyze_history` with
+`request.action = "project_timeline"`, a project, and optionally `days`.
+Use the dated spans and openable citations to choose milestones. For counts
+and charts, start with the typed analytics builder. Use raw SQL only when
+enabled and the question requires a custom read the typed tools cannot express.
 
 When asked why something was built or decided a certain way, look at the code,
 its comments and Git history first. If those do not say, use `recall_records`

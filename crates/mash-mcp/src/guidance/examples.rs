@@ -75,6 +75,12 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
     };
     Ok(vec![
         example(
+            "analyze_history",
+            serde_json::json!({"request": {
+                "action": "project_timeline", "project": "owner/project", "days": 30
+            }}),
+        )?,
+        example(
             "resume_context",
             crate::core::history_evidence::Resume {
                 project: Some("owner/project".into()),

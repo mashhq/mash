@@ -1,6 +1,7 @@
 //! Bounded, read-only project questions shared by MCP and Mashy.
 use super::{
-    FieldCoverage, Limits, Query, QueryScope, ResultSet, Scalar, history_evidence::LookupView,
+    FieldCoverage, Limits, Query, QueryScope, ResultSet, Scalar, Source,
+    history_evidence::LookupView,
 };
 use mash_model::{AppError, redaction::Policy};
 use schemars::JsonSchema;
@@ -47,6 +48,16 @@ pub struct Project {
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct Timeline {
+    /// Project key, recorded folder, or exact display name.
+    pub project: String,
+    /// Lookback in days from now. Omit for 30 days.
+    #[schemars(range(min = 1, max = 90))]
+    pub days: Option<u16>,
+}
+
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct FollowThrough {
     pub scope: Project,
     /// A specific literal phrase in the decision, rationale or subject.
@@ -75,6 +86,10 @@ pub struct Comparison {
 #[derive(Debug, Clone)]
 pub enum Request {
     Brief(Project),
+    Timeline {
+        input: Timeline,
+        nodes: Option<Vec<String>>,
+    },
     FollowThrough(FollowThrough),
     Failures(Failures),
     Comparison(Comparison),
@@ -84,7 +99,7 @@ pub struct Plan {
     pub query: Query,
     periods: Vec<Period>,
     caveats: &'static [&'static str],
-    project_name_filter: bool,
+    project_coverage_unavailable: bool,
 }
 
 impl Request {
@@ -103,6 +118,9 @@ impl Request {
                         "Tool failures are recorded outcomes. Missing evidence does not establish that work finished.",
                     ],
                 )
+            }
+            Self::Timeline { input, nodes } => {
+                return timeline_plan(&input, nodes, now);
             }
             Self::FollowThrough(input) => {
                 required_project(&input.scope)?;
@@ -170,14 +188,69 @@ impl Request {
                 )
             }
         };
-        let (query, project_name_filter) = scoped_query(scope, &periods, sql, rows, parameters)?;
+        let (query, project_coverage_unavailable) =
+            scoped_query(scope, &periods, sql, rows, parameters)?;
         Ok(Plan {
             query,
             periods,
             caveats,
-            project_name_filter,
+            project_coverage_unavailable,
         })
     }
+}
+
+fn timeline_plan(input: &Timeline, nodes: Option<Vec<String>>, now: i64) -> Result<Plan, AppError> {
+    let days = input.days.unwrap_or(30);
+    if !(1..=90).contains(&days) {
+        return Err(AppError::usage("choose a timeline of 1 to 90 days"));
+    }
+    let period = Period {
+        after_ms: now.saturating_sub(i64::from(days) * DAY),
+        before_ms: now,
+    };
+    period.validate()?;
+    let project = bounded(&input.project)?;
+    let key = project_key(project);
+    let parameters = BTreeMap::from([
+        ("key".into(), key.map_or(Scalar::Null, Scalar::Text)),
+        ("name".into(), Scalar::Text(project.into())),
+        ("after".into(), Scalar::Integer(period.after_ms)),
+        ("before".into(), Scalar::Integer(period.before_ms)),
+    ]);
+    let query = Query {
+        sql: include_str!("project_tools/timeline.sql")
+            .lines()
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join("\n"),
+        nodes,
+        // The plan selects by indexed chat metadata, then reads notes from the
+        // bounded set. A general time selection first scans messages for chat
+        // membership and can turn this small report into a machine-wide read.
+        selection: None,
+        parameters,
+        limits: Limits {
+            max_rows: 32,
+            max_bytes: 64_000,
+            timeout_ms: 5_000,
+        },
+    };
+    query.validate()?;
+    Ok(Plan {
+        query,
+        periods: vec![period],
+        caveats: &[
+            "Spans show when the chat started and was last updated. It can start before the window, and the span can include idle time.",
+            "A truncated result contains only the most recently updated matching chats.",
+            "Topic and outcome notes come from current saved annotations. Consult their cited messages before calling work complete.",
+        ],
+        project_coverage_unavailable: true,
+    })
+}
+
+fn project_key(project: &str) -> Option<String> {
+    mash_model::project::folder(project)
+        .or_else(|| mash_storage::projects::Key::of_label(project).map(|key| key.label()))
 }
 
 fn scoped_query(
@@ -205,8 +278,7 @@ fn scoped_query(
         .unwrap_or_default();
     // Repository keys and folders can narrow the date-scoped views directly.
     // Display names are matched through the same authorized chat relation.
-    let project_key = mash_model::project::folder(project)
-        .or_else(|| mash_storage::projects::Key::of_label(project).map(|key| key.label()));
+    let project_key = project_key(project);
     let keyed = project_key.is_some();
     parameters.insert(
         "project".into(),
@@ -268,6 +340,7 @@ pub struct Report {
     pub rows: Vec<Row>,
     pub periods: Vec<Period>,
     pub source_revision: String,
+    pub sources: Vec<Source>,
     pub coverage: Vec<FieldCoverage>,
     pub excluded_undated_messages: u64,
     pub truncated: bool,
@@ -293,9 +366,11 @@ pub struct Citation {
 impl Plan {
     pub fn report(self, result: ResultSet, policy: Policy) -> Report {
         let mut warnings = result.warnings;
-        let coverage = if self.project_name_filter {
+        let coverage = if self.project_coverage_unavailable {
             if !result.provenance.coverage.is_empty() {
-                warnings.push("Use the report’s scoped coverage counts. Service-wide derived coverage does not apply to a project selected by display name.".into());
+                warnings.push(
+                    "Service-wide derived coverage is omitted for this project report.".into(),
+                );
             }
             Vec::new()
         } else {
@@ -316,7 +391,12 @@ impl Plan {
                         if let Scalar::Text(text) = &mut value
                             && !matches!(
                                 column.name.as_str(),
-                                "chat_id" | "node" | "message_id" | "later_success_id"
+                                "chat_id"
+                                    | "node"
+                                    | "message_id"
+                                    | "later_success_id"
+                                    | "topic_message_id"
+                                    | "outcome_message_id"
                             )
                         {
                             *text = policy.text(text).chars().take(350).collect();
@@ -351,6 +431,7 @@ impl Plan {
             rows,
             periods: self.periods,
             source_revision: result.provenance.source_revision,
+            sources: result.provenance.sources,
             coverage,
             excluded_undated_messages: result.provenance.excluded_undated_messages,
             truncated: result.truncated,

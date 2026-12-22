@@ -126,18 +126,15 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-query_history">
-<summary><span class="badge">READ</span><code>query_history</code><span class="about">Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views.</span></summary>
+<summary><span class="badge">READ</span><code>query_history</code><span class="about">Count or list canonical history with a typed request targeting messages, chats or turns.</span></summary>
 <ul>
 <li>Filters include agent, chat, role and time.</li>
-<li>Give exactly one of request or sql.</li>
 <li>Use node to select one authorized machine.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about">Maximum rows in sql mode; request carries its own limit.</span></div>
-<div class="param"><span class="name"><code>node</code><small>text</small></span><span class="about">Authorized machine. Typed requests default to this machine, SQL to all machines.</span></div>
-<div class="param"><span class="name"><code>request</code><small>object</small></span><span class="about">Declarative query over one machine's canonical history.</span></div>
-<div class="param"><span class="name"><code>sql</code><small>text</small></span><span class="about">PostgreSQL SELECT over the documented Insights views.</span></div>
+<div class="param"><span class="name"><code>request</code><small>object</small><b>required</b></span><span class="about">Declarative query over one machine's canonical history.</span></div>
+<div class="param"><span class="name"><code>node</code><small>text</small></span><span class="about">Authorized machine. Defaults to this machine.</span></div>
 </div>
 </details>
 
@@ -376,18 +373,21 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-describe_analytics">
-<summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mash Insights analytical views and their columns.</span></summary>
+<summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Advanced SQL tool.</span></summary>
 <ul>
-<li>Use these documented views for read-only analytical SQL over canonical history.</li>
+<li>Describe Mash Insights analytical views and their columns for a custom read-only query.</li>
+<li>Start with typed history and analytics tools for ordinary questions.</li>
 </ul>
 <p class="none">Takes no parameters.</p>
 </details>
 
 <details class="mash-tool read" id="tool-query_analytics">
-<summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mash Insights views.</span></summary>
+<summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Advanced SQL tool for custom reads that typed tools cannot express.</span></summary>
 <ul>
-<li>Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools.</li>
-<li>Inspect describe_analytics first; source coverage, truncation and provenance.coverage (how many selected chats have the derived sessions, spans, programs or references a query read) must qualify conclusions.</li>
+<li>Inspect describe_analytics first.</li>
+<li>Bind values using $name placeholders and a parameters object.</li>
+<li>Returns bounded rows, source provenance, and an optional chart hint.</li>
+<li>Qualify conclusions with coverage and truncation.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
@@ -401,14 +401,13 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-analyze_history">
-<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Read the service-owned dialogue topic hierarchy with request.action=stored_topics and request.selection (inclusive start/exclusive end UTC epoch milliseconds, machines, projects, agents, chats or turns).</span></summary>
+<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">For 'What have I been working on?' or a project timeline, use request.action=project_timeline with project and optional days (default 30).</span></summary>
 <ul>
-<li>Returns stable topic IDs, parents, scoped keyword labels and centroids, real member references, measured coverage and current/stale/missing state.</li>
-<li>Reading never fits another model, downloads or spends.</li>
-<li>Missing local embeddings include the install instruction; an existing stale hierarchy stays readable.</li>
-<li>Legacy NMF/LDA/BERTopic and ad-hoc cluster fitting are retired without reinterpreting their defaults; saved historical results keep their methods and labels.</li>
+<li>Returns dated chat spans, saved topic and outcome evidence when available, citations and coverage.</li>
+<li>For the stored dialogue topic hierarchy use request.action=stored_topics with an optional selection.</li>
+<li>It returns topic IDs, terms, member evidence and coverage without fitting a model.</li>
 <li>Explicit supplied categories remain named analyses.</li>
-<li>For a reflection use the legacy request.action=reflection with RFC3339 selection.start/end and time_zone: agents read facts and the saved writeup, while Mash writes reflections in the dashboard.</li>
+<li>For a reflection use request.action=reflection with RFC3339 selection.start/end and time_zone to read facts and the saved writeup.</li>
 </ul>
 <p class="none">Takes no parameters.</p>
 </details>
@@ -416,13 +415,13 @@ read tools against your own history.
 <details class="mash-tool write" id="tool-annotate">
 <summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message.</span></summary>
 <ul>
-<li>Before starting anything, read what is already annotated with SQL over annotations and annotation_facts (query_analytics; latest rows whose state is current). estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
+<li>Use chat to read saved notes and describe_analytics_builder to discover aggregate coverage measures before starting any annotation. estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
 <li>A run stops admitting chats once it would spend more than that estimate plus the group's margin (20% unless configured): its status then says over_estimate, what it wrote is kept, and a new estimate covers the rest, for the person to agree to again.</li>
 <li>One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections, and the notes of its chapters (a few summary sentences, friction and choices per chapter, each citing a message); claims name the chapter items they rest on in sources. background reads the service's background annotation, which the person may have opted into: its state (off, unapproved, paused with who paused it and why, limited until resumes_at, working, waiting), the chats it is sending, how many quiet chats are left (ready) and how many wait to go quiet (active), tokens and approximate dollars spent today and this month against its limits, and the projects, agents and chats left out.</li>
 <li>Approving, pausing, resuming and exclusions are the person's, in the dashboard's settings.</li>
 <li>Each run also groups the chats' topic phrases into named topics in levels (its estimate's topics part says what that adds); topics lists them, broadest first, with how many phrases still wait to be placed.</li>
-<li>Read them with SQL too: topics, chat_topics (a chat's topics at every level) and topic_phrases, and filter any query's scope by topics.</li>
-<li>Runs also merge the spellings of choices' subjects (pg, Postgres, PostgreSQL 19) into subjects with canonical names: topics lists them too, and SQL reads subjects, chat_subjects and subject_mentions.</li>
+<li>Filter typed analytical selections by the returned topic IDs.</li>
+<li>Runs also merge the spellings of choices' subjects (pg, Postgres, PostgreSQL 19) into subjects with canonical names: topics lists them too.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
@@ -430,7 +429,7 @@ read tools against your own history.
 <div class="param"><span class="name"><code>chat_id</code><small>text</small></span><span class="about">chat: the chat's ID.</span></div>
 <div class="param"><span class="name"><code>node_id</code><small>text</small></span><span class="about">chat: the machine that holds it; this machine when left out.</span></div>
 <div class="param"><span class="name"><code>run</code><small>text</small></span><span class="about">cancel: the run's ID from status.</span></div>
-<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about">estimate, start, topics: which chats, by <code>scope</code> (a period, projects, agents, machines and topics, as <code>query_analytics</code> takes them) with <code>nodes</code>, or by <code>chats</code>, each with its <code>node_id</code>.</span></div>
+<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about">estimate, start, topics: which chats, by <code>scope</code> (a period, projects, agents, machines and topics, as the typed analytics builder takes them) with <code>nodes</code>, or by <code>chats</code>, each with its <code>node_id</code>.</span></div>
 <div class="param"><span class="name"><code>token</code><small>text</small></span><span class="about">start: the <code>token</code> of the estimate the person agreed to.</span></div>
 </div>
 </details>

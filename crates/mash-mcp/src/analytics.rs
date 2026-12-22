@@ -1,11 +1,7 @@
 //! Analytical tools share the application's typed source and execution boundary.
 use super::{Mash, Operation, core};
 use rmcp::schemars;
-use rmcp::{
-    handler::server::wrapper::Parameters,
-    model::{CallToolResult, ContentBlock},
-    tool, tool_router,
-};
+use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 use serde::Deserialize;
 
 mod annotate;
@@ -13,18 +9,28 @@ mod graph;
 mod project_tools;
 mod stored_topics;
 
+#[cfg(test)]
+pub(super) fn validate_analysis_example(text: &str) -> Result<(), String> {
+    let input: stored_topics::Analyze =
+        serde_json::from_str(text).map_err(|error| error.to_string())?;
+    if let Operation::HistoryEvidence(core::history_evidence::Request::Project(request)) =
+        input.operation()
+    {
+        request
+            .plan(1_800_000_000_000)
+            .map_err(|error| error.error.message)?;
+    }
+    Ok(())
+}
+
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QueryHistory {
     /// Declarative query over one machine's canonical history.
-    pub(super) request: Option<crate::history_query::Request>,
-    /// PostgreSQL SELECT over the documented Insights views.
-    pub(super) sql: Option<String>,
-    /// Authorized machine. Typed requests default to this machine, SQL to all machines.
+    pub(super) request: crate::history_query::Request,
+    /// Authorized machine. Defaults to this machine.
     #[serde(default)]
     pub(super) node: Option<String>,
-    /// Maximum rows in sql mode; request carries its own limit.
-    pub(super) limit: Option<u32>,
 }
 
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
@@ -105,42 +111,19 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
+        description = "Count or list canonical history with a typed request targeting messages, chats or turns. Filters include agent, chat, role and time. Use node to select one authorized machine."
     )]
     async fn query_history(&self, Parameters(input): Parameters<QueryHistory>) -> CallToolResult {
-        match (input.request, input.sql) {
-            (Some(request), None) => {
-                self.execute(Operation::Query {
-                    request,
-                    node: input.node,
-                })
-                .await
-            }
-            (None, Some(sql)) => {
-                self.execute(Operation::Analytics(core::insights::Request::Query(
-                    Box::new(core::insights::Query {
-                        nodes: input.node.map(|node| vec![node]),
-                        selection: None,
-                        sql,
-                        parameters: std::collections::BTreeMap::default(),
-                        limits: core::insights::Limits {
-                            max_rows: input.limit.unwrap_or(200),
-                            ..Default::default()
-                        },
-                        chart: None,
-                    }),
-                )))
-                .await
-            }
-            _ => CallToolResult::error(vec![ContentBlock::text(
-                "provide exactly one of request or sql",
-            )]),
-        }
+        self.execute(Operation::Query {
+            request: input.request,
+            node: input.node,
+        })
+        .await
     }
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical history."
+        description = "Advanced SQL tool. Describe Mash Insights analytical views and their columns for a custom read-only query. Start with typed history and analytics tools for ordinary questions."
     )]
     async fn describe_analytics(&self) -> CallToolResult {
         self.execute(Operation::Analytics(core::insights::Request::Schema))
@@ -149,9 +132,9 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools. Inspect describe_analytics first; source coverage, truncation and provenance.coverage (how many selected chats have the derived sessions, spans, programs or references a query read) must qualify conclusions."
+        description = "Advanced SQL tool for custom reads that typed tools cannot express. Inspect describe_analytics first. Bind values using $name placeholders and a parameters object. Returns bounded rows, source provenance, and an optional chart hint. Qualify conclusions with coverage and truncation."
     )]
-    async fn query_analytics(
+    pub(super) async fn query_analytics(
         &self,
         Parameters(input): Parameters<core::insights::Query>,
     ) -> CallToolResult {
@@ -202,13 +185,12 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Read the service-owned dialogue topic hierarchy with request.action=stored_topics and request.selection (inclusive start/exclusive end UTC epoch milliseconds, machines, projects, agents, chats or turns). Returns stable topic IDs, parents, scoped keyword labels and centroids, real member references, measured coverage and current/stale/missing state. Reading never fits another model, downloads or spends. Missing local embeddings include the install instruction; an existing stale hierarchy stays readable. Legacy NMF/LDA/BERTopic and ad-hoc cluster fitting are retired without reinterpreting their defaults; saved historical results keep their methods and labels. Explicit supplied categories remain named analyses. For a reflection use the legacy request.action=reflection with RFC3339 selection.start/end and time_zone: agents read facts and the saved writeup, while Mash writes reflections in the dashboard."
+        description = "For 'What have I been working on?' or a project timeline, use request.action=project_timeline with project and optional days (default 30). Returns dated chat spans, saved topic and outcome evidence when available, citations and coverage. For the stored dialogue topic hierarchy use request.action=stored_topics with an optional selection. It returns topic IDs, terms, member evidence and coverage without fitting a model. Explicit supplied categories remain named analyses. For a reflection use request.action=reflection with RFC3339 selection.start/end and time_zone to read facts and the saved writeup."
     )]
     async fn analyze_history(
         &self,
         Parameters(input): Parameters<stored_topics::Analyze>,
     ) -> CallToolResult {
-        self.execute(Operation::Analytics(input.into_request()))
-            .await
+        self.execute(input.operation()).await
     }
 }

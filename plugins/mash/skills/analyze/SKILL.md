@@ -1,18 +1,21 @@
 ---
 name: analyze
-description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights timelines, measures, annotations, themes, evidence and charts. Use /mash:analyze or ask what you worked on, how chats ended, where work got stuck, what choices you made, or how agent usage changed.
 ---
 
 # Analyze indexed agent history
 
-Start with `describe_analytics_builder`. It lists measures, fields, units,
-missing-data semantics and executable examples. Use `query_analytics_builder`
-for structured queries and `inspect_analytics_query` to validate a request and
-see its generated SQL and bound parameters. Hosts may prefix tool names.
-Read live tool help before composing a request. The [worked queries](references/queries.md)
-cover prompt share, agent–machine rankings, model usage, response length,
-session distributions, slow tools, filtered custom aggregates and saved
-memory: which agents save it, what changed each week and what needs review.
+Start with the typed tool that answers the question. Hosts may prefix tool
+names. Use live `help` for current parameters and examples.
+
+- For “What have I been working on?” call `analyze_history` with
+  `{"request":{"action":"project_timeline","project":"owner/project","days":30}}`.
+  The project can be a key, a recorded folder or an exact name.
+- For a cited catch-up, decisions or repeated failures, use `project_brief`,
+  `decision_history` or `recurring_failures`.
+- For counts, comparisons and charts, start with `describe_analytics_builder`,
+  then use `query_analytics_builder`. The [worked queries](references/queries.md)
+  cover prompts, agents, machines, model usage, response length and runtimes.
 
 ## Free-form questions
 
@@ -21,8 +24,7 @@ towards?", "Where did I get stuck this month?", "What steps do I go through
 before a release?", "How much agent time went to tests last week?"), choose
 tools directly and answer from their results in this conversation. Use
 `recall_records` for saved decisions, `search` and `view` for dialogue, and
-the builder or analytical queries for counts, annotation facts, chapter
-notes and topics. There is no plan to submit or fixed order of operations.
+the builder for counts and groups.
 Batch independent queries where supported and run independent lookups in
 parallel. Read enough evidence to answer, then stop.
 
@@ -55,17 +57,7 @@ conditions on aggregate aliases. Inspect a new or complex request before running
 it. Unknown names return validation guidance. Correct the request using the
 catalogue and retain the corrected request with the result.
 
-For SQL outside the builder's vocabulary, use `describe_analytics` followed by
-`query_analytics` over its versioned logical views. Bind values through parameters.
-Join identities using both `source_id` and the relevant chat, message, turn or
-record ID. Keep the SQL and parameters for reproduction. Saved memory is in
-`memory_records` (every record, whatever its state), `memory_events` (each
-change) and `memory_links`; `memories` holds only records whose evidence still
-matches. How often each record is read is in `memory_reads`, and recalls that
-found nothing in `memory_misses`.
-
-Read `result.truncated`, warnings and provenance on builder responses. Read the
-same fields at the top level for SQL responses. Increase a bounded
+Read `result.truncated`, warnings and provenance on builder responses. Increase a bounded
 limit or aggregate further if truncation prevents answering the question. Never
 present returned-row counts as complete totals when rows were truncated.
 Source coverage describes the indexed material available to this query.
@@ -91,35 +83,12 @@ service. Show which excerpts will be sent before running that analysis.
 
 ## Judgments about chats: annotations
 
-For questions that need a judgment about each chat (what the person set out
-to do, how chats ended, where work got stuck, which design, technology or
-process choices they made), read the annotations first, with SQL through
-`query_analytics`: `annotations` has each chat's `goal`, `outcome`, `state`,
-`latest` and `source`; `annotation_facts` has one row per claim (`facet`
-goal, outcome, friction, choice or topic; a choice's `value` is its kind
-and `subject` what it is about, a topic's `subject` a short phrase naming
-what the chat was about), each with the `message_id` it cites. Claims of
-`annotator_version` 2 name the chapter notes they rest on in `sources`
-(`chapter_notes.item`); `chapter_notes` has each chapter's summary
-sentences, friction and choices with their cited messages, and
-`chat_summaries` each chat's summary sentence by sentence with the note items
-it rests on. For what the person works on, read the topics their phrases
-were grouped into: `topics` (one row per topic: `level` 0 for base topics,
-`parent_id`, `title`, `top` for the broadest, `chats`), `chat_topics` (each
-chat's topics at every level; count chats grouped by `topic_id` and `title`
-at one level or where `top`) and `topic_phrases`; any selection's `topics`
-takes topic IDs. Say how many chats' phrases are placed (`coverage` field
-`topic_hierarchy`); `annotate` action `topics` lists them with how they
-stand. For choices, count by canonical subject rather than spelling:
-`subjects` (one row per thing, `variants` its spellings), `chat_subjects`
-and `subject_mentions`; any selection's `subjects` takes subject IDs;
-coverage field `subjects`. Read rows
-where `latest` is true and `state` is `current`; rows with `source` `person`
-are the person's own corrections and outrank the model's. The builder's
-`annotated_chats`, `friction_moments` and `choices_made` measures count the
-same rows. Always say how many of the selected chats are annotated (count
-latest rows by `state`; chats with none are missing), and cite the messages
-behind each claim, reading them with `view` before attributing anything.
+Read stored notes on one chat with `annotate` action `chat`, or use
+`project_brief` for a project. Use `annotate` action `topics` for the
+annotation topic hierarchy and its coverage. The builder's `annotated_chats`,
+`friction_moments`, and `choices_made` measures count records across chats.
+Count choices by canonical subject where available. State annotation coverage
+and read cited messages with `view` before attributing an outcome or choice.
 
 When the chats the question needs are not annotated, say so and offer the
 `annotate` tool, which stores notes every later question reuses, before
@@ -149,14 +118,16 @@ for reproduction. Existing saved analyses keep their original methods.
 
 ## Present the result
 
-For project activity over time, group a measure by a time bucket in
-`query_analytics_builder`. Scope the project and period explicitly. Use
-`query_analytics` over `references` for exact PR, issue and commit identifiers,
-then read their cited messages. Confirm outcomes before presenting references
-as releases or completed milestones. State periods with missing coverage.
+For project milestones, read the timeline action's `started_at` and
+`ended_at` spans. Group chats into themes only where the evidence supports it.
+Use bars for observed ranges and label single-day evidence. A span can
+include idle time. Confirm outcomes with their cited messages and state
+missing coverage. For measured activity over time, group a builder measure
+by a time bucket. For exact PR, issue and commit evidence use the reference
+filters in `list_chats` or follow a cited change with `trace_change`.
 
 Use a chart when it makes the answer easier to understand. Specify the chart's
-type and result-column names through `query_analytics_builder` or `query_analytics`.
+type and result-column names through `query_analytics_builder`.
 The result's `visualization` is a renderer-neutral hint: `type`, `x`, `y`,
 `color` (the series; a heatmap's cell value), `title` and axis titles with
 units. Draw it from the returned rows with the host's own charting, keeping
@@ -173,3 +144,12 @@ compatible experiment conditions.
 
 If the service reports an unavailable model or stale index, use its readiness
 guidance. The ordinary history tools can still help with qualitative questions.
+
+## Advanced SQL
+
+Use raw SQL only if the question needs an analytical read the typed tools
+cannot express and this MCP connection offers `query_analytics`. Use
+`describe_analytics`, bind values with `$name` and a `parameters` object,
+scope the data before joining, and keep the query and parameters for
+reproduction. Join identities on `source_id` and the relevant chat, message,
+turn or record ID. Report coverage, warnings and truncation.

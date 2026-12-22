@@ -5,7 +5,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-const WORKFLOW: &str = "Use live help for current parameters and examples. Discover named chats with list_chats, subjects with search; read evidence with view by copying lookup.view. Omit unused optional filters. Check status for readiness; search does not index. Mash MCP follows upgrades: after a new build is installed, the next call runs it and the tool list may change; call a tool your list lacks through mash_call. Use live help instead of guessing aliases from cached instructions.";
+const WORKFLOW: &str = "Use live help for current parameters and examples. Find named chats with list_chats and subjects with search. Read evidence with view by copying lookup.view. For a project timeline use analyze_history with request.action=project_timeline. For counts and trends use the typed analytics builder. Start with typed tools. Use raw SQL only if enabled and needed for a custom analytical read the typed tools cannot express. Omit unused filters. Check status for readiness. After an upgrade use mash_call for newly offered tools missing from your cached list.";
 
 #[derive(Deserialize, Serialize, rmcp::schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -188,7 +188,7 @@ pub(super) async fn attach_runtime(result: &mut CallToolResult, expected: Option
 
 pub(super) fn validate_help(request: &Help) -> Result<(), String> {
     if let Some(name) = &request.tool
-        && !Mash::tools()
+        && !Mash::served()
             .list_all()
             .iter()
             .any(|tool| tool.name == *name)
@@ -230,7 +230,7 @@ pub(super) async fn help(request: Help) -> CallToolResult {
                             "record" | "list_records" | "get_record" | "recall_records"
                         )
                     } else {
-                        matches!(example.tool, "list_chats" | "view")
+                        matches!(example.tool, "list_chats" | "view" | "analyze_history")
                     },
                     |name| example.tool == name,
                 )
