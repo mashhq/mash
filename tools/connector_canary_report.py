@@ -14,7 +14,12 @@ from connector_canary_catalog import CHANNELS
 
 def load_reports(directory: Path) -> list[Result]:
     reports = []
-    for path in sorted(directory.glob("connector-canary-*/result.json")):
+    paths = sorted(directory.glob("connector-canary-*/result.json"))
+    # download-artifact extracts a lone match at the root of the download.
+    flat = directory / "result.json"
+    if flat.is_file():
+        paths.append(flat)
+    for path in paths:
         if path.stat().st_size > 8192:
             raise ValueError("Unexpected canary report size")
         report = Result(**json.loads(path.read_text(encoding="utf-8")))

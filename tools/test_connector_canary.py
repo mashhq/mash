@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from connector_canary import discover, valid_version
+from connector_canary_capture import reports_version
 from connector_canary_catalog import CHANNELS
 from connector_canary_read import (
     FIRST,
@@ -115,6 +116,12 @@ class CanariesTest(unittest.TestCase):
         with self.assertRaisesRegex(CanaryFailure, "incomplete discovery"):
             reader.scan([Path("synthetic-history")], 1)
 
+    def test_pinned_cli_version_accepts_trailing_punctuation(self) -> None:
+        self.assertTrue(reports_version("GitHub Copilot CLI 1.0.129.\n", "1.0.129"))
+        for different in ("1.0.1290", "1.0.129.1", "1.0.129-beta", "11.0.129"):
+            with self.subTest(different=different):
+                self.assertFalse(reports_version(different, "1.0.129"))
+
     def test_reports_reject_unbounded_action_text(self) -> None:
         with TemporaryDirectory() as directory:
             base = Path(directory)
@@ -130,6 +137,8 @@ class CanariesTest(unittest.TestCase):
                 "detail": "Capture requires OPENAI_API_KEY",
             }
             result.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(load_reports(base)[0].status, "capture_unavailable")
+            result = result.rename(base / "result.json")
             self.assertEqual(load_reports(base)[0].status, "capture_unavailable")
             result.write_text(
                 json.dumps({**data, "detail": "https://untrusted.invalid/"}),
