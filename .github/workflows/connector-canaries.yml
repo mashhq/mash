@@ -1,0 +1,202 @@
+name: Connector release canaries
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel to retest, or leave empty for every channel
+        type: string
+      version:
+        description: Exact upstream version, or leave empty for the latest
+        type: string
+      fixture:
+        description: Optional reviewed fixture directory name under fixtures/connector-canaries
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connector-release-canaries
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+      complete: ${{ steps.versions.outputs.complete }}
+      plan-key: ${{ steps.versions.outputs.plan-key }}
+      run-probes: ${{ steps.previous.outputs.cache-hit != 'true' }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - name: Check release feeds
+        id: versions
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION: ${{ inputs.version }}
+          FIXTURE: ${{ inputs.fixture }}
+          HAVE_OPENAI: ${{ secrets.MASH_CANARY_OPENAI_API_KEY != '' }}
+          HAVE_ANTHROPIC: ${{ secrets.MASH_CANARY_ANTHROPIC_API_KEY != '' }}
+          HAVE_CURSOR: ${{ secrets.MASH_CANARY_CURSOR_API_KEY != '' }}
+          HAVE_COPILOT: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
+        run: |
+          if [[ -n "$FIXTURE" && ( -z "$CHANNEL" || -z "$VERSION" || ! "$FIXTURE" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ) ]]; then
+            echo 'Select one channel and version and supply a valid fixture directory name.'
+            exit 1
+          fi
+          args=()
+          [[ -z "$CHANNEL" ]] || args+=(--channel "$CHANNEL")
+          [[ -z "$VERSION" ]] || args+=(--version "$VERSION")
+          releases=$(python3 tools/connector_canary.py releases "${args[@]}")
+          echo "matrix=$(jq -c '{include}' <<< "$releases")" >> "$GITHUB_OUTPUT"
+          echo "complete=$(jq -c '.unreachable == []' <<< "$releases")" >> "$GITHUB_OUTPUT"
+          fingerprint=$(printf '%s\n' "$releases" "$HAVE_OPENAI" "$HAVE_ANTHROPIC" "$HAVE_CURSOR" "$HAVE_COPILOT" | sha256sum | cut -d' ' -f1)
+          echo "plan-key=connector-plan-v1-$fingerprint" >> "$GITHUB_OUTPUT"
+          jq -r '.unreachable[] | "::warning::Could not read release feed for \(.)"' <<< "$releases"
+      - name: Check whether this release set has already been reported
+        if: github.event_name == 'schedule' && steps.versions.outputs.complete == 'true'
+        id: previous
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/canary-plan-complete
+          key: ${{ steps.versions.outputs.plan-key }}
+
+  canary:
+    needs: discover
+    if: needs.discover.outputs.run-probes == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    env:
+      CHANNEL: ${{ matrix.channel }}
+      VERSION: ${{ matrix.version }}
+      CAPTURE: ${{ matrix.capture }}
+      FIXTURE: ${{ inputs.fixture }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name == 'schedule'
+        id: seen
+        with:
+          path: ${{ runner.temp }}/canary-result
+          key: connector-canary-v1-${{ matrix.cache }}
+      - name: Check the capture prerequisite
+        if: steps.seen.outputs.cache-hit != 'true'
+        id: ready
+        env:
+          HAVE_OPENAI: ${{ secrets.MASH_CANARY_OPENAI_API_KEY != '' }}
+          HAVE_ANTHROPIC: ${{ secrets.MASH_CANARY_ANTHROPIC_API_KEY != '' }}
+          HAVE_CURSOR: ${{ secrets.MASH_CANARY_CURSOR_API_KEY != '' }}
+          HAVE_COPILOT: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/canary-result"
+          case "$CAPTURE" in
+            OPENAI_API_KEY) available=$HAVE_OPENAI ;;
+            ANTHROPIC_API_KEY) available=$HAVE_ANTHROPIC ;;
+            CURSOR_API_KEY) available=$HAVE_CURSOR ;;
+            COPILOT_GITHUB_TOKEN) available=$HAVE_COPILOT ;;
+            manual) available=false ;;
+            *) exit 1 ;;
+          esac
+          [[ -z "$FIXTURE" ]] || available=true
+          echo "capture=$available" >> "$GITHUB_OUTPUT"
+          if [[ "$available" != true ]]; then
+            python3 tools/connector_canary.py blocked "$CHANNEL" "$VERSION" --output "$RUNNER_TEMP/canary-result/result.json" || test "$?" -eq 3
+          fi
+      - uses: ./.github/actions/rust-toolchain
+        if: steps.ready.outputs.capture == 'true'
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.ready.outputs.capture == 'true'
+        with:
+          prefix-key: connector-canary-build-v1
+      - name: Build the bundled reader
+        if: steps.ready.outputs.capture == 'true'
+        run: cargo build --locked --bin mash-agent-connector
+        env:
+          CARGO_BUILD_JOBS: '2'
+          CARGO_PROFILE_DEV_DEBUG: '0'
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6
+        if: steps.ready.outputs.capture == 'true'
+        with:
+          node-version: '24'
+      - name: Generate and verify a synthetic conversation
+        if: steps.ready.outputs.capture == 'true'
+        id: probe
+        env:
+          OPENAI_API_KEY: ${{ matrix.capture == 'OPENAI_API_KEY' && secrets.MASH_CANARY_OPENAI_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ matrix.capture == 'ANTHROPIC_API_KEY' && secrets.MASH_CANARY_ANTHROPIC_API_KEY || '' }}
+          CURSOR_API_KEY: ${{ matrix.capture == 'CURSOR_API_KEY' && secrets.MASH_CANARY_CURSOR_API_KEY || '' }}
+          COPILOT_GITHUB_TOKEN: ${{ matrix.capture == 'COPILOT_GITHUB_TOKEN' && secrets.COPILOT_GITHUB_TOKEN || '' }}
+        run: |
+          result="$RUNNER_TEMP/canary-result/result.json"
+          code=0
+          args=(capture "$CHANNEL" "$VERSION")
+          if [[ -n "$FIXTURE" ]]; then
+            base="fixtures/connector-canaries/$FIXTURE"
+            args=(verify "$CHANNEL" "$VERSION" --before "$base/before/"* --after "$base/after/"*)
+          fi
+          timeout 9m python3 tools/connector_canary.py "${args[@]}" --reader target/debug/mash-agent-connector --output "$result" || code=$?
+          case "$code" in 0|3|4) ;; *) exit "$code" ;; esac
+          echo 'cache=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        if: github.event_name == 'schedule' && steps.probe.outputs.cache == 'true'
+        with:
+          path: ${{ runner.temp }}/canary-result
+          key: connector-canary-v1-${{ matrix.cache }}
+      - name: Upload the capture verdict
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v4
+        with:
+          name: connector-canary-${{ matrix.channel }}
+          path: ${{ runner.temp }}/canary-result/result.json
+          if-no-files-found: error
+          retention-days: 14
+
+  report:
+    if: always() && !cancelled() && needs.discover.result == 'success' && needs.discover.outputs.run-probes == 'true'
+    needs: [discover, canary]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: connector-canary-*
+          path: ${{ runner.temp }}/reports
+      - name: Report reader regressions
+        id: verdict
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          python3 tools/connector_canary_report.py "$RUNNER_TEMP/reports" --repo "$GITHUB_REPOSITORY" --run-id "$GITHUB_RUN_ID" --summary "$GITHUB_STEP_SUMMARY" || code=$?
+          case "$code" in 0|4) ;; *) exit "$code" ;; esac
+          echo "reader-failure=$([[ "$code" == 4 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          touch "$RUNNER_TEMP/canary-plan-complete"
+      - name: Remember this reported release set
+        if: github.event_name == 'schedule' && needs.canary.result == 'success' && needs.discover.outputs.complete == 'true'
+        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/canary-plan-complete
+          key: ${{ needs.discover.outputs.plan-key }}
+      - name: Surface a reader regression
+        if: steps.verdict.outputs.reader-failure == 'true'
+        run: exit 1

@@ -362,6 +362,12 @@ agent-guides:
 architecture-check *args:
     python3 tools/check_architecture.py "$@"
 
+# Discover upstream reader releases, capture a CLI session, or replay a synthetic fixture
+[group('test')]
+[positional-arguments]
+connector-canary *args:
+    uv run --no-project python tools/connector_canary.py "$@"
+
 # Check the Python pipe SDK and its compatibility with legacy history records
 [group('test')]
 connector-sdk-check:

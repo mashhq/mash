@@ -1,0 +1,234 @@
+"""Generate two turns in a disposable profile with an exact upstream CLI build."""
+
+from __future__ import annotations
+
+import json  # Third-party agent configuration is JSON. Keep this probe dependency-free.
+import os
+import re
+import shutil
+import subprocess
+import tarfile
+from collections.abc import Callable
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+from connector_canary_catalog import Channel
+from connector_canary_read import FIRST, SECOND, VALUE
+
+
+class CaptureUnavailable(Exception):
+    """The upstream binary did not produce the expected native test session."""
+
+
+def isolated_environment(home: Path) -> dict[str, str]:
+    # Do not inherit auth, model config, git identities, or user agent hooks.
+    env = {
+        name: os.environ[name]
+        for name in ("PATH", "LANG", "SSL_CERT_FILE")
+        if name in os.environ
+    }
+    for name in ("home", "config", "cache", "data", "state"):
+        (home / name).mkdir()
+    env.update(
+        HOME=str(home / "home"),
+        XDG_CONFIG_HOME=str(home / "config"),
+        XDG_CACHE_HOME=str(home / "cache"),
+        XDG_DATA_HOME=str(home / "data"),
+        XDG_STATE_HOME=str(home / "state"),
+        CODEX_HOME=str(home / "home" / ".codex"),
+        CLAUDE_CONFIG_DIR=str(home / "home" / ".claude"),
+        COPILOT_HOME=str(home / "home" / ".copilot"),
+        CURSOR_CONFIG_DIR=str(home / "config" / "cursor"),
+        CI="1",
+        DISABLE_AUTOUPDATER="1",
+        OPENCODE_DISABLE_AUTOUPDATE="true",
+        OPENCODE_DISABLE_SHARE="true",
+    )
+    return env
+
+
+def run(
+    argv: list[str],
+    work: Path,
+    env: dict[str, str],
+    label: str,
+    *,
+    timeout: int = 150,
+) -> str:
+    try:
+        result = subprocess.run(
+            argv,
+            cwd=work,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise CaptureUnavailable(
+            f"{label} could not complete within its runtime budget"
+        ) from error
+    if result.returncode:
+        raise CaptureUnavailable(f"{label} exited with status {result.returncode}")
+    return result.stdout
+
+
+def install(
+    name: str, channel: Channel, version: str, base: Path, env: dict[str, str]
+) -> Path:
+    if channel.package:
+        if shutil.which("npm") is None:
+            raise CaptureUnavailable(
+                "npm is required to install the pinned agent publication"
+            )
+        # A package install or postinstall has no provider credential.
+        run(
+            [
+                "npm",
+                "install",
+                "--no-audit",
+                "--no-fund",
+                "--prefix",
+                str(base),
+                f"{channel.package}@{version}",
+            ],
+            base,
+            env,
+            "Pinned npm install",
+            timeout=180,
+        )
+        command = "opencode" if name.startswith("opencode") else name
+        if name == "claude-code":
+            command = "claude"
+        return base / "node_modules" / ".bin" / command
+    if name != "cursor-agent":
+        raise CaptureUnavailable(
+            "This desktop writer needs a capture from an authenticated disposable profile"
+        )
+    # Cursor publishes immutable CLI archives at this versioned path. Keep
+    # extraction inside a scratch directory with no provider credentials.
+    url = (
+        f"https://downloads.cursor.com/lab/{version}/linux/x64/agent-cli-package.tar.gz"
+    )
+    archive = base / "cursor-agent.tar.gz"
+    request = Request(url, headers={"User-Agent": "mash-connector-canary"})
+    try:
+        with urlopen(request, timeout=30) as response, archive.open("wb") as file:
+            remaining = 256 * 1024 * 1024
+            while chunk := response.read(64 * 1024):
+                remaining -= len(chunk)
+                if remaining < 0:
+                    raise CaptureUnavailable(
+                        "Pinned Cursor CLI archive exceeds its size bound"
+                    )
+                file.write(chunk)
+        with tarfile.open(archive, "r:gz") as source:
+            source.extractall(base, filter="data")
+    except (OSError, tarfile.TarError) as error:
+        raise CaptureUnavailable(
+            "Pinned Cursor CLI archive could not be installed"
+        ) from error
+    candidates = [path for path in base.rglob("cursor-agent") if path.is_file()]
+    if len(candidates) != 1:
+        raise CaptureUnavailable(
+            "Pinned Cursor archive does not contain a unique cursor-agent"
+        )
+    return candidates[0]
+
+
+def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
+    start = [str(binary)]
+    if name == "codex":
+        return (
+            [
+                *start,
+                "exec",
+                "--sandbox",
+                "read-only",
+                "--skip-git-repo-check",
+                "--json",
+            ],
+            [*start, "exec", "resume", "--last", "--skip-git-repo-check", "--json"],
+        )
+    if name == "claude-code":
+        start += [
+            "--bare",
+            "--allowedTools",
+            "Read",
+            "--tools",
+            "Read",
+            "--permission-mode",
+            "dontAsk",
+            "--max-turns",
+            "4",
+            "--max-budget-usd",
+            "0.15",
+        ]
+        return [*start, "-p"], [*start, "--continue", "-p"]
+    if name == "copilot":
+        start += [
+            "--no-auto-update",
+            "--no-custom-instructions",
+            "--no-ask-user",
+            "--allow-tool=view",
+        ]
+        return [*start, "-p"], [*start, "--continue", "-p"]
+    if name == "cursor-agent":
+        start += ["--output-format", "text", "--mode", "ask"]
+        return [*start, "-p"], [*start, "--continue", "-p"]
+    start += ["run", "--model", "openai/gpt-5.4-mini", "--format", "json"]
+    return start, [*start, "--continue"]
+
+
+def capture(
+    name: str,
+    channel: Channel,
+    version: str,
+    base: Path,
+    observe_first: Callable[[list[Path]], None],
+) -> list[Path]:
+    if channel.credential is None or not os.environ.get(channel.credential):
+        requirement = channel.credential or "an external synthetic desktop capture"
+        raise CaptureUnavailable(f"Capture requires {requirement}")
+    work = base / "project"
+    profile = base / "profile"
+    work.mkdir()
+    profile.mkdir()
+    env = isolated_environment(profile)
+    binary = install(name, channel, version, base, env)
+    found = run([str(binary), "--version"], work, env, "Agent version check").strip()
+    if not re.search(rf"(?<![\w.]){re.escape(version)}(?![\w.])", found):
+        raise CaptureUnavailable("Installed agent did not report the requested version")
+    (work / "canary.txt").write_text(VALUE + "\n", encoding="utf-8")
+    if name.startswith("opencode"):
+        (work / "opencode.json").write_text(
+            json.dumps(
+                {"permission": {"*": "deny", "read": "allow"}, "share": "disabled"}
+            ),
+            encoding="utf-8",
+        )
+    env[channel.credential] = os.environ[channel.credential]
+    roots_by_reader = {
+        "codex": Path(env["CODEX_HOME"]) / "sessions",
+        "claude-code": Path(env["CLAUDE_CONFIG_DIR"]) / "projects",
+        "copilot": Path(env["COPILOT_HOME"]) / "session-state",
+        "cursor": Path(env["CURSOR_CONFIG_DIR"]) / "chats",
+        "opencode": Path(env["XDG_DATA_HOME"]) / "opencode",
+    }
+    roots = [roots_by_reader[channel.reader]]
+    start, resume = commands(name, binary)
+    first = (
+        f"{FIRST}. Use your read-only tool to read canary.txt in the current directory. "
+        "Reply with the exact contents of that file. Do not edit any file or use the network."
+    )
+    second = f"{SECOND}. Reply again with the exact value you read from canary.txt."
+    if VALUE not in run([*start, first], work, env, "Initial prompt"):
+        raise CaptureUnavailable("Initial agent reply omitted the synthetic file value")
+    observe_first(roots)
+    if VALUE not in run([*resume, second], work, env, "Resume prompt"):
+        raise CaptureUnavailable("Resumed agent reply omitted the synthetic file value")
+    return roots
