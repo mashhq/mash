@@ -68,19 +68,33 @@ class AreaTests(unittest.TestCase):
     def test_the_selection_tool_and_its_test_run_with_the_dashboard(self):
         self.assertEqual(answer("tools/affected_tests.py"), {"rust", "dashboard"})
 
+    def test_connector_canary_only_changes_run_the_focused_gate(self):
+        self.assertEqual(
+            answer(
+                "tools/connector_canary_capture.py",
+                "tools/test_connector_canary.py",
+                "tools/fixtures/vscode-canary/main.cjs",
+            ),
+            {"connector_canary"},
+        )
+        self.assertEqual(
+            answer("tools/connector_canary_capture.py", "crates/mash-ingest/src/lib.rs"),
+            {"connector_canary", "rust"},
+        )
+
     def test_the_output_is_one_line_per_area(self):
         printed = io.StringIO()
         with mock.patch("sys.stdin", io.StringIO("raycast/src/a.ts\n\n")), redirect_stdout(printed):
             self.assertEqual(ci_changes.main([]), 0)
-        self.assertEqual(printed.getvalue(), "rust=false\ndashboard=false\nraycast=true\ndocs=false\n")
+            self.assertEqual(printed.getvalue(), "rust=false\ndashboard=false\nraycast=true\ndocs=false\nconnector_canary=false\n")
         printed = io.StringIO()
         with redirect_stdout(printed):
             ci_changes.main(["--all"])
-        self.assertEqual(printed.getvalue(), "rust=true\ndashboard=true\nraycast=true\ndocs=true\n")
+            self.assertEqual(printed.getvalue(), "rust=true\ndashboard=true\nraycast=true\ndocs=true\nconnector_canary=true\n")
         printed = io.StringIO()
         with redirect_stdout(printed):
             ci_changes.main(["--none"])
-        self.assertEqual(printed.getvalue(), "rust=false\ndashboard=false\nraycast=false\ndocs=false\n")
+            self.assertEqual(printed.getvalue(), "rust=false\ndashboard=false\nraycast=false\ndocs=false\nconnector_canary=false\n")
 
 
 class RepositoryTests(unittest.TestCase):

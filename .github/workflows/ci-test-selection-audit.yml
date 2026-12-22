@@ -1,0 +1,43 @@
+name: CI test selection audit
+
+on:
+  workflow_run:
+    workflows: [CI, CI test selection adviser]
+    branches: [main, 'gh-readonly-queue/main/pr-*']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      adviser_run:
+        description: Completed CI test selection adviser run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.path == '.github/workflows/ci.yml' && github.event.workflow_run.event == 'merge_group') ||
+      (github.event.workflow_run.path == '.github/workflows/ci-test-selection-adviser.lock.yml' && github.event.workflow_run.conclusion == 'success')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - name: Compare suite choices with the merge candidate's actual runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_PATH: ${{ github.event.workflow_run.path }}
+          SOURCE_RUN: ${{ inputs.adviser_run || github.event.workflow_run.id }}
+        run: |
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          kind=--adviser-run
+          if [[ "$SOURCE_PATH" == .github/workflows/ci.yml ]]; then
+            kind=--ci-run
+          fi
+          python3 tools/ci_selection_audit.py --repo "$GITHUB_REPOSITORY" "$kind" "$SOURCE_RUN" >> "$GITHUB_STEP_SUMMARY"

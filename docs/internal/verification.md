@@ -20,6 +20,23 @@ embedding models or uses production backend data.
 
 ## Fast loops
 
+### Test selection in the merge queue
+
+The required workflows select checks from the merge candidate's changed
+paths. A change limited to the Python connector canary harness and its VS Code
+fixture runs the focused connector canary tooling job. Unclassified files
+still select every area. The required CI check verifies that every selected
+job ran successfully.
+
+The CI test selection adviser proposes suites for the same merge candidate
+in a separate, read-only agentic workflow. The audit compares its proposal with
+actual results by commit SHA and lists omitted suites with failures in the job
+summary. Suites with missing or unfinished evidence are marked unobserved.
+These reports carry no merge permissions and have no effect on required
+checks. Use `gh workflow run ci-test-selection-adviser.lock.yml -f
+ci_run=RUN_ID` on main to replay a merge-queue CI run, and the audit's manual
+dispatch with the adviser run ID to refresh a comparison.
+
 Two commands in `dashboard/` run only the tests a change can affect. They are
 for the edit loop; neither replaces the checks before a change lands.
 
