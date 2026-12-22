@@ -22,7 +22,7 @@ Run `just connector-canary releases` to see the same version matrix locally.
 | Codex | `codex` | Linux CLI with a loopback fixture model |
 | Claude Code | `claude-code` | Linux CLI with a loopback fixture model |
 | OpenCode | `opencode-v1`, `opencode` | Linux CLI with a loopback fixture model |
-| Copilot | `copilot`, `copilot-vscode` | Linux CLI with `COPILOT_GITHUB_TOKEN`, desktop fixture replay |
+| Copilot | `copilot`, `copilot-vscode` | Linux CLI with `COPILOT_GITHUB_TOKEN`, native VS Code workbench with a fixture model |
 | Cursor | `cursor-agent`, `cursor-ide` | Linux Agent with `MASH_CANARY_CURSOR_API_KEY`, desktop fixture replay |
 | Antigravity | `antigravity-cli`, `antigravity`, `antigravity-ide` | Linux CLI with a loopback fixture model, desktop fixture replay |
 
@@ -39,6 +39,11 @@ the native history. This verifies reader compatibility without a paid model
 call or account for those channels. Antigravity CLI uses the publisher's
 current Linux manifest and verifies its archive checksum. To replay a prior
 release after the manifest advances, use a synthetic fixture from that release.
+The VS Code canary uses a disposable extension and runs the released
+workbench headlessly. It reopens the saved local chat in a second editor
+process before sending the follow-up. This exercises the editor's chat
+catalog and transcript writes. Copilot CLI has its own probe. The VS Code
+probe verifies the checksum from the current stable Linux update manifest.
 
 Scheduled runs reuse an exact-version verdict from the Actions cache when
 available. When the release set and credential availability match a reported

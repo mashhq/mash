@@ -12,7 +12,14 @@ from threading import Thread
 from connector_canary_read import SECOND, VALUE
 
 FIXTURE_CHANNELS = frozenset(
-    {"codex", "claude-code", "opencode-v1", "opencode", "antigravity-cli"}
+    {
+        "codex",
+        "claude-code",
+        "opencode-v1",
+        "opencode",
+        "antigravity-cli",
+        "copilot-vscode",
+    }
 )
 GEMINI_STREAM_PATH = re.compile(r"/v1beta/models/[\w.-]+:streamGenerateContent")
 MAX_REQUEST = 2 * 1024 * 1024
