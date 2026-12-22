@@ -46,6 +46,7 @@ jobs:
       actions: read
     outputs:
       rust: ${{ steps.changes.outputs.rust }}
+      connector_canary: ${{ steps.changes.outputs.connector_canary }}
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - id: changes
@@ -530,6 +531,19 @@ jobs:
       - name: Verify offline search evaluation and benchmark witnesses
         run: uv run --no-project python -m unittest discover -s tools -p 'test_*.py'
 
+  connector-canary:
+    name: Connector canary tooling
+    needs: changes
+    if: needs.changes.outputs.connector_canary == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools -p 'test_connector_canary.py'
+      - run: node --check tools/fixtures/vscode-canary/main.cjs
+
   # The one status the ruleset for main requires of this workflow, on a pull
   # request and in the merge queue: it passes when every job above passed or
   # was skipped because its files did not change. A job that is skipped never
@@ -537,7 +551,7 @@ jobs:
   # waiting.
   required:
     name: ci / required
-    needs: [changes, file-lines, connector-sdk, protocol, dependencies, lint, rust, rust-postgres, rust-models, stable-source, tooling]
+    needs: [changes, file-lines, connector-sdk, protocol, dependencies, lint, rust, rust-postgres, rust-models, stable-source, tooling, connector-canary]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

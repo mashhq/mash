@@ -13,7 +13,7 @@ import json
 import sys
 
 ALWAYS = frozenset({"changes", "file-lines"})
-CONDITIONAL = frozenset(
+RUST_JOBS = frozenset(
     {
         "connector-sdk",
         "protocol",
@@ -26,6 +26,7 @@ CONDITIONAL = frozenset(
         "tooling",
     }
 )
+CONDITIONAL = RUST_JOBS | {"connector-canary"}
 
 
 class Refused(ValueError):
@@ -47,12 +48,16 @@ def validate(payload: object) -> None:
             )
         results[name] = result
     changes = payload["changes"].get("outputs")
-    rust = changes.get("rust") if isinstance(changes, dict) else None
-    if not isinstance(rust, str) or rust not in {"true", "false"}:
-        raise Refused("changes: missing or invalid rust output")
-    conditional = "success" if rust == "true" else "skipped"
+    expected_results = dict.fromkeys(ALWAYS, "success")
+    for area, jobs in (("rust", RUST_JOBS), ("connector_canary", {"connector-canary"})):
+        selected = changes.get(area) if isinstance(changes, dict) else None
+        if not isinstance(selected, str) or selected not in {"true", "false"}:
+            raise Refused(f"changes: missing or invalid {area} output")
+        expected_results.update(
+            dict.fromkeys(jobs, "success" if selected == "true" else "skipped")
+        )
     for name, actual in results.items():
-        expected = "success" if name in ALWAYS else conditional
+        expected = expected_results[name]
         if actual != expected:
             raise Refused(f"{name}: expected {expected}, got {actual}")
 

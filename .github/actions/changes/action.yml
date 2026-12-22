@@ -22,6 +22,9 @@ outputs:
   docs:
     description: Whether the website's build and its pictures are affected
     value: ${{ steps.areas.outputs.docs }}
+  connector_canary:
+    description: Whether the connector canary harness is affected
+    value: ${{ steps.areas.outputs.connector_canary }}
 
 runs:
   using: composite

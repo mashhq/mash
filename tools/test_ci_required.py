@@ -19,7 +19,7 @@ def context(rust: str = "true") -> dict[str, dict[str, object]]:
         name: {"result": "success", "outputs": {}}
         for name in ci_required.ALWAYS | ci_required.CONDITIONAL
     }
-    result["changes"]["outputs"] = {"rust": rust}
+    result["changes"]["outputs"] = {"rust": rust, "connector_canary": rust}
     if rust == "false":
         for name in ci_required.CONDITIONAL:
             result[name]["result"] = "skipped"
@@ -37,6 +37,15 @@ class RequiredTests(unittest.TestCase):
         payload = context()
         payload["connector-sdk"]["result"] = "abandoned"
         with self.assertRaisesRegex(ci_required.Refused, "connector-sdk"):
+            ci_required.validate(payload)
+
+    def test_canary_only_change_requires_the_focused_job(self) -> None:
+        payload = context("false")
+        payload["changes"]["outputs"] = {"rust": "false", "connector_canary": "true"}
+        payload["connector-canary"]["result"] = "success"
+        ci_required.validate(payload)
+        payload["connector-canary"]["result"] = "skipped"
+        with self.assertRaisesRegex(ci_required.Refused, "connector-canary"):
             ci_required.validate(payload)
 
     def test_no_dependency_accepts_failed_or_unknown_results(self) -> None:
