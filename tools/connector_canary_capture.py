@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json  # Third-party agent configuration is JSON. Keep this probe dependency-free.
 import os
 import re
@@ -13,7 +14,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from connector_canary_catalog import Channel
+from connector_canary_catalog import ANTIGRAVITY_CLI_FEED, Channel
 from connector_canary_model import FIXTURE_CHANNELS, configure, fixture_model
 from connector_canary_read import FIRST, SECOND, VALUE
 
@@ -111,6 +112,8 @@ def install(
         if name == "claude-code":
             command = "claude"
         return base / "node_modules" / ".bin" / command
+    if name == "antigravity-cli":
+        return install_antigravity(version, base)
     if name != "cursor-agent":
         raise CaptureUnavailable(
             "This desktop writer needs a capture from an authenticated disposable profile"
@@ -121,17 +124,8 @@ def install(
         f"https://downloads.cursor.com/lab/{version}/linux/x64/agent-cli-package.tar.gz"
     )
     archive = base / "cursor-agent.tar.gz"
-    request = Request(url, headers={"User-Agent": "mash-connector-canary"})
     try:
-        with urlopen(request, timeout=30) as response, archive.open("wb") as file:
-            remaining = 256 * 1024 * 1024
-            while chunk := response.read(64 * 1024):
-                remaining -= len(chunk)
-                if remaining < 0:
-                    raise CaptureUnavailable(
-                        "Pinned Cursor CLI archive exceeds its size bound"
-                    )
-                file.write(chunk)
+        download_archive(url, archive)
         with tarfile.open(archive, "r:gz") as source:
             source.extractall(base, filter="data")
     except (OSError, tarfile.TarError) as error:
@@ -144,6 +138,58 @@ def install(
             "Pinned Cursor archive does not contain a unique cursor-agent"
         )
     return candidates[0]
+
+
+def download_archive(url: str, archive: Path) -> None:
+    request = Request(url, headers={"User-Agent": "mash-connector-canary"})
+    with urlopen(request, timeout=30) as response, archive.open("wb") as file:
+        remaining = 256 * 1024 * 1024
+        while chunk := response.read(64 * 1024):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise CaptureUnavailable("Pinned CLI archive exceeds its size bound")
+            file.write(chunk)
+
+
+def install_antigravity(version: str, base: Path) -> Path:
+    archive = base / "antigravity-cli.tar.gz"
+    try:
+        with urlopen(ANTIGRAVITY_CLI_FEED, timeout=15) as response:
+            manifest = json.loads(response.read(16 * 1024))
+        if manifest["version"] != version:
+            raise CaptureUnavailable(
+                "Antigravity CLI manifest moved to a different release"
+            )
+        url = manifest["url"]
+        prefix = "https://storage.googleapis.com/antigravity-public/antigravity-cli/"
+        allowed = (
+            rf"{re.escape(prefix + version)}-[0-9]+/linux-x64/cli_linux_x64\.tar\.gz"
+        )
+        checksum = manifest["sha512"]
+        if not re.fullmatch(allowed, url) or not re.fullmatch(
+            r"[a-f0-9]{128}", checksum
+        ):
+            raise CaptureUnavailable(
+                "Antigravity CLI manifest contains an invalid archive reference"
+            )
+        download_archive(url, archive)
+        with archive.open("rb") as file:
+            if hashlib.file_digest(file, "sha512").hexdigest() != checksum:
+                raise CaptureUnavailable(
+                    "Antigravity CLI archive checksum did not match"
+                )
+        with tarfile.open(archive, "r:gz") as source:
+            binary = source.getmember("antigravity")
+            if not binary.isfile() or not 0 < binary.size <= 512 * 1024 * 1024:
+                raise CaptureUnavailable(
+                    "Antigravity CLI archive has an invalid binary"
+                )
+            source.extract(binary, base, filter="data")
+    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError) as error:
+        raise CaptureUnavailable(
+            "Pinned Antigravity CLI archive could not be installed"
+        ) from error
+    return base / "antigravity"
 
 
 def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
@@ -185,6 +231,9 @@ def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
         return [*start, "-p"], [*start, "--continue", "-p"]
     if name == "cursor-agent":
         start += ["--output-format", "text", "--mode", "ask"]
+        return [*start, "-p"], [*start, "--continue", "-p"]
+    if name == "antigravity-cli":
+        start += ["--no-server", "--mode", "plan", "--model", "gemini-3.6-flash-low"]
         return [*start, "-p"], [*start, "--continue", "-p"]
     start += ["run", "--model", "openai/gpt-5.4-mini", "--format", "json"]
     return start, [*start, "--continue"]
@@ -234,6 +283,10 @@ def capture(
         "copilot": Path(env["COPILOT_HOME"]) / "session-state",
         "cursor": Path(env["CURSOR_CONFIG_DIR"]) / "chats",
         "opencode": Path(env["XDG_DATA_HOME"]) / "opencode",
+        "antigravity": Path(env["HOME"])
+        / ".gemini"
+        / "antigravity-cli"
+        / "conversations",
     }
     roots = [roots_by_reader[channel.reader]]
     start, resume = commands(name, binary)
@@ -242,7 +295,7 @@ def capture(
         "Reply with the exact contents of that file. Do not edit any file or use the network."
     )
     second = f"{SECOND}. Reply again with the exact value you read from canary.txt."
-    with fixture_model() if use_fixture else nullcontext() as model:
+    with fixture_model(work / "canary.txt") if use_fixture else nullcontext() as model:
         if model is not None:
             configure(name, work, env, model.endpoint)
         if VALUE not in run([*start, first], work, env, "Initial prompt"):

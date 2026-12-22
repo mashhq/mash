@@ -24,19 +24,21 @@ Run `just connector-canary releases` to see the same version matrix locally.
 | OpenCode | `opencode-v1`, `opencode` | Linux CLI with a loopback fixture model |
 | Copilot | `copilot`, `copilot-vscode` | Linux CLI with `COPILOT_GITHUB_TOKEN`, desktop fixture replay |
 | Cursor | `cursor-agent`, `cursor-ide` | Linux Agent with `MASH_CANARY_CURSOR_API_KEY`, desktop fixture replay |
-| Antigravity | `antigravity`, `antigravity-ide` | Desktop fixture replay |
+| Antigravity | `antigravity-cli`, `antigravity`, `antigravity-ide` | Linux CLI with a loopback fixture model, desktop fixture replay |
 
 The capture job installs the exact CLI version, checks its version output, and
 uses a disposable profile. It asks the agent to read a synthetic file and
 then resumes the conversation. The bundled connector reads each revision
 over its normal framed pipe. The probe checks both prompts and replies,
-stable chat and message IDs, and a linked tool call and result. The current
-Antigravity probe checks dialogue and identity.
+stable chat and message IDs, and a linked tool call and result. The desktop
+Antigravity probes check dialogue and identity.
 
 The fixture model returns scripted API responses and checks that the agent
 actually read the file. The pinned upstream binary still writes and resumes
 the native history. This verifies reader compatibility without a paid model
-call or account for those channels.
+call or account for those channels. Antigravity CLI uses the publisher's
+current Linux manifest and verifies its archive checksum. To replay a prior
+release after the manifest advances, use a synthetic fixture from that release.
 
 Scheduled runs reuse an exact-version verdict from the Actions cache when
 available. When the release set and credential availability match a reported

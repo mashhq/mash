@@ -79,6 +79,8 @@ class CanariesTest(unittest.TestCase):
         self.assertEqual(versions["copilot-vscode"], "1.151.1")
         captures = {entry["channel"]: entry["capture"] for entry in plan["include"]}
         self.assertEqual(captures["codex"], "fixture")
+        self.assertEqual(captures["antigravity-cli"], "fixture")
+        self.assertEqual(captures["antigravity-ide"], "manual")
         self.assertEqual(captures["cursor-ide"], "manual")
         self.assertEqual(
             len({entry["cache"] for entry in plan["include"]}), len(CHANNELS) - 1
@@ -102,6 +104,12 @@ class CanariesTest(unittest.TestCase):
         after.rows.pop()
         with self.assertRaisesRegex(CanaryFailure, "resumed assistant answer"):
             verify(before, after, records_tools=True)
+
+    def test_native_message_body_can_supply_dialogue(self) -> None:
+        before, after = conversation()
+        for message in after.rows:
+            message["dialogue_text"] = ""
+        verify(before, after, records_tools=True)
 
     def test_incomplete_scan_cannot_masquerade_as_empty_history(self) -> None:
         events = [
