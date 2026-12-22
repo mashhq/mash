@@ -1,6 +1,7 @@
 """Loopback model responses for two real native-writer turns."""
 
 import json  # The upstream model wire formats are JSON.
+import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -10,7 +11,10 @@ from threading import Thread
 
 from connector_canary_read import SECOND, VALUE
 
-FIXTURE_CHANNELS = frozenset({"codex", "claude-code", "opencode-v1", "opencode"})
+FIXTURE_CHANNELS = frozenset(
+    {"codex", "claude-code", "opencode-v1", "opencode", "antigravity-cli"}
+)
+GEMINI_STREAM_PATH = re.compile(r"/v1beta/models/[\w.-]+:streamGenerateContent")
 MAX_REQUEST = 2 * 1024 * 1024
 
 
@@ -36,6 +40,13 @@ stream_max_retries = 0
     elif channel == "claude-code":
         # The local endpoint does not authenticate. Bare mode expects a key.
         env.update(ANTHROPIC_API_KEY="canary-fixture", ANTHROPIC_BASE_URL=endpoint)
+    elif channel == "antigravity-cli":
+        env.update(GEMINI_API_KEY="canary-fixture", GOOGLE_GEMINI_BASE_URL=endpoint)
+        directory = Path(env["HOME"]) / ".gemini" / "antigravity-cli"
+        directory.mkdir(parents=True)
+        (directory / "settings.json").write_text(
+            '{"modelProvider":"gemini"}\n', encoding="utf-8"
+        )
     else:
         env["OPENAI_API_KEY"] = "canary-fixture"
         base_url = {"baseURL": f"{endpoint}/v1"}
@@ -59,6 +70,7 @@ stream_max_retries = 0
 @dataclass
 class Scenario:
     endpoint: str
+    file: Path = Path("canary.txt")
     read_confirmed: bool = False
 
 
@@ -168,9 +180,40 @@ def messages_events(request: dict, scenario: Scenario) -> Iterator[dict]:
     yield {"type": "message_stop"}
 
 
+def gemini_events(request: dict, scenario: Scenario) -> Iterator[dict]:
+    parts = [part for turn in request["contents"] for part in turn["parts"]]
+    results = [part["functionResponse"] for part in parts if "functionResponse" in part]
+    if any(VALUE in json.dumps(row) for row in results):
+        scenario.read_confirmed = True
+    resumed = any(SECOND in part.get("text", "") for part in parts)
+    tools = {
+        tool["name"]
+        for group in request.get("tools", [])
+        for tool in group.get("functionDeclarations", [])
+    }
+    part = {"text": VALUE}
+    if not results and not resumed and "read_file" in tools:
+        part = {
+            "functionCall": {
+                "name": "read_file",
+                "args": {"Path": str(scenario.file)},
+            }
+        }
+    yield {
+        "candidates": [
+            {"content": {"role": "model", "parts": [part]}, "finishReason": "STOP"}
+        ],
+        "usageMetadata": {
+            "promptTokenCount": 10,
+            "candidatesTokenCount": 10,
+            "totalTokenCount": 20,
+        },
+    }
+
+
 @contextmanager
-def fixture_model() -> Generator[Scenario]:
-    scenario = Scenario("")
+def fixture_model(file: Path) -> Generator[Scenario]:
+    scenario = Scenario("", file)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
@@ -178,7 +221,13 @@ def fixture_model() -> Generator[Scenario]:
 
         def do_POST(self) -> None:
             path = self.path.partition("?")[0]
-            if path not in {"/v1/responses", "/v1/messages"}:
+            if path == "/v1/messages":
+                respond = messages_events
+            elif path == "/v1/responses":
+                respond = responses_events
+            elif GEMINI_STREAM_PATH.fullmatch(path):
+                respond = gemini_events
+            else:
                 self.send_error(404)
                 return
             try:
@@ -187,9 +236,6 @@ def fixture_model() -> Generator[Scenario]:
                     self.send_error(413)
                     return
                 request = json.loads(self.rfile.read(length))
-                respond = (
-                    messages_events if path == "/v1/messages" else responses_events
-                )
                 events = list(respond(request, scenario))
             except (ValueError, KeyError, TypeError, AttributeError):
                 self.send_error(400)

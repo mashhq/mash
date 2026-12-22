@@ -190,8 +190,7 @@ def snapshot(binary: Path, provider: str, roots: list[Path], version: int) -> Sn
 
 
 def dialogue(row: Message) -> str:
-    value = row.get("dialogue_text")
-    return row["content"] if value is None else value
+    return row.get("dialogue_text") or row["content"]
 
 
 def prompt_id(chat: Snapshot, marker: str) -> str:

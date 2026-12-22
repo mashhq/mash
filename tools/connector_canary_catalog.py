@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from urllib.parse import quote
 
 VERSION = re.compile(r"[0-9][A-Za-z0-9.,_+-]{0,95}\Z")
+ANTIGRAVITY_CLI_FEED = (
+    "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app"
+    "/manifests/linux_amd64.json"
+)
 
 
 @dataclass(frozen=True)
@@ -52,4 +56,5 @@ CHANNELS = {
     ),
     "antigravity": cask("antigravity", "antigravity", records_tools=False),
     "antigravity-ide": cask("antigravity", "antigravity-ide", records_tools=False),
+    "antigravity-cli": Channel("antigravity", ANTIGRAVITY_CLI_FEED),
 }

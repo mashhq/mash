@@ -10,6 +10,7 @@ from pathlib import Path
 
 from connector_canary import SCHEMA, Result, valid_version
 from connector_canary_catalog import CHANNELS
+from connector_canary_model import FIXTURE_CHANNELS
 
 
 def load_reports(directory: Path) -> list[Result]:
@@ -65,7 +66,7 @@ def publish(report: Result, repo: str, run_id: str) -> None:
         "Re-run the capture with the same version using "
         f"`just connector-canary capture {report.channel} {report.version} "
         "--reader target/debug/mash-agent-connector`. "
-        if CHANNELS[report.channel].credential
+        if CHANNELS[report.channel].credential or report.channel in FIXTURE_CHANNELS
         else "Replay the two revisions from the matching desktop release. "
     )
     body = (
