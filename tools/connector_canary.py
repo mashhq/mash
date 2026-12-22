@@ -17,8 +17,9 @@ from tempfile import TemporaryDirectory
 from typing import Final
 from urllib.request import urlopen
 
-from connector_canary_capture import CaptureUnavailable, capture
+from connector_canary_capture import CaptureUnavailable, capture, uses_fixture_model
 from connector_canary_catalog import CHANNELS, VERSION, Channel
+from connector_canary_model import FIXTURE_CHANNELS
 from connector_canary_read import CanaryFailure, Snapshot, snapshot, verify
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,10 +68,14 @@ def release(name: str, channel: Channel, version: str | None) -> Release:
         else:
             raise ValueError("Release feed did not contain the expected publication")
     version = valid_version(version)
-    digest = hashlib.sha256(f"{name}\0{version}".encode()).hexdigest()[:20]
-    return Release(
-        name, channel.reader, version, channel.credential or "manual", digest
+    capture_kind = (
+        "fixture" if name in FIXTURE_CHANNELS else channel.credential or "manual"
     )
+    cache_material = f"{name}\0{version}"
+    if capture_kind == "fixture":
+        cache_material += "\0fixture"
+    digest = hashlib.sha256(cache_material.encode()).hexdigest()[:20]
+    return Release(name, channel.reader, version, capture_kind, digest)
 
 
 def discover(selected: str | None, version: str | None) -> int:
@@ -183,6 +188,8 @@ def inspect(args: argparse.Namespace) -> Result:
             "passed",
             "Retained both turns and stable native session and message IDs",
         )
+        if args.command == "capture" and uses_fixture_model(args.channel, channel):
+            detail += " using the loopback fixture model"
     except CaptureUnavailable as error:
         status, detail = "capture_unavailable", str(error)
     except CanaryFailure as error:

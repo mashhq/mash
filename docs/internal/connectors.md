@@ -19,9 +19,9 @@ Run `just connector-canary releases` to see the same version matrix locally.
 
 | Reader | Release channels | Capture |
 | --- | --- | --- |
-| Codex | `codex` | Linux CLI, `MASH_CANARY_OPENAI_API_KEY` |
-| Claude Code | `claude-code` | Linux CLI, `MASH_CANARY_ANTHROPIC_API_KEY` |
-| OpenCode | `opencode-v1`, `opencode` | Linux CLI, `MASH_CANARY_OPENAI_API_KEY` |
+| Codex | `codex` | Linux CLI with a loopback fixture model |
+| Claude Code | `claude-code` | Linux CLI with a loopback fixture model |
+| OpenCode | `opencode-v1`, `opencode` | Linux CLI with a loopback fixture model |
 | Copilot | `copilot`, `copilot-vscode` | Linux CLI with `COPILOT_GITHUB_TOKEN`, desktop fixture replay |
 | Cursor | `cursor-agent`, `cursor-ide` | Linux Agent with `MASH_CANARY_CURSOR_API_KEY`, desktop fixture replay |
 | Antigravity | `antigravity`, `antigravity-ide` | Desktop fixture replay |
@@ -30,9 +30,13 @@ The capture job installs the exact CLI version, checks its version output, and
 uses a disposable profile. It asks the agent to read a synthetic file and
 then resumes the conversation. The bundled connector reads each revision
 over its normal framed pipe. The probe checks both prompts and replies,
-stable chat and message IDs, and a linked tool call and result. For Antigravity
-the probe checks dialogue and identity because its supported history reader
-does not reconstruct native tool bodies.
+stable chat and message IDs, and a linked tool call and result. The current
+Antigravity probe checks dialogue and identity.
+
+The fixture model returns scripted API responses and checks that the agent
+actually read the file. The pinned upstream binary still writes and resumes
+the native history. This verifies reader compatibility without a paid model
+call or account for those channels.
 
 Scheduled runs reuse an exact-version verdict from the Actions cache when
 available. When the release set and credential availability match a reported
@@ -44,10 +48,10 @@ reader cannot verify becomes a `reader_failure` and creates a deduplicated
 issue. The report artifact has the version and fixed diagnostic text. The
 captured history and model output stay out of public workflow artifacts.
 
-To reproduce with a CLI, set its provider credential in a disposable test
-environment. The local wrapper accepts the provider's usual environment
-variable, such as `OPENAI_API_KEY`. Use a new private directory with
-`--keep` when you need the native files for debugging.
+To reproduce with a CLI, run the same probe locally. Set a provider credential
+in a disposable test environment to use a live model. The wrapper accepts the
+provider's usual environment variable, such as `OPENAI_API_KEY`. Use a new
+private directory with `--keep` when you need the native files for debugging.
 
 ```bash
 cargo build --locked -p mash-ingest --bin mash-agent-connector

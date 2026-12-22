@@ -42,8 +42,6 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ inputs.version }}
           FIXTURE: ${{ inputs.fixture }}
-          HAVE_OPENAI: ${{ secrets.MASH_CANARY_OPENAI_API_KEY != '' }}
-          HAVE_ANTHROPIC: ${{ secrets.MASH_CANARY_ANTHROPIC_API_KEY != '' }}
           HAVE_CURSOR: ${{ secrets.MASH_CANARY_CURSOR_API_KEY != '' }}
           HAVE_COPILOT: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
         run: |
@@ -57,7 +55,7 @@ jobs:
           releases=$(python3 tools/connector_canary.py releases "${args[@]}")
           echo "matrix=$(jq -c '{include}' <<< "$releases")" >> "$GITHUB_OUTPUT"
           echo "complete=$(jq -c '.unreachable == []' <<< "$releases")" >> "$GITHUB_OUTPUT"
-          fingerprint=$(printf '%s\n' "$releases" "$HAVE_OPENAI" "$HAVE_ANTHROPIC" "$HAVE_CURSOR" "$HAVE_COPILOT" | sha256sum | cut -d' ' -f1)
+          fingerprint=$(printf '%s\n' "$releases" "$HAVE_CURSOR" "$HAVE_COPILOT" | sha256sum | cut -d' ' -f1)
           echo "plan-key=connector-plan-v1-$fingerprint" >> "$GITHUB_OUTPUT"
           jq -r '.unreachable[] | "::warning::Could not read release feed for \(.)"' <<< "$releases"
       - name: Check whether this release set has already been reported
@@ -96,15 +94,12 @@ jobs:
         if: steps.seen.outputs.cache-hit != 'true'
         id: ready
         env:
-          HAVE_OPENAI: ${{ secrets.MASH_CANARY_OPENAI_API_KEY != '' }}
-          HAVE_ANTHROPIC: ${{ secrets.MASH_CANARY_ANTHROPIC_API_KEY != '' }}
           HAVE_CURSOR: ${{ secrets.MASH_CANARY_CURSOR_API_KEY != '' }}
           HAVE_COPILOT: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/canary-result"
           case "$CAPTURE" in
-            OPENAI_API_KEY) available=$HAVE_OPENAI ;;
-            ANTHROPIC_API_KEY) available=$HAVE_ANTHROPIC ;;
+            fixture) available=true ;;
             CURSOR_API_KEY) available=$HAVE_CURSOR ;;
             COPILOT_GITHUB_TOKEN) available=$HAVE_COPILOT ;;
             manual) available=false ;;
@@ -135,8 +130,6 @@ jobs:
         if: steps.ready.outputs.capture == 'true'
         id: probe
         env:
-          OPENAI_API_KEY: ${{ matrix.capture == 'OPENAI_API_KEY' && secrets.MASH_CANARY_OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ matrix.capture == 'ANTHROPIC_API_KEY' && secrets.MASH_CANARY_ANTHROPIC_API_KEY || '' }}
           CURSOR_API_KEY: ${{ matrix.capture == 'CURSOR_API_KEY' && secrets.MASH_CANARY_CURSOR_API_KEY || '' }}
           COPILOT_GITHUB_TOKEN: ${{ matrix.capture == 'COPILOT_GITHUB_TOKEN' && secrets.COPILOT_GITHUB_TOKEN || '' }}
         run: |

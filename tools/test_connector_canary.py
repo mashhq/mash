@@ -11,6 +11,7 @@ from unittest.mock import patch
 from connector_canary import discover, valid_version
 from connector_canary_capture import reports_version
 from connector_canary_catalog import CHANNELS
+from connector_canary_model import Scenario, responses_events
 from connector_canary_read import (
     FIRST,
     SECOND,
@@ -76,6 +77,9 @@ class CanariesTest(unittest.TestCase):
         self.assertEqual(len(plan["include"]), len(CHANNELS) - 1)
         versions = {row["channel"]: row["version"] for row in plan["include"]}
         self.assertEqual(versions["copilot-vscode"], "1.151.1")
+        captures = {entry["channel"]: entry["capture"] for entry in plan["include"]}
+        self.assertEqual(captures["codex"], "fixture")
+        self.assertEqual(captures["cursor-ide"], "manual")
         self.assertEqual(
             len({entry["cache"] for entry in plan["include"]}), len(CHANNELS) - 1
         )
@@ -122,6 +126,22 @@ class CanariesTest(unittest.TestCase):
         for different in ("1.0.1290", "1.0.129.1", "1.0.129-beta", "11.0.129"):
             with self.subTest(different=different):
                 self.assertFalse(reports_version(different, "1.0.129"))
+
+    def test_fixture_model_requires_a_real_tool_result_for_read_confirmation(
+        self,
+    ) -> None:
+        scenario = Scenario("http://127.0.0.1")
+        request = {
+            "model": "canary",
+            "input": [{"type": "message", "role": "user", "content": VALUE}],
+            "tools": [{"name": "read", "parameters": {"properties": {"path": {}}}}],
+        }
+        events = list(responses_events(request, scenario))
+        self.assertEqual(events[1]["item"]["arguments"], '{"path": "canary.txt"}')
+        self.assertFalse(scenario.read_confirmed)
+        request["input"].append({"type": "function_call_output", "output": VALUE})
+        list(responses_events(request, scenario))
+        self.assertTrue(scenario.read_confirmed)
 
     def test_reports_reject_unbounded_action_text(self) -> None:
         with TemporaryDirectory() as directory:
