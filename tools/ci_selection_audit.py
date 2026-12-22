@@ -9,7 +9,8 @@ from tempfile import TemporaryDirectory
 
 ADVISER = "ci-test-selection-adviser.lock.yml"
 CI = "ci.yml"
-ADVISER_ARTIFACT = "ci-test-plan"
+# The gh-aw safe output publishes this single-file artifact under its filename.
+ADVISER_ARTIFACT = "ci-test-plan.json"
 SOURCE_ARTIFACT = "ci-test-plan-source"
 WORKFLOWS = {
     "windows": "Windows",
@@ -58,7 +59,7 @@ def artifact(repo: str, run: int, name: str) -> object:
             stderr=subprocess.DEVNULL,
             check=True,
         )
-        path = Path(temporary) / f"{name}.json"
+        path = Path(temporary) / Path(name).with_suffix(".json")
         if path.stat().st_size > 16 * 1024:
             raise ValueError("Artifact exceeds the size limit")
         return json.loads(path.read_text(encoding="utf-8"))
