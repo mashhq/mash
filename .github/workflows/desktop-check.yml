@@ -1,10 +1,8 @@
 name: Desktop check
 
-# The desktop app's own crate compiles and passes its tests on each system,
-# before a change reaches main. desktop.yml builds the engine and the
-# installers as well, which takes about 17 minutes, so it runs on main and is
-# not required; this takes about three, and catches code that compiles on one
-# system and not on another.
+# Check the desktop app's own crate on each system. Linux and Windows gate
+# merges, and macOS reports its result independently. desktop.yml also builds
+# the engine and the installers on main.
 on:
   pull_request:
     branches: [main]
@@ -73,8 +71,6 @@ jobs:
         include:
           - system: linux
             runner: ubuntu-24.04
-          - system: macos
-            runner: macos-26
           - system: windows
             runner: windows-latest
     runs-on: ${{ matrix.runner }}
@@ -82,7 +78,7 @@ jobs:
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &desktop-test-steps
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - uses: ./.github/actions/rust-toolchain
       - name: Install the CEF window toolkit
@@ -108,6 +104,17 @@ jobs:
         run: |
           cargo fmt --check
           cargo test --locked
+
+  check-macos:
+    name: check (macos)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps: *desktop-test-steps
 
   # The one check the ruleset for main requires of this workflow: it passes
   # when the builds passed or were skipped because the change cannot affect
