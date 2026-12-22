@@ -184,6 +184,12 @@ def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
     return start, [*start, "--continue"]
 
 
+def reports_version(output: str, version: str) -> bool:
+    # Copilot ends its version line with a sentence-ending period.
+    pattern = rf"(?<![\w.+-]){re.escape(version)}(?![\w+-]|\.[\w.])"
+    return re.search(pattern, output) is not None
+
+
 def capture(
     name: str,
     channel: Channel,
@@ -201,7 +207,7 @@ def capture(
     env = isolated_environment(profile)
     binary = install(name, channel, version, base, env)
     found = run([str(binary), "--version"], work, env, "Agent version check").strip()
-    if not re.search(rf"(?<![\w.]){re.escape(version)}(?![\w.])", found):
+    if not reports_version(found, version):
         raise CaptureUnavailable("Installed agent did not report the requested version")
     (work / "canary.txt").write_text(VALUE + "\n", encoding="utf-8")
     if name.startswith("opencode"):
