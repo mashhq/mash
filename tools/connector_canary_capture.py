@@ -186,7 +186,7 @@ def commands(name: str, binary: Path) -> tuple[list[str], list[str]]:
 
 def reports_version(output: str, version: str) -> bool:
     # Copilot ends its version line with a sentence-ending period.
-    pattern = rf"(?<![\w.+-]){re.escape(version)}(?![\w+-]|\.[\w.])"
+    pattern = rf"(?<![\w.+-])v?{re.escape(version)}(?![\w+-]|\.[\w.])"
     return re.search(pattern, output) is not None
 
 
