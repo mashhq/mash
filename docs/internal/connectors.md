@@ -10,6 +10,75 @@ and argument fields under `[legacy_inbox]`. A distribution may place that
 entry in a package of its own.
 [Issue #458](https://github.com/mashhq/mash/issues/458)
 
+## Upstream release canaries
+
+The [Connector release canaries](../../.github/workflows/connector-canaries.yml)
+workflow polls stable release feeds hourly at minute 17. It records versions
+for all six bundled readers and tracks the distinct writer channels below.
+Run `just connector-canary releases` to see the same version matrix locally.
+
+| Reader | Release channels | Capture |
+| --- | --- | --- |
+| Codex | `codex` | Linux CLI, `MASH_CANARY_OPENAI_API_KEY` |
+| Claude Code | `claude-code` | Linux CLI, `MASH_CANARY_ANTHROPIC_API_KEY` |
+| OpenCode | `opencode-v1`, `opencode` | Linux CLI, `MASH_CANARY_OPENAI_API_KEY` |
+| Copilot | `copilot`, `copilot-vscode` | Linux CLI with `COPILOT_GITHUB_TOKEN`, desktop fixture replay |
+| Cursor | `cursor-agent`, `cursor-ide` | Linux Agent with `MASH_CANARY_CURSOR_API_KEY`, desktop fixture replay |
+| Antigravity | `antigravity`, `antigravity-ide` | Desktop fixture replay |
+
+The capture job installs the exact CLI version, checks its version output, and
+uses a disposable profile. It asks the agent to read a synthetic file and
+then resumes the conversation. The bundled connector reads each revision
+over its normal framed pipe. The probe checks both prompts and replies,
+stable chat and message IDs, and a linked tool call and result. For Antigravity
+the probe checks dialogue and identity because its supported history reader
+does not reconstruct native tool bodies.
+
+Scheduled runs reuse an exact-version verdict from the Actions cache when
+available. When the release set and credential availability match a reported
+run, the hourly workflow finishes after discovery. Use manual dispatch to
+force a new attempt or test an exact version.
+Missing credentials, unavailable binaries, and desktop releases awaiting
+capture are reported as `capture_unavailable`. Only a captured session the
+reader cannot verify becomes a `reader_failure` and creates a deduplicated
+issue. The report artifact has the version and fixed diagnostic text. The
+captured history and model output stay out of public workflow artifacts.
+
+To reproduce with a CLI, set its provider credential in a disposable test
+environment. The local wrapper accepts the provider's usual environment
+variable, such as `OPENAI_API_KEY`. Use a new private directory with
+`--keep` when you need the native files for debugging.
+
+```bash
+cargo build --locked -p mash-ingest --bin mash-agent-connector
+just connector-canary capture codex VERSION \
+  --reader target/debug/mash-agent-connector --keep /path/to/private-canary
+```
+
+For a desktop writer, use the exact release and a fresh authenticated profile.
+Create `canary.txt` with the value `MASH_CANARY_READ_VALUE_7831` in a scratch
+workspace. Ask `MASH_CANARY_FIRST. Read canary.txt and reply with its exact
+contents.` Close the writer and copy the native history root, including any
+SQLite WAL, into `before/`. Open the same session and ask
+`MASH_CANARY_SECOND. Reply again with the exact value you read.` Close the
+writer and copy its history into `after/`. Keep the same root names in each
+copy so the probe can replay them at an identical path.
+
+```bash
+just connector-canary verify antigravity VERSION \
+  --reader target/debug/mash-agent-connector \
+  --before /path/to/private-canary/before/* --after /path/to/private-canary/after/*
+```
+
+For a reviewed synthetic fixture checked into
+`fixtures/connector-canaries/NAME/`, dispatch the workflow with the channel,
+exact version and fixture name. Run the manual
+[repair workflow](../../.github/workflows/connector-canary-repair.md) with the
+failed run ID and channel to get a diagnosis and a patch when the agent can
+reproduce the failure. It checks the source run's provenance and keeps the
+patch in an artifact for review. Package an approved fix using the signed
+reader procedure below.
+
 ## Signed packages
 
 A separately installed package has a `connectors.toml` declaring one
