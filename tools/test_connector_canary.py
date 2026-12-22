@@ -118,6 +118,7 @@ class CanariesTest(unittest.TestCase):
 
     def test_pinned_cli_version_accepts_trailing_punctuation(self) -> None:
         self.assertTrue(reports_version("GitHub Copilot CLI 1.0.129.\n", "1.0.129"))
+        self.assertTrue(reports_version("opencode v2.6.6\n", "2.6.6"))
         for different in ("1.0.1290", "1.0.129.1", "1.0.129-beta", "11.0.129"):
             with self.subTest(different=different):
                 self.assertFalse(reports_version(different, "1.0.129"))
