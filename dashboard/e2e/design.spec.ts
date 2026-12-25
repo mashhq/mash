@@ -21,6 +21,8 @@ async function mockHistory(page: Page, searched: () => void): Promise<void> {
     if (path === "/api/services/access")
       return route.fulfill({ json: { authentication_required: false, local_node: "local" } });
     if (path === "/api/services") return route.fulfill({ json: { machines: [] } });
+    if (path === "/api/services/connector-packages")
+      return route.fulfill({ json: { editable: false, packages: [], rejected: [] } });
     if (path === "/api/search") {
       searched();
       return route.fulfill({
@@ -56,53 +58,43 @@ for (const width of [1440, 390]) {
     await page.goto("/");
     const main = page.getByRole("main");
     const recentChat = main.getByRole("link", { name: /Investigate the watcher/ });
-    await expect(recentChat).toBeVisible();
-    for (const name of ["Recent chats", "Recent memories", "Machines", "Agents"])
-      await expect(main.getByRole("heading", { name, exact: true })).toBeVisible();
-    await expect(main.getByRole("link", { name: /preference fixture on port 8080/ })).toBeVisible();
-    const section = (name: string) =>
-      main.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
-    await section("Agents").getByRole("link", { name: /Codex/ }).click();
-    await expect(page).toHaveURL(/#\/agent\/codex$/);
-    await expect(page.getByRole("heading", { name: "Codex", exact: true })).toBeVisible();
-    await page.goBack();
-    await section("Machines").getByRole("link", { name: /local/ }).click();
-    await expect(page).toHaveURL(/#\/machine\/local$/);
-    await expect(page.getByRole("heading", { name: "local", exact: true })).toBeVisible();
-    await page.goBack();
+    const home = main.getByRole("region", { name: "Home", exact: true });
+    const selected = home.getByRole("button", { name: /Investigate the watcher/ });
+    await expect(selected).toBeVisible();
+    await expect(home.getByRole("heading", { level: 2 })).toHaveText([
+      "Needs you",
+      "Working",
+      "Quiet",
+    ]);
+    await expect(main.getByRole("link", { name: "Open chat", exact: true })).toBeVisible();
     // The agent's mark is its logo, inline SVG in the brand colour, on an
     // ivory tile: the logo must have a size and a colour, and the tile must
     // not be transparent.
-    const logo = recentChat.locator(".mark svg");
+    const logo = selected.locator(".mark svg");
     const drawn = await logo.evaluate((svg) => {
       const box = svg.getBoundingClientRect();
       return { width: box.width, colour: getComputedStyle(svg).color };
     });
     expect(drawn.width).toBeGreaterThan(0);
     expect(drawn.colour).not.toBe("rgba(0, 0, 0, 0)");
-    const tile = await recentChat
+    const tile = await selected
       .locator(".mark")
       .evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(tile).not.toBe("rgba(0, 0, 0, 0)");
-    const open = page.getByRole("button", { name: "Open navigation" });
-    if (width < 800) {
-      // The rail is a drawer on a narrow screen: hidden until asked for.
-      await expect(rail(page)).toBeHidden();
-      await open.click();
-      await expect(rail(page)).toBeVisible();
-      await expect(open).toHaveAttribute("aria-expanded", "true");
-      await page.getByRole("button", { name: "Close navigation" }).first().click();
-      await expect(rail(page)).toBeHidden();
-    } else {
-      await expect(open).toBeHidden();
-      await expect(rail(page)).toBeVisible();
-    }
+    await expect(rail(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open navigation" })).toHaveCount(0);
+    await followRail(page, "Agents");
+    await main.getByRole("link", { name: /Codex/ }).click();
+    await expect(page).toHaveURL(/#\/agent\/codex$/);
+    await expect(page.getByRole("heading", { name: "Codex", exact: true })).toBeVisible();
     await followRail(page, "Machines");
-    if (width < 800) await expect(rail(page)).toBeHidden();
+    await expect(rail(page)).toBeVisible();
     await expect(
       page.getByRole("heading", { level: 1, name: "Machines", exact: true }),
     ).toBeVisible();
     await main.getByRole("link", { name: /local/ }).click();
+    await expect(page).toHaveURL(/#\/machine\/local$/);
+    await expect(page.getByRole("heading", { name: "local", exact: true })).toBeVisible();
     await main
       .getByRole("navigation", { name: "Summary" })
       .getByRole("link", { name: /^chats/i })
@@ -113,8 +105,8 @@ for (const width of [1440, 390]) {
     await searchBox(page).fill("watcher");
     await searchBox(page).press("Enter");
     await expect(page).toHaveURL(/machine=local/);
-    await expect(main.getByText("watcher result")).toBeVisible();
-    await main.getByRole("link", { name: /Investigate the watcher/ }).click();
+    await expect(recentChat).toHaveAttribute("href", /message=message-1/);
+    await recentChat.click();
     await expect(page.locator("#message-message-1")).toContainText("Investigate the watcher");
     // The reader's own message is formatted, keeps its line breaks, and shows
     // a tag they typed as text.
@@ -142,11 +134,8 @@ for (const width of [1440, 390]) {
     await page.evaluate(() => window.scrollTo(0, 200));
     await page.goBack();
     await expect(searchBox(page)).toHaveValue("watcher");
-    await expect(main.getByText("watcher result")).toBeVisible();
+    await expect(recentChat).toHaveAttribute("href", /message=message-1/);
     expect(searches).toBe(1);
-    await followRail(page, "Viewing history", "Chats");
-    await expect(page.getByRole("heading", { name: "Viewing history", exact: true })).toBeVisible();
-    await expect(recentChat).toBeVisible();
     await followRail(page, "Memory");
     await page
       .getByRole("navigation", { name: "Memory kind" })
@@ -163,18 +152,14 @@ for (const width of [1440, 390]) {
   });
 }
 
-// The earlier drawer was a dialog that Escape closed, handing focus back to
-// the button that opened it. The rail drawer has no key handler (Rail.svelte,
-// App.svelte), so Escape leaves it open over the page and a keyboard reader
-// must tab to "Close navigation". Remove fixme once the source handles it.
-test("the navigation drawer closes on Escape and returns focus to its button", async ({ page }) => {
+test("Escape keeps the mobile rail and its focused destination available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await mockHistory(page, () => {});
   await page.goto("/");
-  const open = page.getByRole("button", { name: "Open navigation" });
-  await open.click();
-  await expect(rail(page)).toBeVisible();
+  const overview = rail(page).getByRole("link", { name: "Overview", exact: true });
+  await expect(overview).toBeVisible();
+  await overview.focus();
   await page.keyboard.press("Escape");
-  await expect(rail(page)).toBeHidden();
-  await expect(open).toBeFocused();
+  await expect(rail(page)).toBeVisible();
+  await expect(overview).toBeFocused();
 });

@@ -208,10 +208,8 @@ test("Check for updates looks for newly indexed matches with the applied query a
   });
   const address = "/#/search?q=needle&agent=codex&days=7&intent=exact-mention";
   await page.goto(address);
-  await expect(page.getByRole("heading", { name: "No results", exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Find a missing chat", exact: true }),
-  ).toHaveAttribute("href", "https://getmash.io/find-missing-chat/");
+  await expect(page.getByRole("heading", { name: "No chats match", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clear search", exact: true })).toBeVisible();
   expect(await fitsViewport(page)).toBe(true);
 
   indexed = true;
@@ -301,7 +299,7 @@ test("browsing after an empty search keeps the history filters", async ({ page }
   const original = "/#/search?q=needle&project=%2Fwork%2Fproject&rank=recent";
   await page.goto(original);
   await expect(page.getByRole("button", { name: "search: default (words)" })).toBeVisible();
-  await page.getByRole("link", { name: "Browse chats", exact: true }).click();
+  await page.getByRole("link", { name: "Clear search", exact: true }).click();
   await expect(page).toHaveURL("/#/search?project=%2Fwork%2Fproject");
   await expect(searchBox(page)).toHaveValue("");
   await expect(page.getByRole("link", { name: /^Conversation 0\b/ })).toBeVisible();
@@ -311,7 +309,7 @@ test("browsing after an empty search keeps the history filters", async ({ page }
   await page.goBack();
   await expect(page).toHaveURL(original);
   await expect(searchBox(page)).toHaveValue("needle");
-  await expect(page.getByRole("heading", { name: "No results", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No chats match", exact: true })).toBeVisible();
 });
 
 test("search mode applies on request, follows the result page, and resets for a new query", async ({

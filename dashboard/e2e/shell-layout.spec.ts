@@ -26,6 +26,7 @@ for (const [route, context, active] of [
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`http://127.0.0.1:8000/#/${route}`);
     const railFrame = page.locator("#rail");
+    await expect(railFrame).toBeVisible({ timeout: 15_000 });
     await expect(railFrame).toHaveCSS("width", "56px");
     await expect(railFrame.locator(".rail-slot")).toHaveCount(12);
     await expect(railFrame.locator(".rail-slot").filter({ hasText: /\S/ })).toHaveCount(0);
@@ -79,6 +80,7 @@ test("the shell keeps its rail and context sizes with the Bondito band open", as
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("http://127.0.0.1:8000/#/");
   const railFrame = page.locator("#rail");
+  await expect(railFrame).toBeVisible({ timeout: 15_000 });
   await railFrame.getByRole("button", { name: "Bondito", exact: true }).click();
   await expect(page.getByRole("region", { name: "Bondito" })).toBeVisible();
   await expect(railFrame).toHaveCSS("width", "56px");

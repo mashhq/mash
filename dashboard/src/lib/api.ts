@@ -80,7 +80,7 @@ export function summaryOf(row: Wire["Chat"] | Wire["ChatHit"], localNode: string
   };
 }
 /**
- * A refusal Mash explained: its kind of error and, when there is one, the
+ * A refusal Ragabond explained: its kind of error and, when there is one, the
  * command that repairs it, as the server's typed failure names them.
  */
 export class MashError extends Error {
@@ -96,7 +96,7 @@ export class MashError extends Error {
     this.recommendedAction = body.recommended_action ?? null;
   }
 }
-/** Read a route from the configured Mash service through this dashboard. */
+/** Read a route from the configured Ragabond service through this dashboard. */
 export async function read<P extends ReadPath>(
   path: P,
   params: URLSearchParams,
@@ -110,9 +110,9 @@ export async function read<P extends ReadPath>(
   }).catch((error: unknown) => {
     if (signal.aborted) throw error;
     if (error instanceof Error && error.name === "TimeoutError")
-      throw new Error("Mash took too long to respond. Try again in a moment.", { cause: error });
+      throw new Error("Ragabond took too long to respond. Try again in a moment.", { cause: error });
     throw new Error(
-      "Could not reach Mash. Check your connection and that the dashboard server is running, then retry.",
+      "Could not reach Ragabond. Check your connection and that the dashboard server is running, then retry.",
       { cause: error },
     );
   });
@@ -129,7 +129,7 @@ export async function read<P extends ReadPath>(
       typeof failure?.message === "string"
         ? failure.message
         : "Check that mash dash and the requested history source are available.";
-    const message = `Mash request failed (${response.status}). ${detail}`;
+    const message = `Ragabond request failed (${response.status}). ${detail}`;
     throw failure && typeof failure.kind === "string"
       ? new MashError(message, failure)
       : new Error(message);
@@ -422,15 +422,15 @@ export interface Reflection {
   readonly state: Wire["WriteupState"];
   readonly staleReason: Wire["StaleReason"] | null;
   readonly savedAt: string | null;
-  /** Mashy writing the month, or its last failure; null when neither. */
+  /** Bondito writing the month, or its last failure; null when neither. */
   readonly writing: Wire["ReportSectionWriting"] | null;
 }
 export function parseReflection(body: Answer<"/api/insights/reflection">): Reflection {
   if (body.context.format_version !== 2)
-    throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
+    throw new Error("This reflection needs a newer dashboard. Update Ragabond, then reload.");
   const writeup = body.writeup_state === "none" ? null : (body.writeup ?? null);
   if (writeup && writeup.format_version !== 2)
-    throw new Error("This reflection needs a newer dashboard. Update Mash, then reload.");
+    throw new Error("This reflection needs a newer dashboard. Update Ragabond, then reload.");
   return {
     context: body.context,
     writeup,

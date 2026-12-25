@@ -1444,10 +1444,8 @@ h1:focus {
 .newpill .btn {
   box-shadow: var(--shadow-float);
 }
-/* Jumps to either end of a chat, floating in the screen's corner, stacked
-   over Mashy's circle (56px across, 24px in) and centred on it, in a lane the
-   transcript keeps clear for both. A phone has none: it scrolls to the top
-   by itself, and the buttons would cover the words. */
+/* Jumps to either end of a chat sit in a lane beside the transcript.
+   Phones use the transcript's available width for messages. */
 .ends {
   position: fixed;
   z-index: 20;
@@ -1459,6 +1457,11 @@ h1:focus {
 }
 .ends .btn {
   box-shadow: var(--shadow-float);
+}
+@media (min-width: 801px) {
+  .tv-body:has(.ends) {
+    padding-inline-end: calc(var(--space-64) + var(--space-32));
+  }
 }
 /* Arrow-only page buttons stay large enough to tap on a touch screen. */
 .pre {

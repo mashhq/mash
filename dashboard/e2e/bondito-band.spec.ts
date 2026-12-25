@@ -3,7 +3,14 @@ import { expect, test } from "@playwright/test";
 test("Bondito adds one band beside the selected chat on Home", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("http://127.0.0.1:8000/#/");
+  const response = await page.goto("http://127.0.0.1:8000/#/");
+  expect(response?.ok()).toBe(true);
+
+  const home = page.getByRole("region", { name: "Home", exact: true });
+  await expect(home).toBeVisible({ timeout: 15_000 });
+  const chat = home.getByRole("button", { name: /Pick up mobile sign-in in Codex/ });
+  await chat.click();
+  await expect(chat).toHaveAttribute("aria-pressed", "true");
 
   const rail = page.getByRole("navigation", { name: "Main" });
   const toggle = rail.getByRole("button", { name: "Bondito", exact: true });

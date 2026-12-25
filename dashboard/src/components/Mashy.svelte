@@ -108,7 +108,11 @@ $effect(() => {
   if (mashy.open) {
     bandVisible = true;
     following = true;
-    void tick().then(() => { if (mashy.open) input?.focus(); });
+    void tick().then(() => {
+      if (!mashy.open) return;
+      resize();
+      input?.focus();
+    });
   } else if (reduce) {
     bandVisible = false;
   }
@@ -280,8 +284,9 @@ function followed(event: MouseEvent): void {
     if (!focused || focused === document.body || focused.closest("#mashy, #bondito-toggle")) void close();
   }}
 />
+{#if bandVisible}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <section id="mashy" aria-label="Bondito" hidden={!bandVisible} inert={!mashy.open} class:closing={!mashy.open} onclick={followed}>
+  <section id="mashy" aria-label="Bondito" inert={!mashy.open} class:closing={!mashy.open} onclick={followed}>
     <header onanimationend={settleBand}>
       <h2>Bondito</h2>
       {#if mashy.turns.length}<button type="button" aria-label="Start over" title="Start over" onclick={() => { mashy.clear(); input?.focus(); }}><Icon icon={TrashIcon} size={16} /></button>{/if}
@@ -362,6 +367,7 @@ function followed(event: MouseEvent): void {
       {/if}
     </form>
   </section>
+{/if}
 {#if picked}
   <button id="mashy-pick" type="button" style:left="{picked.left}px" style:top="{picked.top}px" onpointerdown={(event) => event.preventDefault()} onclick={() => void askAbout()}>
     <img src={asset("mashy.png")} alt="" />Ask Bondito

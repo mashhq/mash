@@ -50,11 +50,10 @@ for (const width of [390, 1280]) {
     page.on("pageerror", (error) => errors.push(error.message));
     await mockEmptyDashboard(page);
     await page.goto("/");
-    await expect(page.getByRole("banner")).toBeVisible();
+    await expect(rail(page)).toBeVisible();
     await page.evaluate(() => {
       document.documentElement.dataset.fragmentNavigations = "0";
-      for (const selector of ["header", "aside"])
-        document.querySelector(selector)?.setAttribute("data-retained", "true");
+      document.querySelector("#rail")?.setAttribute("data-retained", "true");
       window.addEventListener("hashchange", () => {
         document.documentElement.dataset.fragmentNavigations = String(
           Number(document.documentElement.dataset.fragmentNavigations) + 1,
@@ -62,29 +61,25 @@ for (const width of [390, 1280]) {
       });
     });
     const burger = page.getByRole("button", { name: "Open navigation" });
-    // Between links the drawer is shut on a narrow screen; a wide one has no burger.
-    const hiddenAtRest = width < 800 ? rail(page) : burger;
-    for (const [label, section, hash, heading] of [
-      ["Machines", "", "#/machines", "Machines"],
-      ["Agents", "", "#/agents", "Agents"],
-      ["Projects", "", "#/projects", "Projects"],
-      ["Chats", "", "#/search", "Chats"],
-      ["Viewing history", "Chats", "#/history", "Viewing history"],
-      ["Recent chats", "Chats", "#/search", "Chats"],
-      ["Memory", "", "#/records?", "Memory"],
-      ["Tools", "", "#/console", "Tools"],
-      ["Settings", "", "#/settings", "Settings"],
-      ["Services", "", "#/services", "Services"],
-      ["Overview", "", "#/", "Home"],
+    await expect(burger).toHaveCount(0);
+    for (const [label, hash, heading] of [
+      ["Machines", "#/machines", "Machines"],
+      ["Agents", "#/agents", "Agents"],
+      ["Chats", "#/search", "Chats"],
+      ["Memory", "#/records?", "Memory"],
+      ["Tools", "#/console", "Tools"],
+      ["Settings", "#/settings", "Settings"],
+      ["Services", "#/services", "Services"],
+      ["Overview", "#/", "Home"],
     ] as const) {
-      await expect(hiddenAtRest).toBeHidden();
-      await followRail(page, label, section || undefined);
+      await expect(rail(page)).toBeVisible();
+      await followRail(page, label);
       expect(await page.evaluate(() => location.hash)).toBe(hash);
       await expect(
         page.getByRole("heading", { level: 1, name: heading, exact: true }),
       ).toBeVisible();
-      await expect(hiddenAtRest).toBeHidden();
-      await expect(page.getByRole("banner")).toHaveAttribute("data-retained", "true");
+      await expect(rail(page)).toBeVisible();
+      await expect(page.locator("#top")).toHaveCount(0);
       await expect(page.locator("#rail")).toHaveAttribute("data-retained", "true");
     }
     expect(await page.evaluate(() => document.documentElement.dataset.fragmentNavigations)).toBe(
@@ -115,9 +110,9 @@ test("an unknown address shows a missing page instead of the overview", async ({
   await mockEmptyDashboard(page);
   await page.goto("/#/no-such-page");
   await expect(page.getByRole("heading", { name: "Page not found", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Recent chats", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Go to overview" }).click();
-  await expect(page.getByRole("heading", { name: "Recent chats", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
 });
 
 test("the app boundary prevents document navigation from bare links and unhandled forms", async ({
@@ -228,7 +223,7 @@ test("the old status address opens the current services map", async ({ page }) =
   const index = map.getByRole("link", { name: /Search index/ });
   await expect(index).toContainText("Ready");
   // The viewing switcher names the machine, with "this machine" in a pill.
-  const viewing = page.getByRole("banner").locator(".vw-b");
+  const viewing = page.locator(".context-scope .vw-b");
   await expect(viewing).toContainText("All machines");
   await viewing.click();
   await expect(page.getByRole("menuitemradio", { name: /xenia.*this machine/ })).toBeVisible();

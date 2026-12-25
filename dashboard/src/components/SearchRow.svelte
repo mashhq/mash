@@ -40,6 +40,7 @@ let {
   saved = [],
   parentTitle,
   selected = false,
+  selectionKind = "true",
   compact = false,
   onselect,
 }: {
@@ -56,6 +57,7 @@ let {
   saved?: readonly NativeRecord[];
   parentTitle?: string | undefined;
   selected?: boolean;
+  selectionKind?: "true" | "page";
   compact?: boolean;
   /** The reader moved to this row, with the pointer or the keyboard. */
   onselect?: () => void;
@@ -89,14 +91,14 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
 </script>
 
 {#if compact}
-<a class="sr sr-compact chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? "true" : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
+<a class="sr sr-compact chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? selectionKind : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
   <AgentMark agent={chat.agent} size="sm" />
   <span class="sr-title"><Highlight text={plainTitle(chat.title)} {query} /></span>
   {#if chat.updatedMs !== undefined}<span class="sr-when">{whenLabel(chat.updatedMs, now)}</span>{/if}
 </a>
 {:else}
 <div class="sr-w">
-<a class="sr chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? "true" : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
+<a class="sr chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? selectionKind : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
   <span class="sr-t">
     <AgentMark agent={chat.agent} size="sm" />
     <b><Highlight text={plainTitle(chat.title)} {query} /></b>
@@ -220,6 +222,7 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
   .sr-compact {
     position: relative;
     display: flex;
+    flex-direction: row;
     align-items: center;
     width: 100%;
     height: 36px;

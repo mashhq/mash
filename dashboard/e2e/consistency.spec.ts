@@ -89,9 +89,11 @@ test("memory has no rows of its own in the rail; its kinds are the page's tabs",
       .getByRole("navigation", { name: "Memory kind" })
       .getByRole("link", { name: "Decisions", exact: true }),
   ).toHaveAttribute("aria-current", "page");
-  // Chats keep their rows: they are pages of their own, not filters.
-  await rail.getByRole("button", { name: "Expand Chats" }).click();
-  await expect(rail.getByRole("link", { name: "Viewing history", exact: true })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Chats", exact: true })).toHaveAttribute(
+    "href",
+    "#/search",
+  );
+  await expect(rail.getByRole("button", { name: "Expand Chats" })).toHaveCount(0);
 });
 
 test("Home lists individual chats without a count line", async ({ page }) => {

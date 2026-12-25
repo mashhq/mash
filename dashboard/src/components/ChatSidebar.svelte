@@ -168,7 +168,13 @@ const projectSessions = $derived.by(() => {
     <div class="cs-l">
       {#each projectSessions as session (session.machine + session.id)}
         {@const current = session.id === id && session.machine === machine}
-        <SearchRow compact chat={session} href={chatHref(session.id, session.machine)} selected={current} />
+        <SearchRow
+          compact
+          chat={session}
+          href={chatHref(session.id, session.machine)}
+          selected={current}
+          selectionKind="page"
+        />
       {/each}
     </div>
   {/if}
@@ -192,10 +198,12 @@ const projectSessions = $derived.by(() => {
 
 <style>
   .sess {
-    flex: 0 0 var(--band-context);
     border-inline-end: 1px solid var(--graph-divider);
     gap: 6px;
     padding: 12px;
+  }
+  @container (min-width: 641px) {
+    :global(#main > .chat) > .sess { flex-basis: var(--band-context); }
   }
   .project-title { font: var(--type-section); }
   .cs-h {

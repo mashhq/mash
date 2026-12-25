@@ -1,6 +1,7 @@
 <script lang="ts">
 import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
 import { tick } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import Icon from "$lib/components/Icon.svelte";
 import AgentMark from "./components/AgentMark.svelte";
 import BrowseDetail from "./components/BrowseDetail.svelte";
@@ -135,6 +136,8 @@ const narrow = $derived(
 );
 let palette = $state<HTMLDialogElement>();
 let shown = $state(false);
+let paletteClosing = $state(false);
+const reducePaletteMotion = new MediaQuery("(prefers-reduced-motion: reduce)");
 const modifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "") ? "⌘" : "Ctrl";
 async function showSearch(): Promise<void> {
   const dialog = palette;
@@ -148,8 +151,20 @@ async function showSearch(): Promise<void> {
   field?.select();
 }
 function dismissSearch(): void {
-  palette?.close();
+  if (!palette?.open) return;
+  if (reducePaletteMotion.current) {
+    finishSearchDismissal();
+  } else {
+    paletteClosing = true;
+  }
 }
+function finishSearchDismissal(): void {
+  palette?.close();
+  paletteClosing = false;
+}
+$effect(() => {
+  if (reducePaletteMotion.current && paletteClosing) finishSearchDismissal();
+});
 $effect(() => {
   const closeOnNavigation = route;
   if (closeOnNavigation) dismissSearch();
@@ -190,9 +205,19 @@ function skip(event: MouseEvent): void {
   <a class="skip" href="#main" onclick={skip}>Skip to content</a>
   {#if appUpdate.offer}<UpdateBanner offer={appUpdate.offer} oninstall={() => void appUpdate.install()} onlater={() => void appUpdate.later()} />{/if}
   <ContextMenu />
-  <dialog class="search-palette" aria-label="Search" bind:this={palette} onclick={(event) => {
-    if (event.target === event.currentTarget) dismissSearch();
-  }}>
+  <dialog
+    class="search-palette"
+    class:closing={paletteClosing}
+    aria-label="Search"
+    bind:this={palette}
+    onclick={(event) => { if (event.target === event.currentTarget) dismissSearch(); }}
+    oncancel={(event) => { event.preventDefault(); dismissSearch(); }}
+    onanimationend={(event) => {
+      if (event.target === event.currentTarget && event.animationName === "ragabond-palette-exit") {
+        finishSearchDismissal();
+      }
+    }}
+  >
     {#if shown}<TopSearch {modifier} onsubmit={dismissSearch} />{/if}
   </dialog>
   <div id="frame">
@@ -283,6 +308,9 @@ function skip(event: MouseEvent): void {
   .rail-drag { position: fixed; inset: 0 auto auto 0; width: var(--band-rail); height: var(--space-16); z-index: 1; }
   .context-scope { width: var(--band-context); max-width: 100%; padding: var(--space-8) var(--space-16); }
   #frame > #col { flex: 1 1 var(--band-context); }
+  @container (min-width: 800px) {
+    #frame:has(> .mashy-host > :global(#mashy:not([hidden]))) :global(.mem-p) { display: block; }
+  }
   .search-palette {
     position: fixed;
     inset: min(14dvh, 120px) 0 auto;
@@ -295,22 +323,14 @@ function skip(event: MouseEvent): void {
     border-radius: var(--radius-palette);
     background: var(--bg-selected);
     color: var(--text-body);
-    opacity: 0;
-    transition: opacity var(--motion-short) var(--ease-accelerate-out),
-      display var(--motion-short) allow-discrete, overlay var(--motion-short) allow-discrete;
   }
   .search-palette[open] {
-    opacity: 1;
     animation: palette-enter var(--motion-medium) var(--ease-decelerate-in);
   }
   .search-palette::backdrop {
     background: color-mix(in srgb, var(--bg-field) 64%, transparent);
-    opacity: 0;
-    transition: opacity var(--motion-short) var(--ease-accelerate-out),
-      display var(--motion-short) allow-discrete, overlay var(--motion-short) allow-discrete;
   }
   .search-palette[open]::backdrop {
-    opacity: 1;
     animation: scrim-enter var(--motion-medium) var(--ease-decelerate-in);
   }
   .search-palette :global(.search) {
@@ -345,9 +365,13 @@ function skip(event: MouseEvent): void {
   @keyframes palette-enter { from { opacity: 0; transform: scale(0.98); } }
   @keyframes scrim-enter { from { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) {
-    .search-palette, .search-palette::backdrop { transition: none; }
     .search-palette[open], .search-palette[open]::backdrop {
       animation: scrim-enter var(--motion-short) var(--ease-decelerate-in);
     }
   }
+  .search-palette[open].closing, .search-palette[open].closing::backdrop {
+    animation: ragabond-palette-exit var(--motion-short) var(--ease-accelerate-out) both;
+  }
+  /* The dialog's animationend handler uses this name. */
+  @keyframes -global-ragabond-palette-exit { to { opacity: 0; } }
 </style>

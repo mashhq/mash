@@ -84,7 +84,8 @@ for (const editable of [true, false])
       }),
     );
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /Port decision/ }).first()).toBeVisible();
+    const resume = page.getByRole("region", { name: "Port decision", exact: true });
+    await expect(resume.getByRole("link", { name: "Open chat" })).toBeVisible();
     await page.getByRole("button", { name: "Bondito", exact: true }).click();
     const mashy = page.getByRole("region", { name: "Bondito" });
     await expect(mashy.getByText("Bondito isn’t set up yet")).toBeVisible();

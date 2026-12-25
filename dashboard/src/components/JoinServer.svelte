@@ -94,7 +94,7 @@ async function check(): Promise<void> {
     <form class="flex flex-col gap-3" onsubmit={(event) => { event.preventDefault(); void start(); }}>
       <label class="flex flex-col gap-1">
         <span>Ragabond server address</span>
-        <input class="field" placeholder={initialAddress || "https://mash.example.net"} required={!initialAddress} autocomplete="off" spellcheck="false" bind:value={address} />
+        <input class="field" placeholder={initialAddress || "https://ragabond.example.net"} required={!initialAddress} autocomplete="off" spellcheck="false" bind:value={address} />
       </label>
       <label class="flex flex-col gap-1">
         <span>This machine’s name</span>
