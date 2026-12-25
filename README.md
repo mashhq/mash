@@ -8,7 +8,7 @@
   <a href="https://github.com/mashhq/mash/actions/workflows/desktop.yml"><img src="https://github.com/mashhq/mash/actions/workflows/desktop.yml/badge.svg?branch=main" alt="Desktop"></a>
   <a href="https://getmash.io"><img src="https://github.com/mashhq/mash/actions/workflows/docs.yml/badge.svg?branch=main" alt="Documentation"></a>
   <a href="https://github.com/mashhq/mash/releases/latest"><img src="https://img.shields.io/github/v/release/mashhq/mash" alt="Latest release"></a>
-  <a href="#licence"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="MIT or Apache 2.0 licence"></a>
+  <a href="#licence"><img src="https://img.shields.io/badge/License-MITNC--1.1-red.svg" alt="MITNC-1.1 licence"></a>
   <a href="https://discord.gg/jsxVgVn36"><img src="https://img.shields.io/badge/Discord-join%20the%20chat-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
 </p>
 
@@ -284,5 +284,4 @@ To fix a guide or send a code change, see [Contributing](CONTRIBUTING.md#where-t
 
 ## Licence
 
-Mash is licensed under either the [MIT licence](LICENSE-MIT) or the
-[Apache License 2.0](LICENSE-APACHE), at your option.
+Mash is licensed under the [MITNC-1.1 licence](LICENSE).
