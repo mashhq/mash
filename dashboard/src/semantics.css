@@ -8,22 +8,22 @@
 
 /* Tones: the icon and word take the tone's text colour. */
 .tone-ok {
-  color: var(--status-ok-text);
+  color: var(--text-strong);
 }
 .tone-warn,
 .tone-run {
-  color: var(--status-warn-text);
+  color: var(--text-strong);
 }
 .tone-bad {
-  color: var(--status-bad-text);
+  color: var(--text-strong);
 }
 .tone-info {
-  color: var(--status-info-text);
+  color: var(--text-muted);
 }
 .tone-pause,
 .tone-idle,
 .tone-unknown {
-  color: var(--status-neutral-text);
+  color: var(--text-muted);
 }
 .tone-i {
   display: inline-flex;
@@ -56,26 +56,26 @@
   white-space: nowrap;
 }
 .st.pill.tone-ok {
-  background: var(--status-ok-bg);
-  color: var(--status-ok-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .st.pill.tone-warn,
 .st.pill.tone-run {
-  background: var(--status-warn-bg);
-  color: var(--status-warn-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .st.pill.tone-bad {
-  background: var(--status-bad-bg);
-  color: var(--status-bad-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .st.pill.tone-info,
 .pill.info {
-  background: var(--status-info-bg);
-  color: var(--status-info-text);
+  background: var(--bg-selected);
+  color: var(--text-muted);
 }
 .st.pill:is(.tone-pause, .tone-idle, .tone-unknown) {
-  background: var(--status-neutral-bg);
-  color: var(--status-neutral-text);
+  background: var(--bg-selected);
+  color: var(--text-muted);
 }
 .pill > .tone-i {
   margin-left: -2px;
@@ -116,17 +116,17 @@
 
 /* An action that removes or stops something: red words on the plain button. */
 .btn.danger {
-  color: var(--status-bad-text);
+  color: var(--text-strong);
 }
 .btn.danger:hover:not(:disabled) {
-  background: var(--status-bad-bg);
-  color: var(--status-bad-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 /* The one confirming step of a destructive action: filled red. */
 .btn.p.danger,
 .btn.p.danger:hover:not(:disabled) {
-  border-color: var(--status-bad-text);
-  background: var(--status-bad-text);
+  border-color: var(--status-needs-you);
+  background: var(--status-needs-you);
   color: var(--surface-raised);
 }
 
@@ -158,8 +158,8 @@
 /* Setup: a finished step is a green check, the current one keeps its butter ring. */
 .setup-steps li.done .n {
   border-color: transparent;
-  background: var(--status-ok-bg);
-  color: var(--status-ok-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 
 /* Notices written as plain paragraphs (a failure, a warning, a success line)
@@ -179,14 +179,14 @@
   height: 1.05em;
   margin-right: 6px;
   vertical-align: -0.17em;
-  background: var(--status-warn-text);
+  background: var(--status-needs-you);
   mask: var(--glyph-warn) center / contain no-repeat;
 }
 :is(p.fail, p.card.tight.bad):not(:has(svg))::before {
-  background: var(--status-bad-text);
+  background: var(--status-needs-you);
   mask-image: var(--glyph-bad);
 }
 p.ok[role="status"]:not(:has(svg))::before {
-  background: var(--status-ok-text);
+  background: var(--status-working);
   mask-image: var(--glyph-ok);
 }

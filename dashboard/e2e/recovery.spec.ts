@@ -32,7 +32,7 @@ test("opening chats while offline settles and retries without a document reload"
   online = false;
   await context.setOffline(true);
   await followRail(page, "Overview");
-  await expect(chatsAlert(page)).toContainText("Could not reach Mash");
+  await expect(chatsAlert(page)).toContainText("Could not reach Ragabond");
   await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
   await expect(page.getByText("Loading chats…", { exact: true })).toHaveCount(0);
   await context.setOffline(false);
@@ -62,10 +62,10 @@ for (const width of [390, 1440]) {
     await page.goto("/");
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("Couldn’t load chats");
-    await expect(alert).toContainText("Could not reach Mash");
-    // Memory and the navigation stay usable while chat history is unreachable.
-    await expect(page.getByRole("heading", { name: "Recent memories", exact: true })).toBeVisible();
-    await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
+    await expect(alert).toContainText("Could not reach Ragabond");
+    // The Home context and its groups stay usable while chat history is unreachable.
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
     if (width < 800)
       await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
     else await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toBeVisible();
@@ -108,7 +108,7 @@ test("a retry in flight keeps the error in place with a disabled button", async 
   await page.route("**/api/chats**", (route) => route.abort("connectionfailed"));
   await page.goto("/");
   const alert = chatsAlert(page);
-  await expect(alert).toContainText("Could not reach Mash");
+  await expect(alert).toContainText("Could not reach Ragabond");
   let release: () => void = () => {};
   const ready = new Promise<void>((resolve) => {
     release = resolve;

@@ -119,10 +119,10 @@ const icon = { start: PlayIcon, stop: StopIcon, restart: ArrowClockwiseIcon } as
     font-weight: var(--weight-label);
   }
   .svc-state.warn .svc-st {
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .svc-state.bad .svc-st {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
   .svc-state small {
     color: var(--text-faint);

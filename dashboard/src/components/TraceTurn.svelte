@@ -254,8 +254,8 @@ const ESTIMATE =
     min-width: 0;
   }
   .tbar.bad {
-    --bar: var(--status-bad);
-    background: var(--status-bad);
+    --bar: var(--status-needs-you);
+    background: var(--status-needs-you);
   }
   /* An estimate from message times: hatched and outlined, never solid. */
   .tbar.est {

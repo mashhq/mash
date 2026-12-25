@@ -110,7 +110,7 @@ test("the list says since when the log holds reads when it began after the chat"
   const section = page.locator(".recalled");
   await expect(section.getByRole("link")).toHaveCount(3);
   await expect(
-    section.getByText(/^Since .*, the oldest read Mash's usage log holds\.$/),
+    section.getByText(/^Since .*, the oldest read Ragabond's usage log holds\.$/),
   ).toBeVisible();
 });
 

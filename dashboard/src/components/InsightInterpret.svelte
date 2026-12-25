@@ -95,7 +95,7 @@ function continuation(index: number): string {
 <section class="interpret">
   <h3>{kind === "sql" ? "Ask a question" : "Model-assisted analysis"}</h3>
   <p>{kind === "sql" ? "Draft a query you can inspect, edit, and run." : "Review patterns and supporting conversations with your configured model."}</p>
-  {#if assistant.data?.enabled === false}<p>Model assistance is off. Configure Mashy with your own API key to enable it. SQL and the visual query builder work locally.</p>{/if}
+  {#if assistant.data?.enabled === false}<p>Model assistance is off. Configure Bondito with your own API key to enable it. SQL and the visual query builder work locally.</p>{/if}
   <label for="analysis-question" class="sr-only">Analysis question</label>
   <textarea id="analysis-question" bind:value={question} maxlength="4000" rows="3"></textarea>
   <div class="actions"><button class="btn p" type="button" disabled={busy || !question.trim() || assistant.data?.enabled === false} onclick={() => consent = true}>{busy ? "Analyzing…" : kind === "sql" ? "Draft SQL" : "Review and analyze"}</button>{#if busy}<button class="btn" type="button" onclick={() => controller?.abort()}>Cancel</button>{/if}<a href="#/settings?section=assistant">Model and API key settings</a></div>

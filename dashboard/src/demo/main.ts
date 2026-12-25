@@ -1,5 +1,5 @@
 // The demo's entry point: the same dashboard, answered from made-up history
-// in the browser instead of by `mash dash`. Nothing outside this folder knows
+// in the browser instead of by the dashboard service. Nothing outside this folder knows
 // the demo exists.
 import { mount } from "svelte";
 import { install, installEvents } from "../lib/transport";

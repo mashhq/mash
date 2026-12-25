@@ -56,7 +56,7 @@ const publishedAgo = (node: string, secondsAgo: number, documents = "ready") => 
 const serverView = {
   admin_key: false,
   may_change: false,
-  server: "https://mash.harbor.example",
+  server: "https://ragabond.harbor.example",
   group_id: "harbor",
   node_id: "laptop",
   status: {
@@ -78,7 +78,7 @@ function status(uploadError: string | null) {
   return {
     ready: true,
     server: {
-      url: "https://mash.harbor.example",
+      url: "https://ragabond.harbor.example",
       node: "laptop",
       group: "harbor",
       state: "ready",
@@ -182,7 +182,7 @@ test.describe("at 1440px", () => {
     await map.getByRole("link", { name: /Search index/ }).click();
     await expect(page).toHaveURL(/place=search/);
     const panel = page.getByRole("complementary", { name: "Search index details" });
-    await expect(panel).toContainText("built by your Mash server from its history database");
+    await expect(panel).toContainText("built by your Ragabond server from its history database");
     await expect(panel.getByRole("link", { name: "Full details" })).toHaveAttribute(
       "href",
       "#/services?machine=laptop&service=managed-qdrant",
@@ -230,7 +230,7 @@ test.describe("with the Mash server's report", () => {
       await page.goto("/#/services");
       const map = page.getByRole("region", { name: "How your services connect" });
       await expect(
-        map.getByText("https://mash.harbor.example").filter({ visible: true }).first(),
+        map.getByText("https://ragabond.harbor.example").filter({ visible: true }).first(),
       ).toBeVisible();
       await expect(
         map.getByRole("link", { name: /Mash server.*harbor · 4 machines/ }),

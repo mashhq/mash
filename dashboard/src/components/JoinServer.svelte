@@ -73,7 +73,7 @@ async function check(): Promise<void> {
     }
   } catch (error) {
     if (!controller.signal.aborted) {
-      failure = error instanceof Error ? error.message : "Mash could not check the request.";
+      failure = error instanceof Error ? error.message : "Ragabond could not check the request.";
     }
   } finally {
     checking = false;
@@ -81,20 +81,20 @@ async function check(): Promise<void> {
 }
 </script>
 
-<section class="card flex flex-col gap-3" aria-label="Connect to a Mash server">
+<section class="card flex flex-col gap-3" aria-label="Connect to a Ragabond server">
   {#if connection}
     <p role="status"><strong>Waiting for approval</strong></p>
     <p class="meta">In the server’s dashboard, open <strong>Machines → Connection requests</strong> and approve <strong>{connection.pending.node_id}</strong> with this matching code.</p>
     <p><code class="i text-lg tracking-wide">{connection.pending.code}</code></p>
-    <p class="meta">Keep this page open. Mash connects automatically after approval.</p>
+    <p class="meta">Keep this page open. Ragabond connects automatically after approval.</p>
     {#if failure}
       <button class="btn self-start" type="button" disabled={checking} onclick={check}>Check again</button>
     {/if}
   {:else}
     <form class="flex flex-col gap-3" onsubmit={(event) => { event.preventDefault(); void start(); }}>
       <label class="flex flex-col gap-1">
-        <span>Mash server address</span>
-        <input class="field" placeholder={initialAddress || "https://mash.example.net"} required={!initialAddress} autocomplete="off" spellcheck="false" bind:value={address} />
+        <span>Ragabond server address</span>
+        <input class="field" placeholder={initialAddress || "https://ragabond.example.net"} required={!initialAddress} autocomplete="off" spellcheck="false" bind:value={address} />
       </label>
       <label class="flex flex-col gap-1">
         <span>This machine’s name</span>

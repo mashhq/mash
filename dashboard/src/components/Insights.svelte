@@ -224,9 +224,9 @@ function showEvidence(row: number): void {
 <div class="insights">
   {#if tab !== "themes" && tab !== "timeline" && tab !== "month" && tab !== "memory"}<header class="heading"><div><h1><Icon icon={ChartBarIcon} size={28} />Insights</h1><p>Understand your agent history.</p></div></header>{/if}
   <nav aria-label="Insights pages" bind:this={tabs}><a href="#/insights" aria-current={tab === "month" ? "page" : undefined}>Your month</a>{#each pages as page (page.id)}<a href={page.href} aria-current={tab === page.id ? "page" : undefined}>{page.label}</a>{/each}</nav>
-  <QueryError title="Could not check Mash Insights" query={status} />
-  {#if status.isPending}<p role="status">Checking Mash Insights…</p>
-  {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
+  <QueryError title="Could not check Ragabond Insights" query={status} />
+  {#if status.isPending}<p role="status">Checking Ragabond Insights…</p>
+  {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Ragabond server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     {#if tab === "month"}<Reflection />
     {:else if tab === "reports"}<ReportDocuments {params} {timeZone} />

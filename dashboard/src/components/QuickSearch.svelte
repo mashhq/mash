@@ -34,7 +34,7 @@ import QuickPreview from "./QuickPreview.svelte";
 
 // The panel the desktop app drops down from its menu bar icon (and shows for
 // its global shortcut): live search over this machine, or the latest chats
-// and a few of Mash's pages before anything is typed. It is drawn in the
+// and a few of Ragabond's pages before anything is typed. It is drawn in the
 // dashboard's own theme, which is dark only. The desktop window
 // is small (menubar.rs), so the preview of the selected chat appears only
 // where the panel is wide enough, as in a browser.
@@ -79,7 +79,7 @@ const status = createQuery(() => ({
     query.state.data && !query.state.data.ready && query.state.data.watching ? 5_000 : false,
 }));
 const health = $derived(quickStatus(status.data, status.isError));
-// Mash isn't answering when it cannot list chats, or cannot report status
+// Ragabond isn't answering when it cannot list chats, or cannot report status
 // before the list has arrived.
 const unreachable = $derived(catalogue.isError || (status.isError && !catalogue.data));
 const showChats = $derived(!failed && !(unreachable && !searching(text)));
@@ -122,7 +122,7 @@ $effect(() => {
 
 function shown(): void {
   now = Date.now();
-  // A failed or empty list is read again, so the panel catches up once Mash
+  // A failed or empty list is read again, so the panel catches up once Ragabond
   // is back or its first index pass has finished.
   if (catalogue.isError || catalogue.data?.chats.length === 0) void catalogue.refetch();
   if (!menuOpen) {
@@ -244,9 +244,9 @@ function hover(index: number): void {
 <div class="quick" class:material class:wide role="search" bind:clientWidth={width}>
   <label class="q-field">
     <Icon icon={MagnifyingGlassIcon} size={18} />
-    <span class="sr-only">Search Mash</span>
-    <input bind:this={input} bind:value={text} placeholder="Search Mash" autocomplete="off" spellcheck="false" onkeydown={keydown} />
-    {#if scopeLabel}<span class="q-scope" title="The viewing scope chosen in Mash"><Icon icon={LaptopIcon} size={14} />{scopeLabel}</span>{/if}
+    <span class="sr-only">Search Ragabond</span>
+    <input bind:this={input} bind:value={text} placeholder="Search Ragabond" autocomplete="off" spellcheck="false" onkeydown={keydown} />
+    {#if scopeLabel}<span class="q-scope" title="The viewing scope chosen in Ragabond"><Icon icon={LaptopIcon} size={14} />{scopeLabel}</span>{/if}
   </label>
 
   <div class="q-body">
@@ -255,15 +255,15 @@ function hover(index: number): void {
         {#snippet notes()}
         {#if failed}
           <div class="q-note" role="alert">
-            <strong>Mash couldn’t search.</strong>
+            <strong>Ragabond couldn’t search.</strong>
             <span>{failed.message}</span>
-            <span class="q-acts"><a href={pageTarget("#/", desktop)}>Open Mash</a><button type="button" onclick={retry}>Try again</button></span>
+            <span class="q-acts"><a href={pageTarget("#/", desktop)}>Open Ragabond</a><button type="button" onclick={retry}>Try again</button></span>
           </div>
         {:else if unreachable && !searching(text)}
           <div class="q-note" role="alert">
-            <strong>Mash isn’t responding.</strong>
+            <strong>Ragabond isn’t responding.</strong>
             <span>The panel can’t read your chats right now.</span>
-            <span class="q-acts"><a href={pageTarget("#/", desktop)}>Open Mash</a><button type="button" onclick={retry}>Try again</button></span>
+            <span class="q-acts"><a href={pageTarget("#/", desktop)}>Open Ragabond</a><button type="button" onclick={retry}>Try again</button></span>
           </div>
         {:else}
           {#if searching(text) && live.status.text}<p class="q-empty">{live.status.text}{#if live.status.retry}{" · "}<button class="a" type="button" onclick={() => live.retry()}>Retry</button>{/if}</p>{/if}

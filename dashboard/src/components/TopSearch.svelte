@@ -1,7 +1,5 @@
 <script lang="ts">
-// The search field in the top bar: typing suggests filters and chats, and
-// submitting opens the results page. The bar around it (TopBar.svelte) owns
-// the ⌘K shortcut and, on a phone, whether the field is shown.
+// Typing suggests filters and chats. Submitting opens the results page.
 
 import { useQueryClient } from "@tanstack/svelte-query";
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
@@ -23,7 +21,7 @@ import AgentMark from "./AgentMark.svelte";
 import MachineIcon from "./MachineIcon.svelte";
 
 /** The key the shortcut hint names: ⌘ on a Mac, Ctrl elsewhere. */
-let { modifier }: { modifier: string } = $props();
+let { modifier = "", field = "q", onsubmit }: { modifier?: string; field?: string; onsubmit?: () => void } = $props();
 
 const client = useQueryClient();
 // Suggestions follow the viewing scope, as the results page does.
@@ -111,6 +109,7 @@ const showDrop = $derived(
 );
 function submit(event: SubmitEvent): void {
   event.preventDefault();
+  onsubmit?.();
   const route = router.current;
   const params = new URLSearchParams(route.page === "search" ? route.params : "");
   const query = text.trim();
@@ -148,10 +147,10 @@ function submit(event: SubmitEvent): void {
   <form class="box" class:open={showDrop} onsubmit={submit}>
     <Icon icon={MagnifyingGlassIcon} size={15} />
     {#each tags as tag (tag.label + tag.href)}<a class="tag" href={tag.href} aria-label="Remove filter {tag.label}" style:display="inline-flex" style:align-items="center" style:gap="4px">{tag.label}<Icon icon={XIcon} size={13} /></a>{/each}
-    <label for="q" class="sr-only">Search your history</label>
-    <input id="q" autocomplete="off" placeholder="Search every chat" bind:value={text} onkeydown={(event) => { if (event.key === "Escape") focused = false; }} />
+    <label for={field} class="sr-only">Search your history</label>
+    <input id={field} autocomplete="off" placeholder="Search every chat" bind:value={text} onkeydown={(event) => { if (event.key === "Escape") focused = false; }} />
     <!-- At rest the field shows its shortcut; once in use, its submit button. -->
-    {#if !focused && !text}<span class="keys" aria-hidden="true"><kbd class="kbd">{modifier}</kbd><kbd class="kbd">K</kbd></span>{/if}
+    {#if modifier && !focused && !text}<span class="keys" aria-hidden="true"><kbd class="kbd">{modifier}</kbd><kbd class="kbd">K</kbd></span>{/if}
     <button class="go" class:rest={!focused && !text} type="submit" aria-label="Search"><Icon icon={MagnifyingGlassIcon} size={14} /></button>
   </form>
   {#if showDrop && suggestions}
@@ -181,15 +180,6 @@ function submit(event: SubmitEvent): void {
 </div>
 
 <style>
-  /* While suggestions are open the page behind them dims, as the wireframes
-     draw it, and the field stays bright above the dimming. The dimming is
-     the list's own shadow, so a click anywhere still reaches the page. */
-  .drop {
-    z-index: 1;
-    box-shadow:
-      0 0 0 100vmax var(--scrim),
-      var(--shadow-float);
-  }
   .box.open {
     position: relative;
     z-index: 2;

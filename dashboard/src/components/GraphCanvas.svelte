@@ -2,14 +2,14 @@
 import Graph from "graphology";
 import Sigma from "sigma";
 import { onMount } from "svelte";
-import { kindRole, nodeTitle } from "../lib/graph";
+import { agentInfo, isAgent, paintMark } from "../lib/agents";
+import { nodeTitle } from "../lib/graph";
 import { type Shown } from "../lib/graphShown";
 
 // The explorer's drawing: Sigma on WebGL over a Graphology graph. Colours
 // are the theme's roles, read from the page and written as values Sigma
-// understands. Labels thin out as the reader zooms out (Sigma draws only as
-// many as fit per cell, largest first); the selected node and its
-// neighbours stay bright and labelled, and the rest dims. A tap or a click
+// understands. A layer above the canvas draws the product's agent tiles
+// and labels at the node and edge positions calculated by Sigma. A tap or a click
 // selects; the drawing is hidden from assistive technology, which reads the
 // side panel's list of the same links instead.
 let {
@@ -25,9 +25,12 @@ let {
 } = $props();
 
 let host: HTMLDivElement;
+let labels: HTMLDivElement;
 let failed = $state(false);
 let sigma: Sigma | undefined;
 const graph = new Graph({ multi: true });
+const nodeLabels = new Map<string, HTMLSpanElement>();
+const edgeLabels = new Map<string, HTMLSpanElement>();
 
 /**
  * A theme role as a colour Sigma draws. A role may be any CSS colour
@@ -47,7 +50,7 @@ function roles(element: Element): (name: string) => string {
     if (known !== undefined) return known;
     const value = styles.getPropertyValue(name).trim();
     if (!context || !value) return value;
-    context.fillStyle = styles.getPropertyValue("--surface-well").trim();
+    context.fillStyle = styles.getPropertyValue("--bg-field").trim();
     context.fillRect(0, 0, 1, 1);
     context.fillStyle = value;
     context.fillRect(0, 0, 1, 1);
@@ -60,92 +63,94 @@ function roles(element: Element): (name: string) => string {
 
 let role: (name: string) => string = () => "";
 
-function size(chats: number | null, expanded: boolean): number {
-  return 4 + Math.min(9, Math.sqrt(chats ?? 1) * 1.4) + (expanded ? 2 : 0);
-}
-
 function draw(): void {
   graph.clear();
+  labels.replaceChildren();
+  nodeLabels.clear();
+  edgeLabels.clear();
   for (const [id, item] of shown.nodes) {
     const at = shown.places.get(id) ?? { x: 0, y: 0 };
+    const agent = item.ref.kind === "chat" && item.detail && isAgent(item.detail) ? item.detail : null;
     graph.addNode(id, {
       x: at.x,
       y: at.y,
-      size: size(item.chats, shown.expanded.has(id)),
-      label: nodeTitle(item, 28),
-      color: role(kindRole[item.ref.kind]),
+      size: agent ? 10 : 13,
     });
+    const node = document.createElement("span");
+    node.className = agent ? "gc-node" : "gc-node gc-pill";
+    if (agent) {
+      const tile = document.createElement("span");
+      paintMark(tile, agentInfo(agent));
+      node.append(tile);
+    }
+    const title = document.createElement("span");
+    title.className = "gc-title";
+    title.textContent = nodeTitle(item, 28);
+    node.append(title);
+    nodeLabels.set(id, node);
+    labels.append(node);
   }
-  for (const edge of shown.edges.values())
-    if (graph.hasNode(edge.from) && graph.hasNode(edge.to))
-      graph.addEdgeWithKey(edge.id, edge.from, edge.to, { size: 1, color: role("--line-strong") });
+  for (const edge of shown.edges.values()) {
+    if (!graph.hasNode(edge.from) || !graph.hasNode(edge.to)) continue;
+    graph.addEdgeWithKey(edge.id, edge.from, edge.to, { size: 1.5 });
+    const label = document.createElement("span");
+    label.className = "gc-relation";
+    label.textContent = edge.relation.replaceAll("_", " ");
+    edgeLabels.set(edge.id, label);
+    labels.append(label);
+  }
   sigma?.refresh();
 }
 
-function neighbours(id: string | null): Set<string> {
-  if (!id || !graph.hasNode(id)) return new Set();
-  return new Set([id, ...graph.neighbors(id)]);
+function positionLabels(renderer: Sigma): void {
+  const positions = new Map<string, { x: number; y: number }>();
+  for (const [id, label] of nodeLabels) {
+    const node = renderer.getNodeDisplayData(id);
+    if (!node) continue;
+    const at = renderer.framedGraphToViewport(node);
+    positions.set(id, at);
+    label.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -50%)`;
+    label.classList.toggle("gc-focus", id === selected);
+  }
+  for (const [id, label] of edgeLabels) {
+    const [from, to] = graph.extremities(id);
+    const start = positions.get(from);
+    const end = positions.get(to);
+    if (!start || !end) continue;
+    label.style.transform = `translate(${(start.x + end.x) / 2}px, ${(start.y + end.y) / 2}px) translate(-50%, -50%)`;
+  }
 }
 
 onMount(() => {
   role = roles(host);
   try {
-    sigma = new Sigma(graph, host, {
-      labelFont: getComputedStyle(host).getPropertyValue("--type-sans").trim() || "sans-serif",
-      labelSize: 12,
-      labelWeight: "500",
-      labelColor: { color: role("--text-body") },
-      labelDensity: 0.25,
-      labelGridCellSize: 80,
-      labelRenderedSizeThreshold: 7,
-      defaultEdgeColor: role("--line-strong"),
+    const renderer = new Sigma(graph, host, {
+      defaultEdgeColor: role("--graph-divider"),
       zIndex: true,
       stagePadding: 64,
       hideEdgesOnMove: false,
+      renderLabels: false,
       renderEdgeLabels: false,
       allowInvalidContainer: true,
-      // A hovered node's name on a raised surface of the theme, not Sigma's white box.
-      defaultDrawNodeHover: (context, data, settings) => {
-        if (!data.label) return;
-        const size = settings.labelSize;
-        context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`;
-        const width = context.measureText(data.label).width;
-        const x = data.x + data.size + 4;
-        context.fillStyle = role("--surface-raised");
-        context.beginPath();
-        context.roundRect(x - 4, data.y - size / 2 - 4, width + 8, size + 8, 4);
-        context.fill();
-        context.fillStyle = role("--text-strong");
-        context.fillText(data.label, x, data.y + size / 3);
-      },
-      nodeReducer: (id, data) => {
-        const near = neighbours(selected);
-        if (!selected) return data;
-        if (id === selected) return { ...data, forceLabel: true, size: data.size + 2, zIndex: 2 };
-        if (near.has(id)) return { ...data, forceLabel: true, zIndex: 1 };
-        return { ...data, color: role("--line-divider"), label: "", zIndex: 0 };
-      },
-      edgeReducer: (id, data) => {
-        if (!selected) return data;
-        const [from, to] = graph.extremities(id);
-        return from === selected || to === selected
-          ? { ...data, color: role("--text-faint"), size: 1.5 }
-          : { ...data, hidden: true };
-      },
+      itemSizesReference: "screen",
+      zoomToSizeRatioFunction: () => 1,
+      nodeReducer: (id, data) => id === selected ? { ...data, size: 22, zIndex: 1 } : data,
     });
-    sigma.on("clickNode", ({ node }) => onselect(node));
-    sigma.on("clickStage", () => onselect(null));
+    sigma = renderer;
+    renderer.on("afterRender", () => positionLabels(renderer));
+    renderer.on("clickNode", ({ node }) => onselect(node));
+    renderer.on("clickStage", () => onselect(null));
   } catch {
     // No WebGL: the side panel still lists every link.
     failed = true;
   }
-  draw();
+  if (sigma) draw();
   return () => sigma?.kill();
 });
 
 $effect(() => {
   void shown;
-  if (sigma || failed) draw();
+  if (sigma) draw();
 });
 $effect(() => {
   void selected;
@@ -155,6 +160,7 @@ $effect(() => {
 
 <div class="gc" aria-label={label}>
   <div class="gc-draw" bind:this={host} aria-hidden="true"></div>
+  <div class="gc-labels" bind:this={labels} aria-hidden="true"></div>
   {#if failed}<p class="gc-none">This browser cannot draw the graph. Its links are listed beside it.</p>{/if}
 </div>
 
@@ -164,14 +170,75 @@ $effect(() => {
     width: 100%;
     height: 100%;
     min-height: 280px;
-    border: var(--border-outline);
-    border-radius: var(--radius-box);
-    background: var(--surface-well);
+    background: var(--bg-field);
     overflow: hidden;
   }
-  .gc-draw {
+  .gc-draw,
+  .gc-labels {
     position: absolute;
     inset: 0;
+  }
+  .gc-draw :global(.sigma-nodes),
+  .gc-draw :global(.sigma-hoverNodes) {
+    opacity: 0;
+  }
+  .gc-labels {
+    pointer-events: none;
+  }
+  .gc-labels :global(.gc-node),
+  .gc-labels :global(.gc-relation) {
+    position: absolute;
+    inset: 0 auto auto 0;
+    white-space: nowrap;
+  }
+  .gc-labels :global(.gc-node) {
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    color: var(--text-body);
+    font: var(--type-list-sm);
+  }
+  .gc-labels :global(.gc-node .mark) {
+    box-shadow: none;
+  }
+  .gc-labels :global(.gc-node:not(.gc-pill) .gc-title) {
+    position: absolute;
+    inset: calc(100% + 4px) auto auto 50%;
+    transform: translateX(-50%);
+  }
+  .gc-labels :global(.gc-pill) {
+    width: auto;
+    height: 26px;
+    padding-inline: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-selected);
+  }
+  .gc-labels :global(.gc-focus) {
+    z-index: 2;
+    box-shadow: inset 0 0 0 2px var(--brand-red);
+    background: var(--bg-selected);
+    font: var(--type-list-strong);
+  }
+  .gc-labels :global(.gc-focus:not(.gc-pill)) {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-focus);
+  }
+  .gc-labels :global(.gc-focus .mark) {
+    width: 32px;
+    height: 32px;
+  }
+  .gc-labels :global(.gc-focus .mark svg) {
+    width: 20px;
+    height: 20px;
+  }
+  .gc-labels :global(.gc-relation) {
+    padding-inline: 4px;
+    background: var(--bg-field);
+    color: var(--text-faint);
+    font: var(--type-group);
   }
   .gc-none {
     position: absolute;

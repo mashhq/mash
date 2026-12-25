@@ -35,12 +35,12 @@ const machine = $derived(map.machine.id);
 const stops = $derived(dependents(map, place.id));
 const about: Record<Place["id"], string> = {
   histories:
-    "The chat files your agents write. Mash reads them and leaves them unchanged; agent setup below shows which agents it reads.",
-  indexing: "Reads agent history and durably queues it for upload to your Mash server.",
-  search: "The search index built by your Mash server from its history database.",
-  mcp: "Agents connected to Mash over MCP. Each session is the agent's own Mash process.",
-  dashboard: "A Mash dashboard on this machine.",
-  server: "The Mash server that owns the history database and search index for your machines.",
+    "The chat files your agents write. Ragabond reads them and leaves them unchanged; agent setup below shows which agents it reads.",
+  indexing: "Reads agent history and durably queues it for upload to your Ragabond server.",
+  search: "The search index built by your Ragabond server from its history database.",
+  mcp: "Agents connected to Ragabond over MCP. Each session is the agent's own Ragabond process.",
+  dashboard: "A Ragabond dashboard on this machine.",
+  server: "The Ragabond server that owns the history database and search index for your machines.",
 };
 </script>
 

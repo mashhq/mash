@@ -90,7 +90,7 @@ let {
       var(--memory-glow);
   }
   .node.bad {
-    background: var(--status-bad-bg);
+    background: var(--bg-selected);
   }
   .node.unknown,
   .node.affected {
@@ -145,10 +145,10 @@ let {
     line-clamp: 1;
   }
   .nt small.tone-warn {
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .nt small.tone-bad {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
   .pub {
     color: var(--text-muted);

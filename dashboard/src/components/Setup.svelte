@@ -73,19 +73,19 @@ function stepHint(name: (typeof steps)[number]): string {
   return "";
 }
 const titles = {
-  histories: "Which histories should Mash index?",
+  histories: "Which histories should Ragabond index?",
   range: "How far back?",
-  agents: "Connect Mash to your agents?",
-  review: "Set up Mash",
+  agents: "Connect Ragabond to your agents?",
+  review: "Set up Ragabond",
 } as const;
 const helps = {
   histories:
-    "Found on this machine in their usual locations. Mash reads them and never changes them.",
+    "Found on this machine in their usual locations. Ragabond reads them and never changes them.",
   range:
-    "Mash selects history by when it was updated. That history can include older messages. You can widen the range later.",
+    "Ragabond selects history by when it was updated. That history can include older messages. You can widen the range later.",
   agents:
-    "A connected agent can look up your indexed chats. The Mash plugin can also add chat excerpts automatically. The agent may send what it receives to its model provider.",
-  review: "Review what Mash will read before you start. Your original chats stay untouched.",
+    "A connected agent can look up your indexed chats. The Ragabond plugin can also add chat excerpts automatically. The agent may send what it receives to its model provider.",
+  review: "Review what Ragabond will read before you start. Your original chats stay untouched.",
 } as const;
 let at = $state<number | null>(null);
 const step = $derived(at === null ? "review" : (steps[at] ?? "review"));
@@ -170,15 +170,15 @@ function toggleConnect(agent: Integration): void {
 {#snippet connectionProblem(server: FirstRun["server"])}
   <div class="card tight warn" role="alert">
     {#if server}
-      <p>{server.message ?? "The Mash server is unavailable. Check that it is running and this machine can reach it."}</p>
+      <p>{server.message ?? "The Ragabond server is unavailable. Check that it is running and this machine can reach it."}</p>
       {#if startedHere(server.url)}
         <p class="meta">If it runs on this computer, start it again in a terminal.</p>
         {@render command(mashCommand("services start"))}
       {/if}
     {:else}
-      <p><strong>Start the Mash service first.</strong> Mash keeps your history in a service that runs on this computer. Run this in a terminal; the first start downloads what it runs.</p>
+      <p><strong>Start the Ragabond service first.</strong> Ragabond keeps your history in a service that runs on this computer. Run this in a terminal; the first start downloads what it runs.</p>
       {@render command(mashCommand("services start"))}
-      <p class="meta">Then choose Check again. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Mash service</a></p>
+      <p class="meta">Then choose Check again. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Ragabond service</a></p>
     {/if}
     <button class="btn sm" type="button" onclick={() => void setup.refetch()}>Check again</button>
   </div>
@@ -199,7 +199,7 @@ function toggleConnect(agent: Integration): void {
 
 <main class="setup">
   <header class="setup-top">
-    <span class="setup-brand"><span class="brand"><img src={asset("mash-mark.svg")} alt="" /><span>mash<i class="pat" aria-hidden="true"></i></span></span><span class="setup-word">Setup</span></span>
+    <span class="setup-brand"><span class="brand"><img src={asset("mash-mark.svg")} alt="" /><span>Ragabond<i class="pat" aria-hidden="true"></i></span></span><span class="setup-word">Setup</span></span>
     {#if file && !running}
       <a class="a" href="#/" onclick={skipSetup}>{file.configured || outcome ? "Back to the dashboard" : "Skip to the dashboard"}</a>
     {/if}
@@ -209,7 +209,7 @@ function toggleConnect(agent: Integration): void {
     {#if file && answers && !outcome}
       {@const current = at ?? steps.length - 1}
       <aside class="setup-side">
-        <p class="setup-hi"><img src={asset("mashy.png")} alt="" /><span><strong>Hi, I’m Mashy.</strong><span>{steps.length} steps and your chats are ready to search.</span></span></p>
+        <p class="setup-hi"><img src={asset("mashy.png")} alt="" /><span><strong>Hi, I’m Bondito.</strong><span>{steps.length} steps and your chats are ready to search.</span></span></p>
         <ol class="setup-steps" aria-label="Setup steps">
           {#each steps as name, index (name)}
             {@const done = index < current}
@@ -300,10 +300,10 @@ function toggleConnect(agent: Integration): void {
           </details>
         {/if}
         {#if answers.connect.length && file.editable}
-          <p class="meta">Mash uses each selected agent's own commands to add Mash tools and try to install the plugin.</p>
+          <p class="meta">Ragabond uses each selected agent's own commands to add Ragabond tools and try to install the plugin.</p>
         {/if}
         {#if !file.configured && file.editable}
-          <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Mashy</a> with your own model service and API key.</span></p>
+          <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Bondito</a> with your own model service and API key.</span></p>
         {/if}
         {#if !serverReady}
           {@render connectionProblem(file.server)}
@@ -315,7 +315,7 @@ function toggleConnect(agent: Integration): void {
       {#if failure}<p class="fail" role="alert">{failure}</p>{/if}
       <div class="setup-acts">
         {#if step === "review" && serverReady}
-          <p class="ok setup-ready"><Icon icon={CheckIcon} size={16} />Your Mash server is ready.</p>
+          <p class="ok setup-ready"><Icon icon={CheckIcon} size={16} />Your Ragabond server is ready.</p>
         {/if}
         <span class="sp"></span>
         {#if at !== null}
@@ -396,7 +396,7 @@ function toggleConnect(agent: Integration): void {
             <details class="fold" style:margin="6px 0 10px">
               <summary>What changed for {agentInfo(agent.agent).name}, and how to undo it</summary>
               <div>
-                <p class="meta" style:overflow-wrap="anywhere">{agent.agent === "cursor" ? "Cursor has no command for this, so Mash wrote its own entries in" : "Its own tool edited"}: {agent.files.join(", ")}</p>
+                <p class="meta" style:overflow-wrap="anywhere">{agent.agent === "cursor" ? "Cursor has no command for this, so Ragabond wrote its own entries in" : "Its own tool edited"}: {agent.files.join(", ")}</p>
                 {#each agent.undo as undo (undo)}{@render command(undo)}{/each}
               </div>
             </details>

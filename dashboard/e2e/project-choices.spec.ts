@@ -1,10 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 import { endRouting, route as fixtureRoute, test } from "./routes";
-import { rail } from "./shell";
 
-// Pinned projects come first on the projects page and in the sidebar, hidden
-// ones are left out of both, and the choices are the dashboard's, saved
-// through /api/projects/choices.
+// Pinned projects come first in the project list, hidden ones are left out,
+// and the dashboard saves the choices through /api/projects/choices.
 
 const hour = 3_600_000;
 const chats = ["billing", "storefront", "docs"].map((name, index) => ({
@@ -45,7 +43,7 @@ async function mock(page: Page, options: { editable: boolean; refuse?: boolean }
 
 const cards = (page: Page) => page.locator(".prow .prow-n b").first();
 
-test("a pinned project comes first on the projects page and in the sidebar", async ({ page }) => {
+test("a pinned project comes first on the projects page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const saved = await mock(page, { editable: true });
   await page.goto("/#/projects");
@@ -57,13 +55,9 @@ test("a pinned project comes first on the projects page and in the sidebar", asy
     "aria-pressed",
     "true",
   );
-  // The rail lists pinned projects first under its projects heading.
-  const first = rail(page)
-    .locator(".nav-row a")
-    .filter({ hasText: /docs|billing|storefront/ })
-    .first();
-  await expect(first).toHaveText("docs");
-  await expect(first.getByLabel("Pinned")).toBeVisible();
+  const first = page.locator(".prows .prow").first();
+  await expect(first.getByRole("link", { name: /^docs\b/ })).toBeVisible();
+  await expect(first.getByRole("button", { name: "Unpin docs" })).toBeVisible();
   // Unpinning puts it back in its own place.
   await page.getByRole("button", { name: "Unpin docs" }).click();
   await expect(cards(page)).toHaveText("billing");
@@ -80,10 +74,10 @@ test("a hidden project leaves the project lists until it is shown again", async 
   expect(saved.at(-1)).toEqual({ pinned: [], hidden: ["/home/sam/code/billing"] });
   await expect(page.locator(".prow")).toHaveCount(2);
   await expect(cards(page)).toHaveText("storefront");
-  await expect(rail(page).locator(".nav-row a").filter({ hasText: "billing" })).toHaveCount(0);
+  await expect(page.locator(".prows").getByRole("link", { name: /^billing\b/ })).toHaveCount(0);
   // Its chats are still listed and searchable.
   await page.goto("/#/search");
-  await expect(page.getByText("Work on billing")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chats" }).getByText("Work on billing")).toBeVisible();
   await page.goto("/#/projects");
   await page.getByRole("button", { name: "Show 1 hidden" }).click();
   await expect(page.locator(".prow.hidden")).toHaveCount(1);

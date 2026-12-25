@@ -24,7 +24,7 @@ export function status(): Answer<"/api/status"> {
   return {
     ready: true,
     server: {
-      url: "https://mash.harbor.example",
+      url: "https://ragabond.harbor.example",
       node: localMachine,
       group: "harbor",
       state: "ready",
@@ -56,10 +56,10 @@ export function status(): Answer<"/api/status"> {
     },
     upload_error: null,
     coverage: null,
-    watcher: { definition: "/home/sam/.config/systemd/user/mash-watch.service", running: true },
+    watcher: { definition: "/home/sam/.config/systemd/user/ragabond-watch.service", running: true },
     installation: { attention: 0, unverified: 0, unconfigured: 0, clients: [] },
     configuration: {
-      path: "/home/sam/.mash/config.toml",
+      path: "/home/sam/.ragabond/config.toml",
       loaded: true,
       providers: perAgent((paths) => ({ roots: paths })),
       attachments: { share_files: false, allowed_roots: [] },
@@ -91,7 +91,7 @@ export function status(): Answer<"/api/status"> {
       server: {
         group_id: "harbor",
         node_id: localMachine,
-        api_url: "https://mash.harbor.example",
+        api_url: "https://ragabond.harbor.example",
         token_env: "MASH_NODE_TOKEN",
       },
     },
@@ -99,13 +99,13 @@ export function status(): Answer<"/api/status"> {
 }
 export function settings(): Answer<"/api/services/settings"> {
   return {
-    path: "/home/sam/.mash/config.toml",
+    path: "/home/sam/.ragabond/config.toml",
     revision: "demo",
     editable: false,
     agents: perAgent((paths) => ({ indexed: true, roots: paths })),
     since_days: 90,
     server: {
-      url: "https://mash.harbor.example",
+      url: "https://ragabond.harbor.example",
       node: localMachine,
       group: "harbor",
       state: "unchecked",
@@ -119,7 +119,7 @@ export function settings(): Answer<"/api/services/settings"> {
 /** What a dashboard with no service management reports: this machine's index, nothing to control. */
 export function firstRun(): Answer<"/api/services/setup"> {
   return {
-    path: "/home/sam/.mash/config.toml",
+    path: "/home/sam/.ragabond/config.toml",
     revision: "demo",
     configured: true,
     editable: false,
@@ -130,7 +130,7 @@ export function firstRun(): Answer<"/api/services/setup"> {
       { agent: "codex", installed: true, connected: true },
     ],
     server: {
-      url: "https://mash.harbor.example",
+      url: "https://ragabond.harbor.example",
       node: localMachine,
       group: "harbor",
       state: "ready",
@@ -143,7 +143,7 @@ export function firstRun(): Answer<"/api/services/setup"> {
 export function server(now: number): Answer<"/api/server"> {
   const seconds = Math.floor(now / 1000);
   return {
-    server: "https://mash.harbor.example",
+    server: "https://ragabond.harbor.example",
     group_id: "harbor",
     node_id: localMachine,
     admin_key: false,
@@ -181,8 +181,8 @@ export function server(now: number): Answer<"/api/server"> {
 
 export function machine(now: number): Answer<"/api/services/local"> {
   const checked = Math.round(now / 1000);
-  // A client uploads history and queries its Mash server. Mostly healthy, as a
-  // machine in use is: one agent session still runs the Mash from before the
+  // A client uploads history and queries its Ragabond server. Mostly healthy, as a
+  // machine in use is: one agent session still runs the Ragabond from before the
   // last update, which it drops when that session restarts.
   const process = (
     id: string,
@@ -215,19 +215,19 @@ export function machine(now: number): Answer<"/api/services/local"> {
     ],
     services: [
       process("watcher-leadership", "Index watcher", "watcher", "Running · watching this index"),
-      process("server", "Mash server", "server", "Connected"),
-      process("runtime-48211", "Mash MCP · PID 48211", "mcp", "Running · current build", 48211),
+      process("server", "Ragabond server", "server", "Connected"),
+      process("runtime-48211", "Ragabond MCP · PID 48211", "mcp", "Running · current build", 48211),
       {
         ...process(
           "runtime-47102",
-          "Mash MCP · PID 47102",
+          "Ragabond MCP · PID 47102",
           "mcp",
-          "Running · older build; reconnect Mash in the agent to update",
+          "Running · older build; reconnect Ragabond in the agent to update",
           47102,
         ),
         state: "degraded" as const,
         control_note:
-          "The agent owns this stdio process. Reconnect Mash from that agent to use an upgraded binary.",
+          "The agent owns this stdio process. Reconnect Ragabond from that agent to use an upgraded binary.",
       },
       process("dashboard", "Dashboard", "dashboard", "Running · serving this request", 48090),
     ],

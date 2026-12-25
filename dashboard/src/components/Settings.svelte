@@ -92,11 +92,11 @@ function discard(): void {
   if (file) draft = draftOf(file);
   failure = "";
 }
-// Mashy is set up here by choosing a service and pasting its API key. The
+// Bondito is set up here by choosing a service and pasting its API key. The
 // key is saved on the machine running the dashboard and never shown again.
 let replacingKey = $state(false);
 // The sections in page order, for the list beside them. A route naming one
-// (Mashy links to "assistant" when it is not set up) brings it into view
+// (Bondito links to "assistant" when it is not set up) brings it into view
 // once everything above it has loaded, so it does not move after.
 const sections = [
   { id: "agents", label: "Agent histories" },
@@ -104,7 +104,7 @@ const sections = [
   { id: "search", label: "Search" },
   { id: "privacy", label: "Privacy" },
   { id: "insights", label: "Insights" },
-  { id: "assistant", label: "Mashy" },
+  { id: "assistant", label: "Bondito" },
   { id: "sync", label: "Machines and sync" },
   { id: "storage", label: "Storage" },
 ] as const;
@@ -156,7 +156,7 @@ async function save(): Promise<void> {
 <div class="hd set-top">
   <div>
     <h1 class="h1">Settings</h1>
-    <p class="meta set-path"><span class="mono"><Wrapped value={path || "Mash configuration"} /></span> {@render copyPath()} <a class="a" href="https://getmash.io/dashboard-settings/" target="_blank" rel="noreferrer">Settings guide</a></p>
+    <p class="meta set-path"><span class="mono"><Wrapped value={path || "Ragabond configuration"} /></span> {@render copyPath()} <a class="a" href="https://getmash.io/dashboard-settings/" target="_blank" rel="noreferrer">Settings guide</a></p>
   </div>
   {#if status.data}
     <span class="pill" class:ok={status.data.ready} class:warn={!status.data.ready}>
@@ -179,10 +179,10 @@ async function save(): Promise<void> {
 {#if settings.error}<p class="meta warn st" role="alert"><ToneIcon tone="warn" size={13} /><span>Settings can't be changed right now: {settings.error.message}</span></p>{/if}
 {#if status.data && config}
   {#if !config.loaded}
-    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Mash has no configuration file yet. <a class="a" href="#/setup">Set up Mash here</a>.</span></p>
+    <p class="card tight warn"><ToneIcon tone="warn" size={15} /><span>Ragabond has no configuration file yet. <a class="a" href="#/setup">Set up Ragabond here</a>.</span></p>
   {/if}
   {#if status.data.server?.state === "unavailable"}
-    <p class="card tight warn" role="alert"><ToneIcon tone="warn" size={15} /><span>{status.data.server.message ?? "Your Mash server is unavailable."}</span></p>
+    <p class="card tight warn" role="alert"><ToneIcon tone="warn" size={15} /><span>{status.data.server.message ?? "Your Ragabond server is unavailable."}</span></p>
   {/if}
 
   <section class="sec" id="set-agents">
@@ -205,9 +205,9 @@ async function save(): Promise<void> {
         </div>
       {/if}
       {#if file.editable && file.agents.length}
-        <p id="history-sources-help" class="meta">These switches control which histories Mash reads from now on. Connected agents can still look up chats already indexed. <a class="a" href="https://getmash.io/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
+        <p id="history-sources-help" class="meta">These switches control which histories Ragabond reads from now on. Connected agents can still look up chats already indexed. <a class="a" href="https://getmash.io/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
       {:else if !file.agents.length}
-        <p class="meta">Mash found no agent histories on this machine.</p>
+        <p class="meta">Ragabond found no agent histories on this machine.</p>
       {/if}
     {:else}
       <div class="card pad0 list">
@@ -223,7 +223,7 @@ async function save(): Promise<void> {
     {#if file && draft && file.editable}
       <div class="card set-list">
         <div class="set-row stack" class:changed={touched.has("range")}>
-          {@render title("History range", "How far back Mash reads.")}
+          {@render title("History range", "How far back Ragabond reads.")}
           <span class="set-c">
             <ToggleGroup.Root type="single" aria-label="History range" aria-describedby="history-range-help" bind:value={() => (draft?.sinceDays === null ? "all" : "recent"), (range) => { if (!draft || !range) return; saved = 0; if (range === "all") draft.sinceDays = null; else if (draft.sinceDays === null) draft.sinceDays = file.sinceDays ?? days; }}>
               <ToggleGroup.Item value="all">all history</ToggleGroup.Item>
@@ -246,14 +246,14 @@ async function save(): Promise<void> {
       </div>
     {:else}
       <dl class="card set-list">
-        {@render value("History range", config.sinceDays === null ? "all history" : `the last ${config.sinceDays} days`, "How far back Mash reads.")}
+        {@render value("History range", config.sinceDays === null ? "all history" : `the last ${config.sinceDays} days`, "How far back Ragabond reads.")}
         {@render value("Memory capture", config.recordsEnabled ? "on" : "off", "Agents save decisions and preferences as you state them.")}
       </dl>
     {/if}
   </section>
 
   <section class="sec" id="set-search">
-    {@render heading("Search", "Maintained by your Mash server")}
+    {@render heading("Search", "Maintained by your Ragabond server")}
     <dl class="card set-list">
       {#each status.data.machines as machine (machine.id)}
         {@render value(machine.id, machine.wordsReady ? "Word search ready" : "Search catching up", `History revision ${machine.revision.toLocaleString()} · ${machine.chats.toLocaleString()} chats`)}
@@ -272,7 +272,7 @@ async function save(): Promise<void> {
           <span class="set-c">{@render changedPill("results")}{@render toggle("Hide credentials in results", draft.hideInResults, () => { if (draft) draft.hideInResults = !draft.hideInResults; })}</span>
         </div>
         <div class="set-row" class:changed={touched.has("publishing")}>
-          {@render title("Hide credentials before upload", "Mask them before history is sent to your Mash server.")}
+          {@render title("Hide credentials before upload", "Mask them before history is sent to your Ragabond server.")}
           <span class="set-c">
             {@render changedPill("publishing")}
             {@render toggle("Hide credentials before upload", draft.hideWhenPublishing, () => { if (draft) draft.hideWhenPublishing = !draft.hideWhenPublishing; })}
@@ -305,7 +305,7 @@ async function save(): Promise<void> {
             <input class="field" list="time-zones" aria-label="Home time zone" aria-describedby="time-zone-help" placeholder="This machine's zone" autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.timeZone ?? ""} oninput={(event) => { saved = 0; if (draft) draft.timeZone = event.currentTarget.value.trim() || null; }} />
             <datalist id="time-zones">{#each timeZoneChoices(file.homeTimeZone.name) as name (name)}<option value={name}></option>{/each}</datalist>
             {@render changedPill("timezone")}
-            <span id="time-zone-help" class="meta set-help">{#if file.homeTimeZone.source === "configured"}Leave it empty to use this machine's zone.{:else if file.homeTimeZone.source === "machine"}Empty, Insights uses this machine's zone, {file.homeTimeZone.name}.{:else}Empty, Insights uses UTC: Mash could not tell this machine's zone.{/if}</span>
+            <span id="time-zone-help" class="meta set-help">{#if file.homeTimeZone.source === "configured"}Leave it empty to use this machine's zone.{:else if file.homeTimeZone.source === "machine"}Empty, Insights uses this machine's zone, {file.homeTimeZone.name}.{:else}Empty, Insights uses UTC: Ragabond could not tell this machine's zone.{/if}</span>
           </span>
         </div>
       </div>
@@ -318,32 +318,32 @@ async function save(): Promise<void> {
 
   <section class="sec" id="set-assistant">
     <div class="hd set-hd">
-      <h2 class="h2">Mashy</h2>
-      <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer" style:font-size="12.5px">Set up Mashy</a>
+      <h2 class="h2">Bondito</h2>
+      <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer" style:font-size="12.5px">Set up Bondito</a>
     </div>
     <div class="card set-list">
       {#if file?.assistant && draft?.assistant && file.editable}
         <div class="set-row" class:changed={touched.has("mashy")}>
-          {@render title("Mashy", "Answers questions from your history, and sends the model the chat text it reads.")}
-          <span class="set-c">{@render changedPill("mashy")}{@render toggle("Mashy", draft.assistant.enabled, () => { if (draft?.assistant) draft.assistant.enabled = !draft.assistant.enabled; })}</span>
+          {@render title("Bondito", "Answers questions from your history, and sends the model the chat text it reads.")}
+          <span class="set-c">{@render changedPill("mashy")}{@render toggle("Bondito", draft.assistant.enabled, () => { if (draft?.assistant) draft.assistant.enabled = !draft.assistant.enabled; })}</span>
         </div>
         <div class="set-row" class:changed={touched.has("model")}>
-          {@render title("Mashy's model", models.data?.length ? `${models.data.length.toLocaleString()} offered by the configured service.` : models.error ? "The service did not list its models; type a name." : "As the configured service names it.")}
+          {@render title("Bondito's model", models.data?.length ? `${models.data.length.toLocaleString()} offered by the configured service.` : models.error ? "The service did not list its models; type a name." : "As the configured service names it.")}
           <span class="set-c">
             {@render changedPill("model")}
-            <input class="field" list="assistant-models" aria-label="Mashy's model" autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.model} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.model = event.currentTarget.value; }} />
+            <input class="field" list="assistant-models" aria-label="Bondito's model" autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.model} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.model = event.currentTarget.value; }} />
             <datalist id="assistant-models">{#each models.data ?? [] as model (model)}<option value={model}></option>{/each}</datalist>
           </span>
         </div>
         <div class="set-row" class:changed={touched.has("reflection-model")}>
-          {@render title("Your month's model", "Writes Your month, once a month; a stronger model than Mashy's often reads it better. Empty, Mashy's model writes it.")}
+          {@render title("Your month's model", "Writes Your month, once a month; a stronger model than Bondito's often reads it better. Empty, Bondito's model writes it.")}
           <span class="set-c">
             {@render changedPill("reflection-model")}
-            <input class="field" list="assistant-models" aria-label="Your month's model" placeholder={draft.assistant.model || "Mashy's model"} autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.reflectionModel} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.reflectionModel = event.currentTarget.value; }} />
+            <input class="field" list="assistant-models" aria-label="Your month's model" placeholder={draft.assistant.model || "Bondito's model"} autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.reflectionModel} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.reflectionModel = event.currentTarget.value; }} />
           </span>
         </div>
         <div class="set-row" class:changed={touched.has("annotate")}>
-          {@render title("Annotate chats", "Lets the Mash service on this computer use this model service to note each chat's goal, outcome, snags and choices, only when you start a run and confirm its estimate.")}
+          {@render title("Annotate chats", "Lets the Ragabond service on this computer use this model service to note each chat's goal, outcome, snags and choices, only when you start a run and confirm its estimate.")}
           <span class="set-c">{@render changedPill("annotate")}{@render toggle("Annotate chats", draft.assistant.annotate, () => { if (draft?.assistant) draft.assistant.annotate = !draft.assistant.annotate; })}</span>
         </div>
         {#if annotationLine}<div class="set-foot"><p class="meta">{annotationLine}</p></div>{/if}
@@ -370,27 +370,27 @@ async function save(): Promise<void> {
         {/if}
         <div class="set-foot">
           {#if file.assistant.enabled && assistant.data && !assistant.data.enabled}
-            <p class="meta warn">Mashy has no API key on this computer yet.</p>
+            <p class="meta warn">Bondito has no API key on this computer yet.</p>
             <AssistantKeyForm settings={file} withService={false} id="settings-mashy" />
           {:else if replacingKey}
             <AssistantKeyForm settings={file} withService={false} id="settings-mashy" oncancel={() => (replacingKey = false)} onsaved={() => (replacingKey = false)} />
           {:else}
-            <p class="meta">Mashy uses your model service and API key on the computer running the dashboard. <button class="a" type="button" onclick={() => (replacingKey = true)}>Replace the API key</button></p>
+            <p class="meta">Bondito uses your model service and API key on the computer running the dashboard. <button class="a" type="button" onclick={() => (replacingKey = true)}>Replace the API key</button></p>
           {/if}
         </div>
       {:else}
         <dl class="set-dl set-mashy">
-          {@render value("Mashy", assistant.data?.enabled ? "on" : "off", "Answers questions about your history.")}
-          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{@render value("Annotate chats", file.assistant.annotate ? "on" : "off", annotationLine || "Only when you start a run.")}{@render value("Background annotation", file.assistant.background.on ? "on" : "off", file.assistant.background.on ? `Up to ${file.assistant.background.dailyTokenLimit.toLocaleString()} tokens a day and ${file.assistant.background.monthlyTokenLimit.toLocaleString()} a month.` : "Only runs you start.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
+          {@render value("Bondito", assistant.data?.enabled ? "on" : "off", "Answers questions about your history.")}
+          {#if file?.assistant}{@render value("Bondito's model", file.assistant.model, "Used only when you ask Bondito something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{@render value("Annotate chats", file.assistant.annotate ? "on" : "off", annotationLine || "Only when you start a run.")}{@render value("Background annotation", file.assistant.background.on ? "on" : "off", file.assistant.background.on ? `Up to ${file.assistant.background.dailyTokenLimit.toLocaleString()} tokens a day and ${file.assistant.background.monthlyTokenLimit.toLocaleString()} a month.` : "Only runs you start.")}{:else if assistant.data?.model}{@render value("Bondito's model", assistant.data.model, "Used only when you ask Bondito something.")}{/if}
         </dl>
         {#if file?.assistant?.background.on}<div class="set-foot"><BackgroundAnnotation editable={false} /></div>{/if}
         {#if !file?.assistant && !assistant.data?.enabled}
           <div class="set-foot">
             {#if file?.editable}
-              <p class="meta">Mashy answers questions about your history. Choose a model service and paste its API key to turn it on.</p>
+              <p class="meta">Bondito answers questions about your history. Choose a model service and paste its API key to turn it on.</p>
               <AssistantKeyForm settings={file} withService={true} id="settings-mashy" />
             {:else}
-              <p class="meta">Mashy is optional. To use it, set it up from the dashboard on the computer that runs it.</p>
+              <p class="meta">Bondito is optional. To use it, set it up from the dashboard on the computer that runs it.</p>
             {/if}
           </div>
         {/if}
@@ -417,11 +417,11 @@ async function save(): Promise<void> {
   <section class="sec" id="set-storage">
     {@render heading("Storage")}
     <dl class="card set-list">
-      {@render value("History database", "PostgreSQL", "Managed by your Mash server.")}
+      {@render value("History database", "PostgreSQL", "Managed by your Ragabond server.")}
       {@render value("Chats", status.data.chats?.toLocaleString() ?? "Unavailable")}
       {@render value("Messages stored", status.data.messages?.toLocaleString() ?? "Unavailable")}
     </dl>
-    <p class="meta">Search and storage are configured on the Mash server. <a class="a" href="https://getmash.io/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
+    <p class="meta">Search and storage are configured on the Ragabond server. <a class="a" href="https://getmash.io/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
   </section>
 {/if}
 
@@ -441,6 +441,6 @@ async function save(): Promise<void> {
     font-weight: var(--weight-label);
   }
   .set-st.set-on {
-    color: var(--status-ok-text);
+    color: var(--text-strong);
   }
 </style>

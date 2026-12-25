@@ -289,7 +289,7 @@ function result(
     provenance: {
       source_revision: "demo-history-1",
       sources,
-      sql: "/* Illustrative fixture. Run this builder request in Mash to inspect generated SQL. */",
+      sql: "/* Illustrative fixture. Run this builder request in Ragabond to inspect generated SQL. */",
       parameters: {},
       executed_at: new Date(now).toISOString(),
       scope: query.selection ?? null,

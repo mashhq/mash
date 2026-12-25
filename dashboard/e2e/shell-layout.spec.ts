@@ -14,76 +14,37 @@ function overlaps(
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
-test("the rail opens Chats' own pages only while in Chats, and its last rows stay in view", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await mockShell(page);
-  await page.goto("/");
-  const chats = rail(page).getByRole("button", { name: /^(Expand|Collapse) Chats$/ });
-  await expect(chats).toHaveAttribute("aria-expanded", "false");
-  await rail(page).getByRole("link", { name: "Chats", exact: true }).click();
-  await expect(chats).toHaveAttribute("aria-expanded", "true");
-  await expect(rail(page).getByRole("link", { name: "Viewing history" })).toBeVisible();
-  // Only Chats has pages of its own; the other sections are single rows.
-  await expect(rail(page).getByRole("button", { name: /^(Expand|Collapse) / })).toHaveCount(1);
-  for (const bottom of ["Services", "Tools", "Settings", "Export"])
-    await expect(rail(page).getByRole("link", { name: bottom, exact: true })).toBeInViewport({
-      ratio: 1,
-    });
-  // Leaving Chats folds its pages.
-  await rail(page).getByRole("link", { name: "Services", exact: true }).click();
-  await expect(rail(page).locator(".subs")).toHaveCount(0);
-});
+for (const [route, context, active] of [
+  ["", ".home-context", "Overview"],
+  ["search", ".sx-l", "Chats"],
+  ["search?q=token", ".sx-l", "Search"],
+  ["search?q=xyzzyplugh", ".sx-l", "Search"],
+  ["chat/sign-in-tokens", ".sess", "Chats"],
+  ["graph", ".ge-context", "Graph"],
+] as const) {
+  test(`the shell on #/${route} has an icon rail and context column`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`http://127.0.0.1:8000/#/${route}`);
+    const railFrame = page.locator("#rail");
+    await expect(railFrame).toBeVisible({ timeout: 15_000 });
+    await expect(railFrame).toHaveCSS("width", "56px");
+    await expect(railFrame.locator(".rail-slot")).toHaveCount(12);
+    await expect(railFrame.locator(".rail-slot").filter({ hasText: /\S/ })).toHaveCount(0);
+    await expect(railFrame.locator('.rail-slot[aria-current="page"]')).toHaveAccessibleName(active);
+    await expect(railFrame.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+    await expect(railFrame.getByRole("img", { name: "Machine watcher" })).toBeVisible();
+    await expect(page.locator(context).first()).toHaveCSS("width", "300px");
+    await expect(page.locator("#top")).toHaveCount(0);
+  });
+}
 
-test("the top bar runs across the screen above the rail", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await mockShell(page);
-  await page.goto("/");
-  const bar = await box(page.getByRole("banner"));
-  const side = await box(page.locator("#rail"));
-  expect(bar.x).toBe(0);
-  expect(bar.width).toBe(1280);
-  expect(side.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-  // The bar holds the mark, the search field and the viewing switcher.
-  await expect(page.getByRole("banner").getByRole("link", { name: "Mash overview" })).toBeVisible();
-  await expect(page.getByRole("banner").locator(".vw-b")).toBeVisible();
-  await expect(page.getByPlaceholder("Search every chat")).toBeVisible();
-});
-
-test("a rail taller than the screen fades at the edge with more rows", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 420 });
-  await mockShell(page);
-  await page.goto("/#/agents");
-  const nav = rail(page);
-  await expect(nav).toHaveClass(/fade-below/);
-  await expect(nav).not.toHaveClass(/fade-above/);
-  await nav.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  await expect(nav).toHaveClass(/fade-above/);
-  await expect(nav).not.toHaveClass(/fade-below/);
-
-  // A rail that fits does not fade.
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.goto("/#/settings");
-  await expect(nav).not.toHaveClass(/fade-/);
-});
-
-test("on a phone the bar keeps the mark, a search button and the menu button", async ({ page }) => {
+test("on a phone the rail mark and search remain available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockShell(page);
   await page.goto("/");
-  const bar = page.getByRole("banner");
-  await expect(bar.getByRole("link", { name: "Mash overview" })).toBeVisible();
-  // The search field waits behind its button, and the switcher in the sheet.
-  await expect(page.locator("#q")).toBeHidden();
-  await expect(bar.locator(".vw-b")).toBeHidden();
-  await bar.getByRole("button", { name: "Show search" }).click();
+  await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+  await rail(page).getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator("#q")).toBeFocused();
-  const burger = bar.getByRole("button", { name: "Open navigation" });
-  await expect(burger.locator(".menu-ico svg")).toBeVisible();
-  await burger.click();
-  await expect(rail(page).getByRole("link", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.locator("#rail .vw-b")).toBeVisible();
   expect(await fitsViewport(page)).toBe(true);
 });
 
@@ -98,16 +59,13 @@ for (const [width, height] of [
     const last = page.locator("#message-m11");
     await expect(last).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const floating = [
-      await box(page.locator("#mashy-fab")),
-      ...(await Promise.all(
-        (
-          await page.getByRole("navigation", { name: "Chat ends" }).getByRole("button").all()
-        ).map(box),
-      )),
-    ];
-    // A phone shows no jumps to either end, only Mashy's circle.
-    expect(floating.length).toBe(width > 800 ? 3 : 1);
+    const jumps = await page
+      .getByRole("navigation", { name: "Chat ends" })
+      .getByRole("button")
+      .all();
+    const floating = await Promise.all(jumps.map(box));
+    expect(floating.length).toBe(width > 800 ? 2 : 0);
+    await expect(page.locator("#mashy-fab")).toHaveCount(0);
     const actions = await last.locator(".cp").all();
     expect(actions.length).toBeGreaterThan(0);
     for (const target of [last, ...actions]) {
@@ -117,38 +75,23 @@ for (const [width, height] of [
   });
 }
 
-test("on a wide screen pages fill the width and Mashy's button floats in the corner", async ({
-  page,
-}) => {
+test("the shell keeps its rail and context sizes with the Bondito band open", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await mockShell(page);
-  await page.goto("/#/");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const fab = await box(page.locator("#mashy-fab"));
-  const bar = await box(page.locator("#top"));
-  // Out of the top bar, in the bottom right corner, like a help widget.
-  expect(fab.y).toBeGreaterThan(bar.y + bar.height);
-  expect(fab.width).toBe(56);
-  expect(1440 - (fab.x + fab.width)).toBe(24);
-  expect(900 - (fab.y + fab.height)).toBe(24);
-  // The page runs to the screen's edge but for its padding, as the boards
-  // draw it, with no column set aside for the button; it ends with room to
-  // scroll its last rows clear of the button instead.
-  const main = await page.locator("#main").evaluate((element) => {
-    const style = getComputedStyle(element);
-    return {
-      right: element.getBoundingClientRect().right - Number.parseFloat(style.paddingRight),
-      foot: Number.parseFloat(style.paddingBottom),
-    };
-  });
-  expect(main.right).toBeGreaterThanOrEqual(1440 - 40);
-  expect(main.foot).toBeGreaterThanOrEqual(900 - fab.y);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("http://127.0.0.1:8000/#/");
+  const railFrame = page.locator("#rail");
+  await expect(railFrame).toBeVisible({ timeout: 15_000 });
+  await railFrame.getByRole("button", { name: "Bondito", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Bondito" })).toBeVisible();
+  await expect(railFrame).toHaveCSS("width", "56px");
+  await expect(railFrame.locator(".rail-slot").filter({ hasText: /\S/ })).toHaveCount(0);
+  await expect(page.locator(".home-context")).toHaveCSS("width", "300px");
+  await expect(page.locator("#top, #mashy-fab")).toHaveCount(0);
 });
 
-// A pane at the right edge scrolls by itself, under the button; it ends with
-// room for the button too.
-test("a pane at the right edge scrolls its last rows clear of Mashy's button", async ({ page }) => {
+test("Bondito leaves the Memory preview alongside the rail", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await mockShell(page);
   await page.route("**/api/records?**", (route) =>
     route.fulfill({ json: { records: [recordFixture()], next_offset: null } }),
@@ -156,12 +99,9 @@ test("a pane at the right edge scrolls its last rows clear of Mashy's button", a
   await page.goto("/#/records");
   const pane = page.locator(".mem-p");
   await expect(pane).toBeVisible();
-  const fab = await box(page.locator("#mashy-fab"));
-  expect(overlaps(await box(pane), fab)).toBe(true);
-  const foot = await pane.evaluate((element) =>
-    Number.parseFloat(getComputedStyle(element).paddingBottom),
-  );
-  expect(foot).toBeGreaterThanOrEqual(900 - fab.y);
+  await rail(page).getByRole("button", { name: "Bondito", exact: true }).click();
+  const band = page.getByRole("region", { name: "Bondito" });
+  expect(overlaps(await box(pane), await box(band))).toBe(false);
 });
 
 // The floating controls' column must not crowd the transcript out: at a

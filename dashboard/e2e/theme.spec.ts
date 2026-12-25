@@ -16,7 +16,10 @@ test("the dashboard is dark on a light system and has no theme setting", async (
   await emptyHistory(page);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/#/settings");
-  await expect(page.locator("#rail .brand img")).toHaveAttribute("src", /mash-mark\.svg$/);
+  await expect(page.getByRole("link", { name: "Ragabond home" }).locator("img")).toHaveAttribute(
+    "src",
+    /ragabond-mark-red(?:-[\w-]+)?\.svg$|^data:image\/svg\+xml,.*Ragabond%20logo/,
+  );
   expect(await scheme(page)).toBe("dark");
   await expect(page.getByRole("group", { name: "Theme" })).toHaveCount(0);
   await expect(page.locator("#set-appearance")).toHaveCount(0);
@@ -27,7 +30,9 @@ test("Control+K focuses the search field", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await emptyHistory(page);
   await page.goto("/#/settings");
-  await expect(page.locator("#top .keys")).toBeVisible();
+  await expect(
+    page.locator("#rail").getByRole("button", { name: "Search", exact: true }),
+  ).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("textbox", { name: "Search your history" })).toBeFocused();
 });

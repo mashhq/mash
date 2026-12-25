@@ -74,10 +74,10 @@ const started = $derived(
     height: 6px;
     border: 0;
     border-radius: var(--radius-round);
-    background: var(--status-ok-dot);
+    background: var(--status-working);
   }
   .spawn-h .pill .dot.busy {
-    background: var(--status-running-dot);
+    background: var(--status-working);
   }
   .spawn-o {
     flex: none;
