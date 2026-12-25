@@ -235,7 +235,7 @@ test("when Ragabond isn't responding the panel says so, searches still fail visi
   await expect(page.getByRole("status")).toHaveText("Search unavailable");
   await page.getByRole("textbox", { name: "Search Ragabond" }).fill("deplo");
   await expect(alert).toContainText("Ragabond couldn’t search.");
-  await expect(alert).toContainText("Could not reach Mash.");
+  await expect(alert).toContainText("Could not reach Ragabond.");
 
   await page.unroute("**/api/**");
   await mock(page);
@@ -264,8 +264,8 @@ test("with no chats yet the panel offers the next step", async ({ page }) => {
     route.fulfill({ json: { local_node: "laptop", truncated: false, chats: [] } }),
   );
   await page.goto("/#/quick");
-  await expect(page.getByText("Mash isn’t set up on this machine yet.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Mash to set up" })).toHaveAttribute(
+  await expect(page.getByText("Ragabond isn’t set up on this machine yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Ragabond to set up" })).toHaveAttribute(
     "href",
     "#/setup",
   );

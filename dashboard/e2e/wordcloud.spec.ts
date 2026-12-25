@@ -93,8 +93,12 @@ test("an unplaceable cloud discloses its weighted alternative and keeps complete
   await page.getByRole("button", { name: "Historical saved analyses" }).click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
   const plot = page.locator(".cloud-plot");
-  await expect(plot).toContainText("Cloud could not fit every term.");
-  await expect(plot).toContainText("long labels shortened");
+  await expect(plot.locator(".cloud_notice tspan")).toHaveText([
+    "Cloud did not fit.",
+    "Weight order.",
+    "Long labels",
+    "shortened.",
+  ]);
   const words = plot.locator(".fallback_words text");
   await expect(words).toHaveCount(25);
   const labels = await words.evaluateAll((elements) =>

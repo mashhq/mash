@@ -114,7 +114,7 @@ describe("the quick search panel", () => {
     const at = (change: object) => quickEmpty({ ...base, ...change } as Status);
     expect(quickEmpty(undefined)).toEqual({ text: "No chats yet." });
     expect(at({ ready: false, configuration: { loaded: false } }).action).toEqual({
-      label: "Open Mash to set up",
+      label: "Open Ragabond to set up",
       route: "#/setup",
     });
     expect(at({ ready: false, watching: true }).action).toBeUndefined();

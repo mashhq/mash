@@ -84,25 +84,22 @@ summary {
 summary::-webkit-details-marker {
   display: none;
 }
-/* --top-h is the top bar's height, kept on the document by lib/topBar.ts
-   while a page that needs it is open; the fallbacks are the bar's usual
-   height. The rail and anything sticky sit below it. */
 #app {
   display: flex;
   min-height: 100dvh;
 }
-/* The dashboard's shell: the top bar across the screen, then the rail and
-   the page side by side under it. */
+/* The rail and page sit side by side. */
 #app:has(> #frame) {
   flex-direction: column;
 }
 #frame {
+  /* Sticky panes start at the viewport edge in this shell. */
+  --top-h: 0px;
   flex: 1;
   display: flex;
   min-width: 0;
 }
-/* The rail's colour runs the full height of the page; what is on it stays
-   in view, under the top bar, while the page scrolls. */
+/* The rail runs the full height of the page and stays in view on scroll. */
 #rail {
   flex: none;
   position: relative;

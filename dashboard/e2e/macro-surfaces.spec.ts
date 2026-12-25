@@ -186,7 +186,11 @@ test.describe("rendered name residue", () => {
   }
 
   test("checks the open search palette", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(demo);
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
     await page
       .getByRole("navigation", { name: "Main" })
       .getByRole("button", { name: "Search", exact: true })

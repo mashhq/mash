@@ -15,7 +15,7 @@ test("memory categories work from the page's tabs even when chat history is unav
   const documents = documentLoads(page);
   await page.goto("/");
   await expect(page.getByRole("alert")).toContainText("Couldn’t load chats");
-  await expect(page.getByText(/Nothing saved yet/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   for (const [label, kind] of [
     ["Decisions", "decision"],
     ["Preferences", "preference"],
@@ -29,8 +29,8 @@ test("memory categories work from the page's tabs even when chat history is unav
     );
     await expect(page.getByText(/No memory matches these filters/)).toBeVisible();
     await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.getByRole("banner").getByRole("link", { name: "Mash overview" }).click();
-    await expect(page.getByRole("heading", { name: "Recent memories" })).toBeVisible();
+    await followRail(page, "Overview");
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
   }
   expect(documents()).toBe(1);
 });
@@ -360,12 +360,13 @@ async function serverMemories(page: Page): Promise<URLSearchParams[]> {
   return asked;
 }
 
-test("the overview shows memories from every permitted machine", async ({ page }) => {
+test("the Memory destination shows memories from every permitted machine", async ({ page }) => {
   await serverMemories(page);
   await page.goto("/#/");
-  const section = page.locator("section").filter({ hasText: "Recent memories" });
-  await expect(section.locator("a").nth(1)).toBeVisible();
-  await expect(section.getByText(/Nothing saved yet/)).toHaveCount(0);
+  await followRail(page, "Memory");
+  await expect(
+    records(page).getByRole("link", { name: "preference fixture on port 8080" }),
+  ).toHaveAttribute("href", /[?&]node=xenia(?:&|$)/);
 });
 
 test("memory pagination retains its machine filter", async ({ page }) => {

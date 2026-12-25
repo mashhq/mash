@@ -107,7 +107,7 @@ for (const width of [1440, 390]) {
     }) => {
       await mockServer(page, false);
       await page.goto("/#/machines");
-      const panel = page.getByRole("region", { name: "Mash server" });
+      const panel = page.getByRole("region", { name: "Ragabond server" });
       await expect(panel).toContainText("https://ragabond.harbor.example");
       const list = panel.getByRole("list", { name: "Machines in harbor" });
       await expect(list.getByRole("listitem")).toHaveCount(3);
@@ -213,15 +213,15 @@ for (const width of [1440, 390]) {
       });
       await page.goto("/#/machines");
       const connection = page.getByRole("region", { name: "Connect to a Ragabond server" });
-      await connection.getByLabel("Mash server address").fill(address);
+      await connection.getByLabel("Ragabond server address").fill(address);
       await connection.getByLabel("This machine’s name").fill("studio");
       await connection.getByRole("button", { name: "Request connection" }).click();
       await expect(connection).toContainText("Waiting for approval");
       await expect(connection).toContainText(CODE);
-      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("region", { name: "Ragabond server", exact: true })).toHaveCount(0);
       await shoot(page, "connection-pending");
       approved = true;
-      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toContainText(
+      await expect(page.getByRole("region", { name: "Ragabond server", exact: true })).toContainText(
         address,
         { timeout: 12_000 },
       );

@@ -155,12 +155,12 @@ test("local setup comes first and can connect to a server after approval", async
   });
 
   await page.goto("/#/setup");
-  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
+  await expect(page.getByText("Start the Ragabond service first.")).toBeVisible();
   await expect(page.getByText("Connect to an existing server", { exact: true })).toBeVisible();
-  await expect(page.getByLabel("Mash server address")).not.toBeVisible();
+  await expect(page.getByLabel("Ragabond server address")).not.toBeVisible();
   expect(requests).toBe(0);
   await page.getByText("Connect to an existing server", { exact: true }).click();
-  await page.getByLabel("Mash server address").fill(address);
+  await page.getByLabel("Ragabond server address").fill(address);
   await page.getByLabel("This machine’s name").fill("sherwood");
   await page.getByRole("button", { name: "Request connection" }).click();
   await expect(page.getByText("111111111111")).toBeVisible();
@@ -328,14 +328,14 @@ test("custom setup keeps the chosen paths, range and connections when checking t
 test("a computer with no service is told how to start one, then finds it", async ({ page }) => {
   const { update } = await mockSetup(page, { ...detected, server: null, connected: false });
   await page.goto("/#/setup");
-  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
+  await expect(page.getByText("Start the Ragabond service first.")).toBeVisible();
   await expect(page.getByText("mash services start", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Set up and index" })).toHaveCount(0);
   // Started in a terminal: setup now reports the service on this computer.
   update({ server: readyServer });
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("Your Ragabond server is ready.")).toBeVisible();
-  await expect(page.getByText("Start the Mash service first.")).toHaveCount(0);
+  await expect(page.getByText("Start the Ragabond service first.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Set up and index" })).toBeEnabled();
 });
 
@@ -345,7 +345,7 @@ test("a configuration from before the service opens on setup instead of failing 
   await mockSetup(page, { ...detected, configured: true, server: null, connected: false });
   await page.goto("/");
   await expect(page).toHaveURL(/#\/setup$/);
-  await expect(page.getByText("Start the Mash service first.")).toBeVisible();
+  await expect(page.getByText("Start the Ragabond service first.")).toBeVisible();
 });
 
 test("setup rechecks a refused server connection after saving", async ({ page }) => {

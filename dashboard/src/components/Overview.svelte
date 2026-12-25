@@ -92,7 +92,11 @@ function menu(event: MouseEvent, chat: ChatSummary): void {
     {#each catalogue.data?.warnings ?? [] as warning (warning)}<p class="meta" role="status">{warning}</p>{/each}
   </section>
   <div class="home-detail">
-    {#if current}<OverviewResume chat={current} local={onThisMachine(current, local)} />{/if}
+    {#if current}
+      <OverviewResume chat={current} local={onThisMachine(current, local)} />
+    {:else if catalogue.data && !catalogue.isFetching}
+      <p class="home-empty">No indexed chats yet. <a class="a" href="https://getmash.io/synchronization/#refresh-now">Update your chat history</a>.</p>
+    {/if}
   </div>
 </div>
 
@@ -101,6 +105,7 @@ function menu(event: MouseEvent, chat: ChatSummary): void {
   .home-bands { display: flex; flex: 1; min-height: 100dvh; }
   .home-context { width: var(--band-context); flex: 0 0 var(--band-context); min-width: 0; padding: var(--space-24) var(--space-16); border-inline-end: 1px solid var(--graph-divider); }
   .home-detail { flex: 1; min-width: 0; }
+  .home-empty { padding: var(--space-48) var(--space-64); font: var(--type-body); }
   header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
   h1 { font: var(--type-title); }
   h2 { font: var(--type-group); color: var(--text-faint); margin: var(--space-16) var(--space-4) var(--space-4); }

@@ -182,7 +182,7 @@ test.describe("at 1440px", () => {
     await map.getByRole("link", { name: /Search index/ }).click();
     await expect(page).toHaveURL(/place=search/);
     const panel = page.getByRole("complementary", { name: "Search index details" });
-    await expect(panel).toContainText("built by your Mash server from its history database");
+    await expect(panel).toContainText("built by your Ragabond server from its history database");
     await expect(panel.getByRole("link", { name: "Full details" })).toHaveAttribute(
       "href",
       "#/services?machine=laptop&service=managed-qdrant",

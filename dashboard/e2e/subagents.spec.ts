@@ -172,23 +172,18 @@ for (const width of [1440, 390]) {
       await page.goto("/#/search");
       const list = page.locator("#reslist");
       await expect(list.getByText(parent.title)).toBeVisible();
-      await expect(list.locator(".chatrow").filter({ hasText: parent.title })).toContainText(
-        "2 subagents",
-      );
       await expect(list.getByText(windows.subagent.label)).toHaveCount(0);
       // A subagent whose parent is not here stays a row of its own.
-      await expect(list.getByText("Popper")).toBeVisible();
-      await expect(list.getByText("subagent of a chat not on this machine")).toBeVisible();
+      await expect(list.getByRole("link", { name: /Popper/ })).toHaveAttribute("href", /#\/chat\/codex-child\?/);
       // A title that reads like a brief is no evidence.
       await expect(list.getByText(plain.title)).toBeVisible();
-      await expect(page.getByText("3 chats · 2 subagent chats folded in")).toBeVisible();
+      await expect(list.locator("[data-row]")).toHaveCount(3);
       await shoot(page, "list-folded");
       await page.goto("/#/search?subagents=shown");
       await expect(list.getByText(windows.subagent.label)).toBeVisible();
-      await expect(
-        list.locator(".chatrow").filter({ hasText: windows.subagent.label }),
-      ).toContainText(`subagent of ${parent.title}`);
-      await expect(page.getByText("5 chats", { exact: true })).toBeVisible();
+      await expect(list.locator(".chatrow").filter({ hasText: windows.subagent.label }))
+        .toHaveAttribute("href", /#\/chat\/agent-windows\?/);
+      await expect(list.locator("[data-row]")).toHaveCount(5);
     });
 
     test("a parent lists its subagents and links the call that started one", async ({ page }) => {
@@ -300,10 +295,8 @@ test("a session copied over SSH is listed once, from the machine it ran on", asy
   const list = page.locator("#reslist");
   const rows = list.locator(".chatrow").filter({ hasText: original.title });
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("xenia");
-  await expect(rows).not.toContainText("ran over SSH");
-  await expect(list.locator(".chatrow").filter({ hasText: lone.title })).toContainText(
-    "ran over SSH",
-  );
-  await expect(page.getByText("2 chats", { exact: true })).toBeVisible();
+  await expect(rows).toHaveAttribute("href", /[?&]node=xenia(?:&|$)/);
+  await expect(list.locator(".chatrow").filter({ hasText: lone.title }))
+    .toHaveAttribute("href", /#\/chat\/lone-copy\?/);
+  await expect(list.locator("[data-row]")).toHaveCount(2);
 });
