@@ -10,7 +10,7 @@ import { dayOf, zoneMidnight } from "../src/lib/zoneDays";
 type Period = { start: string; end: string; time_zone: string };
 interface Served {
   readonly answer: (period: Period) => { status: number; json: unknown };
-  /** Whether Mashy is set up. */
+  /** Whether Bondito is set up. */
   readonly mashy?: boolean;
   /** What the write route answers. */
   readonly write?: () => { status: number; json: unknown };
@@ -256,7 +256,7 @@ test("A written month shows priorities, habits by project, friction and what you
   await expect(asks.getByRole("button", { name: "Copied" })).toBeVisible();
 });
 
-test("Mashy writes an unwritten month by itself, asking once, and the page follows it", async ({
+test("Bondito writes an unwritten month by itself, asking once, and the page follows it", async ({
   page,
 }) => {
   let reads = 0;
@@ -379,7 +379,7 @@ test.describe("in a zone known by two names", () => {
     expect(asked[0]).toBe("Asia/Saigon");
     await page.waitForTimeout(500);
     expect(writes).toEqual([]);
-    await expect(page.getByRole("status").filter({ hasText: "Mashy is writing" })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Bondito is writing" })).toHaveCount(0);
   });
 });
 
@@ -387,7 +387,7 @@ test("a failed writing says why and is tried again only when asked", async ({ pa
   const failed: Wire["ReportSectionWriting"] = {
     state: "failed",
     attempt: "a".repeat(32),
-    reason: "The model service needs more credits before Mashy can write.",
+    reason: "The model service needs more credits before Bondito can write.",
     at: "2026-12-09T12:00:00Z",
   };
   const writes = await serve(page, {
@@ -415,13 +415,13 @@ test("a stale month is offered again, not rewritten by itself", async ({ page })
   expect(writes).toEqual(["summary"]);
 });
 
-test("without Mashy the month shows its facts and where to set Mashy up", async ({ page }) => {
+test("without Bondito the month shows its facts and where to set Bondito up", async ({ page }) => {
   const writes = await serve(page, { answer: (period) => month(period, "none"), mashy: false });
   await page.goto("/#/insights");
   await expect(
     page.getByText("This section has not been written for this scope and period.").first(),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Set up Mashy" }).first()).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Set up Bondito" }).first()).toHaveAttribute(
     "href",
     "#/settings?section=assistant",
   );
@@ -438,7 +438,7 @@ test("the month shows upgrade guidance from an older service", async ({ page }) 
       json: {
         error: {
           kind: "configuration",
-          message: "Upgrade the Mash server to a version with built-in Insights.",
+          message: "Upgrade the Ragabond server to a version with built-in Insights.",
           retryable: false,
         },
       },
@@ -447,7 +447,7 @@ test("the month shows upgrade guidance from an older service", async ({ page }) 
   await page.goto("/#/insights");
   await expect(page.getByText("Could not read your month")).toBeVisible();
   await expect(
-    page.getByText("Upgrade the Mash server to a version with built-in Insights."),
+    page.getByText("Upgrade the Ragabond server to a version with built-in Insights."),
   ).toBeVisible();
   await expect(page.getByText("mash insights install", { exact: true })).toHaveCount(0);
 });

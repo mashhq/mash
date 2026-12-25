@@ -224,7 +224,7 @@ for (const width of [1440, 390]) {
       ).toBeVisible();
     });
 
-    test("search leaves subagent chats out unless asked, then labels them", async ({ page }) => {
+    test("search leaves subagent chats out unless asked", async ({ page }) => {
       await page.goto("/#/search?q=windows+tests");
       const results = page.locator(".results");
       await expect(
@@ -235,19 +235,17 @@ for (const width of [1440, 390]) {
       ).toHaveCount(0);
       await expect(page.locator(".chip", { hasText: "subagents: hidden" })).toBeAttached();
       await shoot(page, "search");
-      // Asked to, a search includes them, each labelled with its parent.
+      // Asked to, a search includes the subagent chat as its own row.
       await page.goto("/#/search?q=windows+tests&subagent_hits=included");
       const hit = results.locator(".chatrow").filter({ hasText: windows.subagent.label });
-      await expect(hit).toContainText(`subagent of ${parent.title}`);
+      await expect(hit).toBeVisible();
       await expect(page.locator(".chip", { hasText: "subagents: included" })).toBeAttached();
       await shoot(page, "search-included");
     });
   });
 }
 
-test("a search that matched only subagent chats says so and offers to include them", async ({
-  page,
-}) => {
+test("a search that matched only subagent chats offers to include them", async ({ page }) => {
   await mock(page);
   // Registered last, so it answers first: only the subagent mentions this.
   await page.route("**/api/search?**", (route) => {
@@ -269,14 +267,12 @@ test("a search that matched only subagent chats says so and offers to include th
     });
   });
   await page.goto("/#/search?q=old+wording");
-  await expect(
-    page.getByText("Chats your agents started as subagents are left out of search."),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No chats match" })).toBeVisible();
   await page.getByRole("link", { name: "Include subagent chats" }).click();
   await expect(page).toHaveURL(/subagent_hits=included/);
   await expect(
     page.locator(".results .chatrow").filter({ hasText: windows.subagent.label }),
-  ).toContainText(`subagent of ${parent.title}`);
+  ).toBeVisible();
 });
 
 test("a session copied over SSH is listed once, from the machine it ran on", async ({ page }) => {

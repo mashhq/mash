@@ -135,7 +135,7 @@ const status = $derived(
     color: var(--text-muted);
   }
   .ac-s.ok {
-    color: var(--status-ok-text);
+    color: var(--text-strong);
   }
   .ac-c {
     display: flex;

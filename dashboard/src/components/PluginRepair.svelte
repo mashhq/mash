@@ -103,11 +103,11 @@ const busy = $derived(stage !== null);
     <ol>
       <li><span>Reinstall the plugin there, as <code>mash init --yes --no-index</code> does. {@render mark(reinstallMark)}</span></li>
       <li>
-        <span class:rp-left={result?.ok}>Restart {agentName} on {machineId}. {#if result?.ok}<strong>This one is yours:</strong> {agentName} loads its plugins when it starts, so Mash cannot do it for you.{:else}You do this one: Mash cannot restart it.{/if}</span>
+        <span class:rp-left={result?.ok}>Restart {agentName} on {machineId}. {#if result?.ok}<strong>This one is yours:</strong> {agentName} loads its plugins when it starts, so Ragabond cannot do it for you.{:else}You do this one: Ragabond cannot restart it.{/if}</span>
       </li>
     </ol>
   {:else}
-    <p class="meta rp-note">Update Mash first if needed, then reinstall the plugin on this computer. Restarting the agent afterwards is up to you.</p>
+    <p class="meta rp-note">Update Ragabond first if needed, then reinstall the plugin on this computer. Restarting the agent afterwards is up to you.</p>
   {/if}
   {#if result?.ok}
     <p class="ok rp-out" role="status"><Icon icon={CheckIcon} size={16} /><span><strong>Plugin reinstalled on {machineId}.</strong> {result.message}</span></p>

@@ -125,15 +125,13 @@ test("a new search from a later page of chats starts at the first result", async
   await expect(page).not.toHaveURL(/offset=/);
 });
 
-test("clearing filters after an empty search keeps the query, mode, and ranking", async ({
-  page,
-}) => {
+test("searching all machines after an empty search keeps the other filters", async ({ page }) => {
   await mockCatalogue(page);
   const requests: URLSearchParams[] = [];
   await page.route("**/api/search?**", (route) => {
     const params = new URL(route.request().url()).searchParams;
     requests.push(params);
-    const filtered = ["provider", "machine", "project", "days"].some((field) => params.get(field));
+    const filtered = params.has("machine") && Boolean(params.get("machine"));
     return route.fulfill({
       json: {
         results: filtered
@@ -144,29 +142,32 @@ test("clearing filters after an empty search keeps the query, mode, and ranking"
     });
   });
   const search =
-    "/#/search?q=two+words&intent=exact-mention&agent=codex&machine=local&project=%2Fwork%2Fproject&days=7&rank=recent&offset=20";
+    "/#/search?q=two+words&intent=exact-mention&agent=codex&machine=local&project=%2Fwork%2Fproject&days=7&rank=recent";
   await page.goto(search);
-  await expect(page.getByRole("heading", { name: /^No results/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No chats match" })).toBeVisible();
   await searchBox(page).fill("unsubmitted text");
   expect(requests).toHaveLength(1);
-  await page.getByRole("link", { name: "Clear filters", exact: true }).click();
+  await page.getByRole("button", { name: "Search all machines", exact: true }).click();
   await expect(page.getByRole("link", { name: /Recovered result/ })).toBeVisible();
   expect(Object.fromEntries(requests.at(-1) ?? [])).toEqual({
     q: "two words",
     intent: "exact-mention",
     sort: "recent",
-    provider: "",
+    provider: "codex",
     machine: "",
-    project: "",
+    project: "/work/project",
+    days: "7",
     offset: "0",
   });
   await expect(searchBox(page)).toHaveValue("two words");
   await page.goBack();
   await expect(page).toHaveURL(search);
-  await expect(page.getByRole("link", { name: "Clear filters", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Search all machines", exact: true }),
+  ).toBeVisible();
 });
 
-test("an empty search page can return to the first page and get search help", async ({ page }) => {
+test("an empty search page can return to the first page and recover", async ({ page }) => {
   await mockCatalogue(page);
   await page.route("**/api/search?**", (route) =>
     route.fulfill({ json: { results: [], next_offset: null } }),
@@ -179,9 +180,10 @@ test("an empty search page can return to the first page and get search help", as
   await page.getByRole("link", { name: "First page", exact: true }).click();
   await expect(page).toHaveURL("/#/search?q=needle");
   await expect(searchBox(page)).toHaveValue("needle");
-  await expect(
-    page.getByRole("link", { name: "Find a missing chat", exact: true }),
-  ).toHaveAttribute("href", "https://getmash.io/find-missing-chat/");
+  await expect(page.getByRole("heading", { name: "No chats match" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Include subagent chats" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Search all machines" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clear search" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Troubleshoot search" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
 });
@@ -416,10 +418,14 @@ test("a search shows saved memory as results of its own and the chats it was sav
   const chatList = page.getByRole("region", { name: "Chats" });
   await expect(chatList.getByRole("link", { name: /Conversation [34]/ })).toHaveCount(2);
   await expect(chatList).not.toContainText("decision fixture");
-  // The chat the memory was saved from says so; the other does not.
-  const saved = chatList.getByRole("link", { name: "Saved as a decision" });
-  await expect(saved).toHaveCount(1);
-  await expect(saved).toHaveAttribute("href", /#\/record\/memory-1\?node=local/);
+  // The compact row exposes its saved memory in the chat's context menu.
+  const menu = page.getByRole("menu");
+  const saved = menu.getByRole("menuitem", { name: "Saved as a decision" });
+  await expect(chatList.getByRole("link", { name: "Saved as a decision" })).toHaveCount(0);
+  await chatList.getByRole("link", { name: /Conversation 4/ }).click({ button: "right" });
+  await expect(menu).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  await page.keyboard.press("Escape");
   expect(asked).toContainEqual({ q: "port 8080", ranked: "true" });
   expect(asked).toContainEqual({ chats: "chat-3,chat-4" });
 
@@ -439,4 +445,8 @@ test("a search shows saved memory as results of its own and the chats it was sav
   expect(searches).toBe(1);
   expect(asked.filter((params) => params.ranked === "true")).toHaveLength(1);
   expect(await fitsViewport(page)).toBe(true);
+  await chatList.getByRole("link", { name: /Conversation 3/ }).click({ button: "right" });
+  await expect(saved).toHaveCount(1);
+  await saved.click();
+  await expect(page).toHaveURL(/#\/record\/memory-1\?node=local/);
 });

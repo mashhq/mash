@@ -23,7 +23,6 @@ import { recordPage } from "../lib/records";
 import { chatHref } from "../lib/route.svelte";
 import { stepLabel, stepParts, stepsSummary, transcriptItems } from "../lib/steps";
 import { childrenOf } from "../lib/subagents";
-import { followTopBar } from "../lib/topBar";
 import { startsAgentTurn } from "../lib/turns";
 import type { Message } from "../lib/types";
 import { updates } from "../lib/updates.svelte";
@@ -38,12 +37,14 @@ import HitMap from "./HitMap.svelte";
 import MessageActions from "./MessageActions.svelte";
 import MessageBody from "./MessageBody.svelte";
 import QueryError from "./QueryError.svelte";
+import MemoryPreview from "./MemoryPreview.svelte";
+import MemoryRow from "./MemoryRow.svelte";
 import SavedMemory from "./SavedMemory.svelte";
 import SubagentList from "./SubagentList.svelte";
 import SubagentSpawns from "./SubagentSpawns.svelte";
 import ToolStep from "./ToolStep.svelte";
 
-let { id, node, messageId }: { id: string; node: string; messageId: string } = $props();
+let { id, node, messageId, memoryView = false }: { id: string; node: string; messageId: string; memoryView?: boolean } = $props();
 const catalogue = createQuery(() => catalogOptions);
 const machine = $derived(node || "");
 const displayMachine = $derived(machine || catalogue.data?.localNode || "Local");
@@ -280,8 +281,6 @@ $effect(() => {
   });
 });
 
-// The list beside the chat stays in view under the top bar.
-$effect(followTopBar);
 // The same chat ID may exist on another machine; follow the copy shown.
 $effect(() => {
   const chatId = id;
@@ -351,7 +350,21 @@ const prompts = $derived(
 <div class="chat" class:nosess={!showSessions} class:sessopen={sessionsOpen}>
   <ChatSidebar {id} machine={displayMachine} {chat} sessions={catalogue.data?.chats ?? []} {prompts} {currentMessage} currentOrdinal={reader.loaded?.messages.find((message) => message.id === currentMessage)?.ordinal} records={memories.data?.records} recordsError={memories.error} {memoryParams} closable={phone && sessionsOpen} onclose={() => closeSessions(true)} onprompt={async (message) => { await closeSessions(false); jump(message); }} />
   <article class="log" bind:this={transcriptPane}>
-    <ChatHeader {id} node={machine} message={currentMessage} href={chatHref(id, machine, "")} {chat} {all} machine={displayMachine} total={reader.total} local={chat ? onThisMachine(chat, catalogue.data?.localNode) : false} {phone} {sessionsShown} {findOpen} bind:exportOpen canExport={!exporting && !!reader.loaded} ontogglesessions={toggleSessions} onfind={openFind} oncopy={copySession} onexport={startExport} onnotice={(text) => (notice = text)} />
+    <ChatHeader {memoryView} {id} node={machine} message={currentMessage} href={chatHref(id, machine, "")} {chat} {all} machine={displayMachine} total={reader.total} local={chat ? onThisMachine(chat, catalogue.data?.localNode) : false} {phone} {sessionsShown} {findOpen} bind:exportOpen canExport={!exporting && !!reader.loaded} ontogglesessions={toggleSessions} onfind={openFind} oncopy={copySession} onexport={startExport} onnotice={(text) => (notice = text)} />
+    {#if memoryView}
+      <section class="chat-memory" aria-label="Memory">
+        <QueryError title="Couldn’t load the memories saved from this chat" query={memories} />
+        {#if memories.data}
+          {@const [first, ...others] = memories.data.records}
+          {#if first}
+            <p class="meta">Saved from this chat{chat?.projectName ? " · " + chat.projectName : ""}</p>
+            <MemoryPreview record={first} back={chatHref(id, machine, messageId) + "&view=memory"} chats={all} now={Date.now()} />
+            {#each others as record (record.id)}<MemoryRow {record} back={chatHref(id, machine, messageId) + "&view=memory"} />{/each}
+          {:else}<p class="meta">Nothing saved from this chat.</p>{/if}
+        {/if}
+      </section>
+    {/if}
+    <div hidden={memoryView}>
     {#if findOpen}<FindBar bind:query={findQuery} bind:input={findInput} status={findStatus} matches={matches.length} onstep={go} onclose={closeFind} />{/if}
     {#if exporting}<p class="card tight cream" style:display="flex" style:font-size="12.5px"><button class="a sp" type="button" onclick={() => exportController?.abort()}>Cancel export</button></p>{/if}
     <QueryError title="Couldn’t load the chat list" query={catalogue} retryLabel="Retry catalogue" />
@@ -453,5 +466,13 @@ const prompts = $derived(
       </aside>
     {/if}
     </div>
+    </div>
   </article>
 </div>
+
+
+<style>
+  :global(#app #main:has(> .chat)) { max-width: none; padding: 0; gap: 0; }
+  .chat { gap: 0; min-height: 100dvh; }
+  .chat-memory { padding: var(--space-24) var(--space-32); }
+</style>

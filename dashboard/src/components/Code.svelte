@@ -105,10 +105,10 @@ const diffLines = $derived(
   color: var(--text-faint);
 }
 .hl-line.added {
-  color: var(--status-ok);
+  color: var(--text-strong);
 }
 .hl-line.removed {
-  color: var(--status-bad);
+  color: var(--text-strong);
 }
 .hl-line.hunk {
   color: var(--code-key);
@@ -118,9 +118,9 @@ const diffLines = $derived(
   font-weight: var(--weight-strong);
 }
 .tone-removed {
-  box-shadow: inset 3px 0 0 var(--status-bad);
+  box-shadow: inset 3px 0 0 var(--status-needs-you);
 }
 .tone-added {
-  box-shadow: inset 3px 0 0 var(--status-ok);
+  box-shadow: inset 3px 0 0 var(--status-working);
 }
 </style>

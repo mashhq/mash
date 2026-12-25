@@ -75,7 +75,7 @@ for (const width of [390, 1280]) {
       ["Tools", "", "#/console", "Tools"],
       ["Settings", "", "#/settings", "Settings"],
       ["Services", "", "#/services", "Services"],
-      ["Overview", "", "#/", /^Good (morning|afternoon|evening)$/],
+      ["Overview", "", "#/", "Home"],
     ] as const) {
       await expect(hiddenAtRest).toBeHidden();
       await followRail(page, label, section || undefined);
@@ -94,7 +94,7 @@ for (const width of [390, 1280]) {
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Services", exact: true })).toBeVisible();
     await page.goForward();
-    await expect(page.getByRole("heading", { name: "Recent chats", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     expect(documents()).toBe(1);
     expect(errors).toEqual([]);
   });

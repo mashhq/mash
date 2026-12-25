@@ -1,13 +1,8 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import CaretDoubleLeftIcon from "phosphor-svelte/lib/CaretDoubleLeftIcon";
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import ChatsIcon from "phosphor-svelte/lib/ChatsIcon";
-import FunnelXIcon from "phosphor-svelte/lib/FunnelXIcon";
-import GitForkIcon from "phosphor-svelte/lib/GitForkIcon";
-import ListChecksIcon from "phosphor-svelte/lib/ListChecksIcon";
-import QuestionIcon from "phosphor-svelte/lib/QuestionIcon";
 import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
@@ -16,11 +11,9 @@ import { agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
-import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { chatKey, rankedMemory, savedFrom } from "../lib/memorySearch";
 import { navigate } from "../lib/navigation";
 import { searchQueryKey, stableRead } from "../lib/queries";
-import { decisionOptions, decisionsByChat } from "../lib/records";
 import { chatHref, recordsHref, router } from "../lib/route.svelte";
 import { scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
@@ -33,15 +26,15 @@ import {
   shows,
 } from "../lib/search";
 import { withoutCopies } from "../lib/sshCopies";
-import { foldedNote, parentOf } from "../lib/subagents";
-import { followTopBar } from "../lib/topBar";
-import type { ChatSummary } from "../lib/types";
 import MemoryResults from "./MemoryResults.svelte";
 import QueryError from "./QueryError.svelte";
-import ScopeNote from "./ScopeNote.svelte";
 import SearchFilters from "./SearchFilters.svelte";
 import SearchPreview from "./SearchPreview.svelte";
 import SearchRow from "./SearchRow.svelte";
+import TopSearch from "./TopSearch.svelte";
+import MachineFilter from "./MachineFilter.svelte";
+import OverviewResume from "./OverviewResume.svelte";
+import { onThisMachine } from "../lib/openIn";
 
 // Chats and search are one page: without a query it lists chats, newest
 // first. The address is the applied search; the chips below are a draft
@@ -142,20 +135,11 @@ const remembered = $derived(
   applied.show !== "chats" && (onlyMemory || view?.first === 0) ? (memory.data ?? []) : [],
 );
 const memoryHref = $derived(recordsHref(new URLSearchParams({ q: applied.query })));
-// A chat a memory was saved from says so, with the way to the memory.
 const saved = createQuery(() => savedFrom(applied.query ? hits.map((hit) => hit.chat.id) : []));
-// A chapter's start is told in the home time zone, read once a hit has one.
-const zone = createQuery(() => ({
-  ...homeTimeZoneOptions,
-  enabled: hits.some((hit) => hit.chapter),
-}));
 function choose(next: string): void {
   const show = shows.find((option) => option.value === next)?.value;
   if (show) navigate(appliedHref({ ...applied, show }));
 }
-// Chats that produced decisions say how many; the memory page reads the same list.
-const decisions = createQuery(() => decisionOptions);
-const decided = $derived(decisionsByChat(decisions.data?.records ?? []));
 function page(offset: number): string {
   return appliedHref({ ...applied, offset });
 }
@@ -170,22 +154,28 @@ const rangeLabel = $derived.by(() => {
   return `results ${first.toLocaleString()}–${last.toLocaleString()} for “${applied.query}”`;
 });
 // "19 chats · 11 subagent chats folded in": the list counts its own rows.
-const foldedLabel = $derived(foldedNote(view?.folded ?? 0));
 const hasSubagents = $derived((catalogue.data?.all ?? []).some((chat) => chat.subagent));
-// A search that found nothing may have matched only chats agents started as
-// subagents, which are left out unless asked for; the empty page says so.
-const leftOutSubagents = $derived(
-  hasSubagents && !!applied.query && applied.subagentHits === "hidden",
-);
 const withSubagentsHref = $derived(
   appliedHref({ ...applied, subagentHits: "included", offset: 0 }),
 );
-const parentTitle = (chat: ChatSummary): string | undefined =>
-  chat.subagent
-    ? catalogue.data
-      ? parentOf(catalogue.data.all, chat)?.title
-      : undefined
-    : undefined;
+function searchAllMachines(): void {
+  const href = appliedHref({ ...applied, machines: [], offset: 0 });
+  navigate(`${href}&scope=all`);
+}
+const groups = $derived.by(() => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const today = start.getTime();
+  start.setDate(start.getDate() - 6);
+  const week = start.getTime();
+  const labels = ["Today", "This week", "Earlier"];
+  const grouped = labels.map((label) => ({ label, rows: [] as { hit: (typeof hits)[number]; index: number }[] }));
+  hits.forEach((hit, index) => {
+    const time = hit.chat.updatedMs ?? 0;
+    grouped[time >= today ? 0 : time >= week ? 1 : 2]?.rows.push({ hit, index });
+  });
+  return grouped.filter(({ rows }) => rows.length > 0);
+});
 // The row the preview beside the list shows: the first, until the reader
 // moves to another with the pointer or the keyboard.
 let selected = $state(0);
@@ -206,12 +196,10 @@ $effect(() => {
   wideQuery.addEventListener("change", update);
   return () => wideQuery.removeEventListener("change", update);
 });
-const split = $derived(!!applied.query && wide && hits.length > 0 && !onlyMemory);
+const split = $derived(wide && !onlyMemory);
 // The page is a full-width pair of panes only while it is the page shown:
 // it stays mounted, hidden, while a chat is open.
 const shown = $derived(router.current.page === "search");
-// The preview stays in view under the sticky top bar, whatever its height.
-$effect(followTopBar);
 /** Up and down move between rows, as they would in a list box. */
 function step(event: KeyboardEvent): void {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -230,23 +218,14 @@ function step(event: KeyboardEvent): void {
 <div class="sx" class:shown class:split>
 <section class="sx-l" aria-label={applied.query ? "Results" : undefined}>
   <header class="sx-h">
-    {#if applied.query}<h1 class="sr-only">Search results</h1><p class="meta sx-scope"><ScopeNote scoped={catalogue.data} /></p>{:else}<div><h1 class="h1">Chats</h1><p class="meta">Every chat Mash has indexed, from all your agents.<ScopeNote scoped={catalogue.data} /></p></div>{/if}
+    {#if shown}<TopSearch field="search-query" />{/if}
+    {#if applied.query}<h1 class="sr-only">Search results</h1>{:else}<h1 class="h1">Chats</h1>{/if}
+    <MachineFilter place="bar" />
     <SearchFilters {applied} bind:draft {options} {hasSubagents} resolvedIntent={view?.intent} />
     {#if applied.query}
       <ToggleGroup.Root type="single" aria-label="Show" value={applied.show} onValueChange={choose} class="self-start">
         {#each shows as show (show.value)}<ToggleGroup.Item value={show.value}>{show.label}</ToggleGroup.Item>{/each}
       </ToggleGroup.Root>
-    {/if}
-    {#if view && hits.length && !onlyMemory}
-      <div class="sx-count">
-        {#if applied.query}
-          <p class="meta" role="status">{rangeLabel}</p>
-          <span class="meta">{applied.rank === "recent" ? "Newest first" : "Sorted by best match"}</span>
-        {:else}
-          <p class="meta" role="status">{rangeLabel}{foldedLabel}</p>
-          <span class="meta">{applied.sort === "old" ? "Oldest first" : "Newest first"}</span>
-        {/if}
-      </div>
     {/if}
   </header>
 
@@ -272,58 +251,24 @@ function step(event: KeyboardEvent): void {
         </div>
       {/if}
     {:else if !hits.length}
-      <div class="card empty">
-        <img src={asset("mashy.png")} alt="" />
-        <h2>
-          {#if view.first > 0}No results on this page
-          {:else if remembered.length}No chats found
-          {:else if applied.query || filtered}No results
-          {:else}No chats to show{/if}
-        </h2>
-        {#if applied.query && view.first === 0}
-          <p>
-            {#if filtered}Nothing matched “{applied.query}” with the selected filters.
-            {:else if view.intent === "related-discussion"}Try a short question in English about the chat.
-            {:else}Try one distinctive word you remember from the chat.{/if}
-          </p>
-          {#if leftOutSubagents}<p class="meta">Chats your agents started as subagents are left out of search.</p>{/if}
-        {/if}
-        <div class="acts" style:justify-content="center">
-          {#if view.first > 0}<a class="btn p" href={page(0)}><Icon icon={CaretDoubleLeftIcon} size={14} state="strong" />First page</a>{/if}
-          {#if filtered}
-            <a class="btn p" href={clearFiltersHref}><Icon icon={FunnelXIcon} size={14} state="strong" />Clear filters</a>
-          {:else if view.first === 0 && !applied.query}
-            <a class="btn p" href="https://getmash.io/troubleshooting/#nothing-is-indexed-yet" target="_blank" rel="noreferrer"><Icon icon={ListChecksIcon} size={14} state="strong" />Check history setup</a>
-          {/if}
-          {#if applied.query && view.first === 0}
-            <!-- Two ways on when a search finds nothing: look through the chats
-                 themselves, or learn why one might not be indexed. -->
-            {#if leftOutSubagents}<a class="btn" href={withSubagentsHref}><Icon icon={GitForkIcon} size={15} />Include subagent chats</a>{/if}
-            <a class="btn" href={browseChatsHref}><Icon icon={ChatsIcon} size={15} />Browse chats</a>
-            <a class="btn" href="https://getmash.io/find-missing-chat/" target="_blank" rel="noreferrer"><Icon icon={QuestionIcon} size={15} />Find a missing chat</a>
-          {/if}
-        </div>
-      </div>
+      {#if !split}
+        {@render emptyResults(view.first)}
+      {/if}
     {:else}
-      <section id="reslist" aria-label={applied.query ? "Chats" : undefined}>
-        {#if applied.query}<h2 class="sx-label">Chats</h2>{/if}
-        <!-- Moving to a result keeps the list where it is while more arrive. -->
+      <section id="reslist" aria-label="Chats">
         <div class="sx-rows" class:results={!!applied.query} role="presentation" onkeydown={step}>
-          {#each hits as hit, index (JSON.stringify([hit.chat.machine, hit.chat.id, hit.messageId]))}
-            <SearchRow
-              chat={hit.chat}
-              href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)}
-              query={applied.query}
-              snippet={applied.query ? hit.before : ""}
-              chapter={applied.query ? hit.chapter : undefined}
-              timeZone={zone.data}
-              decisions={applied.query ? 0 : (decided.get(hit.chat.id) ?? 0)}
-              saved={saved.data?.get(chatKey(hit.chat.machine, hit.chat.id)) ?? []}
-              parentTitle={parentTitle(hit.chat)}
-              selected={split && index === selected}
-              onselect={() => (selected = index)}
-            />
-          {/each}
+          {#if applied.query}
+            {#each hits as hit, index (JSON.stringify([hit.chat.machine, hit.chat.id, hit.messageId]))}
+              {@render row(hit, index)}
+            {/each}
+          {:else}
+            {#each groups as group (group.label)}
+              <h2 class="group-label">{group.label}</h2>
+              {#each group.rows as { hit, index } (JSON.stringify([hit.chat.machine, hit.chat.id]))}
+                {@render row(hit, index)}
+              {/each}
+            {/each}
+          {/if}
         </div>
         {#if view.first > 0 || view.nextOffset !== null}
           <nav class="hd mt-3.5 mx-2" aria-label="Pages">
@@ -339,14 +284,53 @@ function step(event: KeyboardEvent): void {
   {/if}
   </div>
 </section>
-{#if split && shown && current}
+{#if split && shown}
   <div class="sx-p">
-    {#key JSON.stringify([current.chat.machine, current.chat.id, current.messageId])}
-      <SearchPreview hit={current} query={applied.query} href={chatHref(current.chat.id, current.chat.machine, current.messageId)} />
-    {/key}
+    {#if current}
+      {#key JSON.stringify([current.chat.machine, current.chat.id, current.messageId])}
+        {#if applied.query}
+          <SearchPreview hit={current} query={applied.query} href={chatHref(current.chat.id, current.chat.machine, current.messageId)} />
+        {:else}
+          <OverviewResume chat={current.chat} local={onThisMachine(current.chat, catalogue.data?.localNode)} />
+        {/if}
+      {/key}
+    {:else if view}
+      {@render emptyResults(view.first)}
+    {/if}
   </div>
 {/if}
 </div>
+
+{#snippet row(hit: (typeof hits)[number], index: number)}
+  <SearchRow
+    compact
+    chat={hit.chat}
+    href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)}
+    query={applied.query}
+    saved={saved.data?.get(chatKey(hit.chat.machine, hit.chat.id)) ?? []}
+    selected={split && index === selected}
+    onselect={() => (selected = index)}
+  />
+{/snippet}
+
+{#snippet emptyResults(first: number)}
+  <section class="search-empty">
+    <h2>{first > 0 ? "No results on this page" : applied.query ? "No chats match" : "No chats to show"}</h2>
+    <div class="recovery">
+      {#if first > 0}
+        <a href={page(0)}>First page</a>
+      {:else if applied.query}
+        <a href={withSubagentsHref}>Include subagent chats</a>
+        <button type="button" onclick={searchAllMachines}>Search all machines</button>
+        <a href={browseChatsHref}>Clear search</a>
+      {:else if filtered}
+        <a href={clearFiltersHref}>Clear filters</a>
+      {:else}
+        <a href="https://getmash.io/troubleshooting/#nothing-is-indexed-yet" target="_blank" rel="noreferrer">Check history setup</a>
+      {/if}
+    </div>
+  </section>
+{/snippet}
 
 <style>
   /* While it is the page shown, search takes the whole column beside the
@@ -371,6 +355,7 @@ function step(event: KeyboardEvent): void {
     flex-direction: column;
   }
   .split .sx-l {
+    flex: 0 0 var(--band-context);
     border-right: var(--border-divider);
   }
   .sx-h {
@@ -379,19 +364,6 @@ function step(event: KeyboardEvent): void {
     gap: 12px;
     padding: 18px 20px 12px;
     border-bottom: var(--border-divider);
-  }
-  .sx-scope :global(.scope-n) {
-    margin-inline-start: 0;
-  }
-  .sx-count {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .sx-count .meta {
-    font-size: 12px;
-    color: var(--text-faint);
   }
   .sx-b {
     display: flex;
@@ -416,15 +388,20 @@ function step(event: KeyboardEvent): void {
   :global(.sx-label a) {
     color: inherit;
   }
+  .group-label { color: var(--text-faint); font: var(--type-group); margin: var(--space-16) var(--space-8) var(--space-4); }
+  .search-empty { padding: var(--space-32); }
+  .search-empty h2 { font: var(--type-title); }
+  .recovery { display: flex; flex-wrap: wrap; gap: var(--space-8); margin-top: var(--space-16); }
+  .recovery :is(a, button) { font: var(--type-list); color: var(--text-body); padding: var(--space-8) var(--space-12); background: var(--bg-selected); border-radius: var(--radius-control); }
   .sx-p {
     flex: 1 1 340px;
     min-width: 0;
   }
   .sx-p > :global(.pv) {
     position: sticky;
-    top: var(--top-h, 52px);
+    top: 0;
     min-height: 0;
-    height: calc(100dvh - var(--top-h, 52px));
+    height: 100dvh;
     overflow-y: auto;
   }
   @media (max-width: 800px) {

@@ -141,7 +141,7 @@ function apply(): void {
   .choices { max-height: 240px; overflow: auto; margin: 12px 0; border: var(--border-outline); border-radius: var(--radius-5); }
   .choice { display: flex; flex-direction: row; align-items: center; gap: 12px; padding: 12px; border-bottom: var(--border-divider); cursor: pointer; }
   .choice span { display: grid; gap: 4px; }
-  strong { font-weight: 500; color: var(--text-body); }
+  strong { font-weight: var(--weight-strong); color: var(--text-body); }
   p, small { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
   .apply { width: 100%; margin-top: 8px; }
 </style>

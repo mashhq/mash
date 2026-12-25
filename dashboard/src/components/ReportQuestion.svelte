@@ -96,7 +96,7 @@ async function ask(): Promise<void> {
     {#if working}<button type="button" class="btn" onclick={() => controller?.abort()}>Stop</button>{/if}
     <button type="button" class="btn" disabled={!mashy || working} onclick={() => void ask()}>{answer ? "Answer again" : "Answer"}</button>
     <button type="button" class="btn" disabled={saving || savedWording === section.question} onclick={() => void save()}>{savedWording === section.question ? "Question saved" : saving ? "Saving…" : "Save question"}</button>
-    {#if !mashy}<p class="muted"><a href="#/settings?section=assistant">Set up Mashy</a> to answer your own questions.</p>{/if}
+    {#if !mashy}<p class="muted"><a href="#/settings?section=assistant">Set up Bondito</a> to answer your own questions.</p>{/if}
   </div>
 </section>
 

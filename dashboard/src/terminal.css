@@ -113,7 +113,7 @@ summary::-webkit-details-marker {
 .rail-in {
   position: sticky;
   top: var(--top-h, 52px);
-  height: calc(100vh - max(var(--top-h, 52px), var(--rail-pushed, 0px)));
+  height: calc(100vh - var(--top-h, 52px));
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -424,8 +424,8 @@ a.nav-group[aria-current="page"] {
 }
 .go {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: var(--space-28);
+  height: var(--space-28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -642,17 +642,17 @@ a.nav-group[aria-current="page"] {
   height: 9px;
   border: var(--border-fill);
   border-radius: var(--radius-round);
-  color: var(--status-ok-dot);
+  color: var(--status-working);
   background: currentColor;
 }
 .dot.warn {
-  color: var(--status-warn-dot);
+  color: var(--status-needs-you);
 }
 .dot.bad {
-  color: var(--status-bad-dot);
+  color: var(--status-needs-you);
 }
 .dot.run {
-  color: var(--status-running-dot);
+  color: var(--status-working);
 }
 .dot.none {
   background: transparent;
@@ -916,13 +916,13 @@ code.i {
   color: var(--accent);
 }
 .ok {
-  color: var(--status-ok);
+  color: var(--text-strong);
 }
 .fail {
-  color: var(--status-bad);
+  color: var(--text-strong);
 }
 .warn {
-  color: var(--status-warn);
+  color: var(--text-strong);
 }
 .none {
   color: var(--text-muted);
@@ -1984,7 +1984,7 @@ button:disabled {
   color: var(--text-muted);
 }
 .op-k.ok {
-  color: var(--status-ok);
+  color: var(--text-strong);
 }
 .tx-inline {
   margin: 6px 0 10px;
@@ -2140,7 +2140,7 @@ button:disabled {
   list-style: disc;
 }
 .prm.bad .prm-i {
-  border-color: var(--status-bad);
+  border-color: var(--status-needs-you);
 }
 /* A pill: a small outlined label. Its fill says which job it does:
    butter for a decision, mint for a fact or anything healthy and done,
@@ -2170,18 +2170,18 @@ button:disabled {
   color: var(--selected-text);
 }
 .pill.ok {
-  background: var(--status-ok-bg);
-  color: var(--status-ok-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .pill.warn,
 .pill.busy {
-  background: var(--status-warn-bg);
-  color: var(--status-warn-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .pill.bad,
 .pill.failed {
-  background: var(--status-bad-bg);
-  color: var(--status-bad-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .pill:is(.decision, .ok, .warn, .busy, .bad, .failed) .dot {
   border-color: var(--line-on-accent);
@@ -2235,9 +2235,9 @@ button:disabled {
   gap: 12px;
   margin-top: 4px;
   padding: 12px 14px;
-  border: 1px solid color-mix(in srgb, var(--status-warn) 45%, var(--line-outline));
+  border: 1px solid color-mix(in srgb, var(--status-needs-you) 45%, var(--line-outline));
   border-radius: var(--radius-6);
-  background: color-mix(in srgb, var(--status-warn) 7%, var(--surface-raised));
+  background: color-mix(in srgb, var(--status-needs-you) 7%, var(--surface-raised));
   font-size: 14px;
 }
 
@@ -2438,8 +2438,8 @@ a.rw:hover {
   background: var(--surface-muted);
 }
 .tc.bad > summary {
-  background: var(--status-bad-bg);
-  color: var(--status-bad-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .tc.bad > summary .mtx {
   color: inherit;
@@ -2611,14 +2611,14 @@ a.rw:hover {
 }
 /* Mashy's settings are on lilac, Mashy's own colour, with ink on it. */
 .card.mashy-card {
-  --text-strong: var(--mashy-surface-text);
-  --text-body: var(--mashy-surface-text);
-  --text-muted: var(--mashy-surface-text);
+  --text-strong: var(--bondito-surface-text);
+  --text-body: var(--bondito-surface-text);
+  --text-muted: var(--bondito-surface-text);
   --surface-raised: var(--agent-tile-bg);
   --surface-field: var(--agent-tile-bg);
   border-color: var(--line-ink);
-  background: var(--mashy-surface);
-  color: var(--mashy-surface-text);
+  background: var(--bondito-surface);
+  color: var(--bondito-surface-text);
 }
 .card.mashy-card > * {
   --line-outline: var(--line-on-accent);
@@ -2710,7 +2710,7 @@ a.rw:hover {
 .set-h {
   flex-basis: 100%;
   font-size: 12.5px;
-  color: var(--status-warn);
+  color: var(--text-strong);
 }
 .set-bar {
   position: sticky;
@@ -2757,11 +2757,11 @@ a.rw:hover {
   font-weight: var(--weight-label);
 }
 .set-d .was {
-  color: var(--status-bad);
+  color: var(--text-strong);
   text-decoration: line-through;
 }
 .set-d .now {
-  color: var(--status-ok);
+  color: var(--text-strong);
 }
 @media (max-width: 640px) {
   .set-a {
@@ -2910,7 +2910,7 @@ a.rw:hover {
   gap: 12px;
 }
 .set-s .set-on {
-  color: var(--status-ok);
+  color: var(--text-strong);
 }
 /* The unsaved changes float at the foot of the screen as one rounded bar. */
 .set-main > .set-bar {
@@ -3032,7 +3032,7 @@ a.rw:hover {
   border-radius: var(--radius-pill);
 }
 .signin-problem {
-  color: var(--status-bad);
+  color: var(--text-strong);
 }
 .signin-help {
   display: flex;
@@ -3151,118 +3151,57 @@ a.rw:hover {
   text-decoration: underline 2px var(--find-current-line);
 }
 
-/* Mashy, the assistant: a circle floating in the screen's bottom right
-   corner, like a help widget, that opens a chat. The rules after the chat's
-   own keep it off what the page shows. */
-#mashy-fab {
-  position: fixed;
-  /* Under the navigation drawer and its scrim. */
-  z-index: 28;
-  right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: max(24px, env(safe-area-inset-bottom, 0px));
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: var(--stroke-strong) solid var(--line-ink);
-  border-radius: var(--radius-round);
-  background: var(--mashy-surface);
-  box-shadow: var(--shadow-fab);
-  transition:
-    transform 140ms ease-out,
-    box-shadow 140ms ease-out,
-    translate 160ms ease-out,
-    scale 160ms ease-out,
-    opacity 160ms ease-out;
-}
-@media (hover: hover) {
-  #mashy-fab:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-float);
-  }
-}
-#mashy-fab:active {
-  transform: none;
-}
-#mashy-fab img {
-  width: 40px;
-  height: 36px;
-  object-fit: contain;
-}
-#mashy-fab .dot {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--surface-page);
-  border-radius: var(--radius-round);
-  background: var(--notify);
-}
-/* The chat is a tall window at the right edge, over the circle that opened
-   it, reaching from under the top bar to near the foot of the screen. */
+/* Bondito shares the width left after the rail and context column. */
 #mashy {
-  position: fixed;
-  z-index: 34;
-  right: max(24px, env(safe-area-inset-right, 0px));
-  bottom: max(24px, env(safe-area-inset-bottom, 0px));
+  position: sticky;
+  inset-block-start: 0;
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  width: 432px;
-  max-width: calc(100vw - 48px);
-  height: min(800px, calc(100dvh - 110px));
+  min-width: 0;
+  height: 100dvh;
   overflow: hidden;
-  border: var(--border-outline);
-  border-radius: var(--radius-8);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-panel);
+  border-inline-start: 1px solid var(--graph-divider);
+  background: var(--bg-field);
+}
+#mashy[hidden] { display: none; }
+#mashy:not(.closing) > * {
+  animation: bondito-enter var(--motion-long) var(--ease-decelerate-in);
+}
+#mashy.closing > * {
+  animation: bondito-exit var(--motion-medium) var(--ease-accelerate-out) forwards;
+}
+@keyframes bondito-enter {
+  from { transform: translateX(var(--space-24)); opacity: 0; }
+}
+@keyframes bondito-exit {
+  to { transform: translateX(var(--space-24)); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #mashy:not(.closing) > *, #mashy.closing > * { animation: none; }
 }
 #mashy > header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 10px 10px 16px;
-  border-bottom: var(--border-divider);
-  background: var(--surface-raised);
+  gap: var(--space-8);
+  padding: var(--space-16);
   color: var(--text-muted);
-  cursor: grab;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: none;
 }
-#mashy > header img {
-  -webkit-user-drag: none;
-  pointer-events: none;
-}
-#mashy > header:active {
-  cursor: grabbing;
-}
-#mashy > header img {
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
-}
-#mashy > header div {
+#mashy > header h2 {
   flex: 1;
-  min-width: 0;
-}
-#mashy > header strong {
-  display: block;
   color: var(--text-strong);
-  font-size: 15px;
-  font-weight: var(--weight-strong);
+  font: var(--type-section);
 }
 #mashy > header button {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-5);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
   color: inherit;
 }
 #mashy > header button:hover {
-  background: var(--surface-hover);
-  color: var(--text-strong);
+  background: var(--bg-selected);
 }
 .mashy-log {
   flex: 1;
@@ -3296,7 +3235,7 @@ a.rw:hover {
   width: 7px;
   height: 7px;
   border-radius: var(--radius-round);
-  background: var(--mashy-dot);
+  background: var(--bondito-dot);
 }
 .mashy-q {
   align-self: flex-end;
@@ -3499,8 +3438,8 @@ a.rw:hover {
   padding: 0 12px 0 8px;
   border: var(--border-fill);
   border-radius: var(--radius-7);
-  background: var(--mashy-pick-bg);
-  color: var(--mashy-pick-text);
+  background: var(--bondito-pick-bg);
+  color: var(--bondito-pick-text);
   font-size: 13.5px;
   font-weight: var(--weight-strong);
   box-shadow: var(--shadow-pick);
@@ -3574,7 +3513,7 @@ a.rw:hover {
   font-size: 13px;
 }
 .mashy-note.bad {
-  border-color: var(--status-bad);
+  border-color: var(--status-needs-you);
 }
 .mashy-note strong {
   color: var(--text-strong);
@@ -3583,12 +3522,6 @@ a.rw:hover {
 .mashy-note .btn {
   min-height: 32px;
   margin-top: 4px;
-}
-/* Before the first question: the greeting and some questions to start from,
-   together in the middle, in a chat no taller than they need. */
-#mashy.fresh {
-  height: auto;
-  max-height: min(800px, calc(100dvh - 110px));
 }
 .mashy-hello {
   display: flex;
@@ -3670,9 +3603,9 @@ a.rw:hover {
   height: 44px;
   max-height: 132px;
   padding: 11px 50px 11px 12px;
-  border: var(--border-outline);
-  border-radius: var(--radius-8);
-  background: var(--surface-field);
+  border: 0;
+  border-radius: var(--radius-composer);
+  background: var(--bg-selected);
   color: var(--text-strong);
   font: inherit;
   font-size: 14px;
@@ -3688,151 +3621,22 @@ a.rw:hover {
   height: 30px;
   border: var(--border-fill);
   border-radius: var(--radius-round);
-  background: var(--action-bg);
-  color: var(--action-text);
+  background: var(--bg-selected);
+  color: var(--text-body);
 }
 #mashy .go[disabled] {
   background: var(--surface-muted);
   color: var(--text-faint);
 }
-/* Content never rests under Mashy's circle (56px, 24px in from the corner).
-   Pages keep their full width, with no column set aside for it; instead each
-   one ends with room for the circle, so its last rows scroll clear of it. */
-body:has(#mashy-fab) #main {
-  padding-bottom: 96px;
-}
-/* A page that fills the screen (a chat, search, memory) has no padding of its
-   own, so what scrolls in it ends with that room: the search results and the
-   memory list, and the panes at the right edge, which scroll by themselves. */
-body:has(#mashy-fab) :is(.sx-b, .mem-main, .sx-p > .pv, .mem-p) {
-  padding-bottom: 96px;
-}
-/* A chat keeps a lane at its right edge for the circle and the jumps to
-   either end above it, so no message passes under them. */
-body:has(#mashy-fab) .tv-body {
-  padding-bottom: 96px;
-}
-@media (min-width: 801px) {
-  body:has(#mashy-fab) .tv-body {
-    padding-right: 96px;
-  }
-}
-/* A phone has no room for a lane, so the circle tucks to the screen's edge,
-   inside the page's margin, while the reader scrolls down through what it
-   would cover, and comes back once they scroll up, stop or reach the end
-   (see lib/tuck.ts). It stays in the accessibility tree and comes back for
-   keyboard focus, and it never tucks while Mashy is open or new messages are
-   offered. */
 @media (max-width: 800px) {
-  .ends {
-    display: none;
-  }
-  #mashy-fab {
-    right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  }
-  :root[data-scrolling="down"]:not(:has(#mashy, .newpill .btn)) #mashy-fab:not(:focus-visible) {
-    translate: var(--tuck-shift, 58px) 0;
-    scale: var(--tuck-scale, 0.8);
-    opacity: var(--tuck-fade, 0.6);
-    pointer-events: none;
-  }
+  .ends { display: none; }
 }
-@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
-  #mashy-fab {
-    transition: opacity 120ms linear;
-  }
-  /* It fades where it is rather than sliding. */
-  :root {
-    --tuck-shift: 0px;
-    --tuck-scale: 1;
-    --tuck-fade: 0;
-  }
-}
-/* On a phone, upright or on its side, the chat is a sheet over the page, and
-   the circle hides under it. */
-@media (max-width: 700px), (max-height: 500px) {
-  #mashy {
-    /* The visible part of the screen, which a keyboard makes shorter; the
-       component keeps these two up to date. */
-    inset: var(--seen-top, 0px) 0 auto;
-    width: auto;
-    max-width: none;
-    height: var(--seen-height, 100dvh);
-    max-height: none;
-    border: 0;
-    border-radius: 0;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-    /* A phone's browser paints its own bars and the space round the page
-       in the page's colour. The sheet is that colour too, so nothing of a
-       different shade shows at its edges. */
-    background: var(--surface-page);
-    /* With the keyboard up, a phone can end the sheet above the keyboard's
-       own translucent bar and show the page in the strip behind it. The
-       sheet's colour is spread past every edge so the page never shows. */
-    box-shadow: 0 0 0 100vmax var(--surface-page);
-    /* A sheet fills the screen; it has nowhere to be moved to. */
-    translate: none !important;
-  }
-  /* A phone's browser can also show the page under its own bottom bar,
-     where no fixed sheet or shadow is painted. While the sheet is open the
-     page behind it is not drawn at all; it keeps its place for when the
-     sheet closes. */
-  body:has(#mashy) #col {
-    visibility: hidden;
-  }
-  #mashy > header {
-    background: transparent;
-    cursor: auto;
-    touch-action: auto;
-  }
-  #mashy textarea,
-  #mashy .mashy-note,
-  #mashy .mashy-a a.mashy-chip {
-    background: var(--surface-raised);
-  }
-  #mashy.fresh {
-    height: var(--seen-height, 100dvh);
-    max-height: none;
-  }
-  #mashy > header button {
-    width: 40px;
-    height: 40px;
-  }
-  .mashy-note .btn {
-    min-height: 40px;
-  }
-  .mashy-sugg {
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
-  .mashy-sugg button {
-    min-height: 40px;
-    padding: 9px 16px;
-    border-radius: var(--radius-10);
-    font-size: 14px;
-  }
-  #mashy textarea {
-    /* Below 16px, iOS zooms the page when the field is focused. */
-    font-size: 16px;
-    height: 50px;
-    padding: 13px 54px 13px 14px;
-  }
-  #mashy .go {
-    width: 36px;
-    height: 36px;
-  }
-  #mashy ~ #mashy-fab {
-    display: none;
-  }
+@media (max-width: 700px) {
+  #frame:has(#mashy:not([hidden])) { flex-wrap: wrap; }
+  #mashy { flex: 1 0 100%; }
 }
 @media print {
-  #mashy,
-  #mashy-fab {
-    display: none;
-  }
+  #mashy { display: none; }
 }
 
 /* First-run setup: a band with the brand and the way out, then Mashy and

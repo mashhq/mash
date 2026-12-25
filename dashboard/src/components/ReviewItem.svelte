@@ -260,7 +260,7 @@ function day(ms: number): string {
     background: none;
   }
   blockquote.gone {
-    border-left-color: var(--status-bad);
+    border-left-color: var(--status-needs-you);
   }
   .ri-go {
     display: inline-flex;
@@ -287,7 +287,7 @@ function day(ms: number): string {
     overflow-wrap: anywhere;
   }
   .ri-n.bad {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
   .ri-h {
     align-self: flex-start;

@@ -25,7 +25,7 @@ const times = (count: number) => `${count.toLocaleString()} ${count === 1 ? "tim
 
 <section class="card leaned" aria-labelledby="reflection-leaned">
   <h2 class="eyebrow" id="reflection-leaned">What agents leaned on</h2>
-  <p class="lede">The memory your agents asked Mash for most this {periodName}.</p>
+  <p class="lede">The memory your agents asked Ragabond for most this {periodName}.</p>
   <ul>
     {#each leaned as item (item.record.source_id + item.record.record_id)}
       <li>
@@ -39,7 +39,7 @@ const times = (count: number) => `${count.toLocaleString()} ${count === 1 ? "tim
       </li>
     {/each}
   </ul>
-  <p class="note">Counted by Mash from its usage log: an agent recalling, listing or looking up a record. Mash's plugin showing one unasked is not counted.</p>
+  <p class="note">Counted by Ragabond from its usage log: an agent recalling, listing or looking up a record. Ragabond's plugin showing one unasked is not counted.</p>
 </section>
 
 <style>

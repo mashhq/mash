@@ -295,6 +295,6 @@ function chooseOutcome(value: string): void {
     color: var(--text-faint);
   }
   .failure {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
 </style>

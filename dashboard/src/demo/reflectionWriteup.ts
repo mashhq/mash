@@ -1,12 +1,12 @@
 // The demo's written month: Sam's storefront, billing service, mobile app
-// and infrastructure, as Mashy might write it. Every quote is a message of
-// the demo's history, word for word, as Mash requires.
+// and infrastructure, as Bondito might write it. Every quote is a message of
+// the demo's history, word for word, as Ragabond requires.
 import type { Wire } from "../lib/routes";
 import { own, quote, ref } from "./reflectionRefs";
 
 type DemoPeriod = Wire["Period"];
 
-/** An area as Mash stores it: tagged by the writer, its shares counted by Mash. */
+/** An area as Ragabond stores it: tagged by the writer, its shares counted by Ragabond. */
 function area(
   name: Wire["Area"],
   share: number,
@@ -25,7 +25,7 @@ function area(
   };
 }
 
-/** A topic as Mash stores it: named by the writer, its share counted by Mash. */
+/** A topic as Ragabond stores it: named by the writer, its share counted by Ragabond. */
 function topic(
   name: string,
   description: string,
@@ -268,9 +268,9 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         automation: {
           kind: "agents_md_rule",
           title: "Save decisions without being asked",
-          detail: "A rule in AGENTS.md has agents save each agreed decision to Mash memory.",
+          detail: "A rule in AGENTS.md has agents save each agreed decision to Ragabond memory.",
           draft:
-            "## Decisions\nWhen we agree on a decision, save it with /mash:save-memory, naming what was decided and why, before moving on.\n",
+            "## Decisions\nWhen we agree on a decision, save it with /ragabond:save-memory, naming what was decided and why, before moving on.\n",
         },
       },
     ],
@@ -279,7 +279,7 @@ export function reflectionWriteup(period: DemoPeriod): Wire["Writeup"] {
         icon: "chat-text",
         text: "What do you keep explaining to your agents that isn't written down anywhere?",
         prompt:
-          "Look through my Mash history for this month. What do I explain to agents more than once that isn't in AGENTS.md, a skill or Mash memory? Quote the messages, then propose where each belongs.",
+          "Look through my Ragabond history for this month. What do I explain to agents more than once that isn't in AGENTS.md, a skill or Ragabond memory? Quote the messages, then propose where each belongs.",
       },
       {
         icon: "users",

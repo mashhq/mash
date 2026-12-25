@@ -2,17 +2,13 @@
 // Beside a chat: the other chats from the same project, as a list to move
 // between, then the places it moved on, the notes a model wrote of it when
 // the person had it annotated, the pull requests, issues, commits
-// and files it touched, the memories its agent recalled, an
-// outline of the reader's own prompts and the memories saved
+// and files it touched, the memories its agent recalled, and the memories saved
 // from this chat. On a phone it takes the place of the transcript while open,
 // so it offers a way back. The subagents a chat started are listed beside
 // the transcript instead (see TranscriptView).
 
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import BrainIcon from "phosphor-svelte/lib/BrainIcon";
-import ChatIcon from "phosphor-svelte/lib/ChatIcon";
-import FolderIcon from "phosphor-svelte/lib/FolderIcon";
-import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import {
@@ -23,36 +19,30 @@ import {
   Refused,
   runStatus,
 } from "../lib/annotations";
-import { whenLabel } from "../lib/browse";
 import { chapterAt, chatChapters } from "../lib/chapters";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { concerns, onChange } from "../lib/live";
-import { plainTitle } from "../lib/markdown";
-import { saidText } from "../lib/message";
 import { stableRead } from "../lib/queries";
 import { label, type NativeRecord, recalledIn } from "../lib/records";
 import { chatReferences, touched } from "../lib/references";
 import { chatHref, projectHref, recordHref, recordsHref } from "../lib/route.svelte";
 import { settingsOptions } from "../lib/settings";
-import { recency } from "../lib/tone";
 import type { ChatSummary, Message } from "../lib/types";
 import AnnotateControl from "./AnnotateControl.svelte";
 import ChatAnnotation from "./ChatAnnotation.svelte";
 import ChatChapters from "./ChatChapters.svelte";
-import ChatPlace from "./ChatPlace.svelte";
+import SearchRow from "./SearchRow.svelte";
 import ChatRecalled from "./ChatRecalled.svelte";
 import ChatReferences from "./ChatReferences.svelte";
 import KindIcon from "./KindIcon.svelte";
 import LeaveOutChat from "./LeaveOutChat.svelte";
-import SubagentPill from "./SubagentPill.svelte";
+import MachineFilter from "./MachineFilter.svelte";
 
 let {
   id,
   machine,
   chat,
   sessions,
-  prompts,
-  currentMessage,
   currentOrdinal,
   records,
   recordsError,
@@ -79,7 +69,6 @@ let {
   onclose: () => void;
   onprompt: (message: string) => void;
 } = $props();
-const now = Date.now();
 // The places the chat moved on; most chats have none. They are found again
 // when the chat changes.
 const chapters = createQuery(() => ({
@@ -159,10 +148,6 @@ $effect(() => {
     void annotation.refetch();
   });
 });
-// How many chats the project holds, for the list's heading.
-const projectCount = $derived(
-  chat ? sessions.filter((session) => session.projectKey === chat.projectKey).length : 0,
-);
 // Other chats from the same project, with this one kept in view.
 const projectSessions = $derived.by(() => {
   if (!chat) return [];
@@ -176,16 +161,14 @@ const projectSessions = $derived.by(() => {
 <nav class="sess" aria-label="Prompts and sessions">
   {#if closable}<button class="btn sessclose" type="button" onclick={onclose}><Icon icon={XIcon} size={15} />Back to chat</button>{/if}
   {#if chat?.projectKey}
-    <h2 class="cs-h"><a href={projectHref(chat.projectKey)}><Icon icon={FolderIcon} size={14} /><span>{chat.projectName}</span></a><span class="cs-n" title="{projectCount.toLocaleString()} chat{projectCount === 1 ? '' : 's'}"><Icon icon={ChatIcon} size={12} />{projectCount.toLocaleString()}<span class="vh">{projectCount === 1 ? " chat" : " chats"}</span></span></h2>
+    <h2 class="cs-h project-title"><a href={projectHref(chat.projectKey)}>{chat.projectName}</a></h2>
+    <MachineFilter place="bar" />
   {/if}
   {#if projectSessions.length}
     <div class="cs-l">
       {#each projectSessions as session (session.machine + session.id)}
         {@const current = session.id === id && session.machine === machine}
-        <a class="cs-r" class:on={current} href={chatHref(session.id, session.machine)} aria-current={current ? "page" : undefined}>
-          <span class="cs-t"><b>{plainTitle(session.title)}</b><small class={recency(session.updatedMs, now)}>{whenLabel(session.updatedMs, now)}</small></span>
-          <span class="cs-m"><ChatPlace agent={session.agent} machine={session.machine} /><SubagentPill chat={session} /></span>
-        </a>
+        <SearchRow compact chat={session} href={chatHref(session.id, session.machine)} selected={current} />
       {/each}
     </div>
   {/if}
@@ -198,16 +181,6 @@ const projectSessions = $derived.by(() => {
   {#snippet summarize()}<AnnotateControl compact label="Summarize" target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />
-  {#if prompts.length >= 2}
-    <div class="outl">
-      <h2 class="cs-h"><span><Icon icon={ListNumbersIcon} size={14} />Your prompts</span></h2>
-      <div class="outl-l">
-        {#each prompts as message, index (message.id)}
-          <button type="button" class:on={currentMessage === message.id} aria-current={currentMessage === message.id ? "location" : undefined} onclick={() => onprompt(message.id)}><small>{index + 1}</small><span>{saidText(message).replace(/\s+/g, " ").slice(0, 80)}</span></button>
-        {/each}
-      </div>
-    </div>
-  {/if}
   <h2 class="cs-h"><a href={recordsHref(memoryParams)}><Icon icon={BrainIcon} size={14} /><span>Memory from this chat</span></a></h2>
   {#if recordsError}<p class="meta" role="alert">{recordsError.message}</p>{/if}
   {#each records ?? [] as record (record.id)}
@@ -219,9 +192,12 @@ const projectSessions = $derived.by(() => {
 
 <style>
   .sess {
+    flex: 0 0 var(--band-context);
+    border-inline-end: 1px solid var(--graph-divider);
     gap: 6px;
     padding: 12px;
   }
+  .project-title { font: var(--type-section); }
   .cs-h {
     display: flex;
     align-items: center;
@@ -239,8 +215,7 @@ const projectSessions = $derived.by(() => {
     font-weight: var(--weight-label);
     color: var(--text-faint);
   }
-  .cs-h > a,
-  .cs-h > span:first-child {
+  .cs-h > a {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -268,72 +243,10 @@ const projectSessions = $derived.by(() => {
     padding: 0 20px;
     border-bottom: var(--border-divider);
   }
-  .cs-n {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 12px;
-    font-weight: var(--weight-regular);
-    color: var(--text-faint);
-  }
   .cs-l {
     display: flex;
     flex-direction: column;
     gap: 2px;
-  }
-  .cs-r {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 10px;
-    border-radius: var(--radius-6);
-    color: var(--text-strong);
-  }
-  .cs-r:hover {
-    background: var(--surface-hover);
-    color: var(--text-strong);
-  }
-  .cs-r.on {
-    background: var(--selected-surface);
-  }
-  .cs-t {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-  }
-  .cs-t b {
-    flex: 1;
-    min-width: 0;
-    font-size: 13px;
-    font-weight: var(--weight-strong);
-    line-height: 1.4;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-  }
-  .cs-t small {
-    flex: none;
-    font-size: 12px;
-    color: var(--text-faint);
-  }
-  .cs-m {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-faint);
-  }
-  .cs-m :global(.mark) {
-    width: 16px;
-    height: 16px;
-  }
-  /* In the narrow list a subagent's pill takes a line of its own, whole. */
-  .cs-m :global(.pill.fork) {
-    max-width: 100%;
   }
   .cs-mem {
     display: flex;
@@ -356,14 +269,6 @@ const projectSessions = $derived.by(() => {
     gap: 5px;
     font-size: 11.5px;
     color: var(--text-faint);
-  }
-  .vh {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .cs-none {
     padding: 0 8px;

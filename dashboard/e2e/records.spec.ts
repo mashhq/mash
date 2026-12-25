@@ -242,7 +242,7 @@ for (const sourceNode of ["remote/one", "local"]) {
     await expect(
       page.locator("#message-message-1").getByText("Source reply", { exact: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "Chat actions", exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: "Export to Markdown" }).click();
     expect((await download).suggestedFilename()).toContain(".md");
@@ -336,7 +336,7 @@ test("the dashboard shows source machine names alongside memory filters", async 
     route.fulfill({ json: { records: [], next_offset: null } }),
   );
   await page.goto("/#/records?");
-  await page.locator("#top .vw-b").click();
+  await page.locator(".context-scope .vw-b").click();
   const options = page.getByRole("menu", { name: "Show history from" }).getByRole("menuitemradio");
   await expect(options).toHaveText([/^\s*All machines/, /^\s*desk/, /^\s*phone/]);
   await expect(page.getByText(/This machine/)).toHaveCount(0);

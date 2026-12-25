@@ -7,7 +7,6 @@
 
 import { createQuery } from "@tanstack/svelte-query";
 import ArrowSquareOutIcon from "phosphor-svelte/lib/ArrowSquareOutIcon";
-import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agoLabel } from "../lib/browse";
@@ -54,90 +53,28 @@ async function copy(text: string): Promise<void> {
 <section class="resume" aria-labelledby="resume-title">
   <AgentMark agent={chat.agent} size="lg" />
   <div class="resume-t">
-    <span class="resume-k">Pick up where you left off</span>
     <h2 id="resume-title" class="resume-h">{plainTitle(chat.title)}</h2>
     <span class="resume-m resume-w"><ChatPlace agent={chat.agent} machine={chat.machine} project={chat.project ?? ""} led />{#if chat.updatedMs !== undefined}<span>last message {agoLabel(chat.updatedMs, Date.now())}</span>{/if}</span>
     {#if notice}<span class="resume-m" role="status">{notice}</span>{/if}
   </div>
   <div class="resume-a">
-    <a class="btn" {href}><Icon icon={ChatIcon} size={15} />Open chat</a>
+    <a class="btn resume-primary" {href}>Open chat</a>
     {#if asked && link.data}
-      <a class="btn p" href={link.data.url} title={link.data.addsSession ? `Adds this session to the ${link.data.app} app as a new session, then opens it` : `Open this session in the ${link.data.app} app`}><Icon icon={ArrowSquareOutIcon} size={15} />Pick up in {link.data.app}</a>
+      <a class="btn" href={link.data.url} title={link.data.addsSession ? `Adds this session to the ${link.data.app} app as a new session, then opens it` : `Open this session in the ${link.data.app} app`}><Icon icon={ArrowSquareOutIcon} size={15} />Pick up in {link.data.app}</a>
     {:else if settled && command}
-      <button class="btn p" type="button" title={command} onclick={() => copy(command)}><Icon icon={TerminalIcon} size={15} state="strong" />Copy resume command</button>
+      <button class="btn" type="button" title={command} onclick={() => copy(command)}><Icon icon={TerminalIcon} size={15} state="strong" />Copy resume command</button>
     {/if}
   </div>
 </section>
 
 <style>
-  .resume {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px 20px;
-    padding: 18px 20px;
-    border-radius: var(--radius-9);
-    background: var(--surface-raised);
-    box-shadow:
-      0 0 0 var(--stroke-outline) var(--memory-ring),
-      var(--memory-glow);
-  }
-  .resume-t {
-    flex: 1 1 300px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .resume-k {
-    font-size: 12px;
-    font-weight: var(--weight-label);
-    color: var(--text-faint);
-  }
-  .resume-h {
-    margin: 0;
-    font-size: 16px;
-    font-weight: var(--weight-strong);
-    letter-spacing: -0.01em;
-    color: var(--text-strong);
-    overflow-wrap: anywhere;
-  }
-  .resume-m {
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-  .resume-w {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 10px;
-  }
-  .resume-a {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .resume-a :global(.btn) {
-    min-height: 32px;
-    font-size: 13px;
-    font-weight: var(--weight-label);
-  }
-  @media (max-width: 640px) {
-    .resume {
-      align-items: flex-start;
-      padding: 16px;
-    }
-    .resume-t {
-      flex: 1 1 0;
-    }
-    .resume-a {
-      flex: 1 0 100%;
-    }
-    .resume-a :global(.btn) {
-      flex: 1;
-      justify-content: center;
-      min-height: 44px;
-      border-radius: var(--radius-pill);
-    }
-  }
+  .resume { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-16); padding: var(--space-48) var(--space-64); }
+  .resume :global(.mark.lg) { width: 24px; height: 24px; box-shadow: none; }
+  .resume-t { display: flex; flex-direction: column; min-width: 0; gap: var(--space-8); }
+  .resume-h { font: var(--type-title); color: var(--text-strong); overflow-wrap: anywhere; }
+  .resume-m { color: var(--text-faint); font: var(--type-list-sm); }
+  .resume-w { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+  .resume-a { display: flex; flex-wrap: wrap; gap: var(--space-8); }
+  .resume-primary { min-height: 36px; font: var(--type-list-strong); color: var(--on-red); background: var(--brand-red); border-radius: var(--radius-control); }
+  .resume-primary:hover { color: var(--on-red); background: var(--brand-red); }
 </style>

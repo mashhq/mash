@@ -98,7 +98,7 @@ for (const width of [390, 1280]) {
     expect(read).toHaveLength(29);
 
     // A full backup is a command for the machine, not a download.
-    await main.getByRole("radio", { name: /Mash archive/ }).check();
+    await main.getByRole("radio", { name: /Ragabond archive/ }).check();
     await expect(main.getByText("mash export ~/mash-backup")).toBeVisible();
     await expect(main.getByRole("button", { name: /^Export/ })).toHaveCount(0);
   });
@@ -126,7 +126,7 @@ test("choosing a Mash archive puts the filters and the chat list away", async ({
   await page.goto("/#/export?agent=codex");
   const main = page.getByRole("main");
   await expect(main.getByRole("group", { name: "Filters" })).toBeVisible();
-  await main.getByRole("radio", { name: /Mash archive/ }).check();
+  await main.getByRole("radio", { name: /Ragabond archive/ }).check();
   await expect(main.getByRole("group", { name: "Filters" })).toHaveCount(0);
   await expect(main.getByRole("region", { name: "Chats to export" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: /^Leave out/ })).toHaveCount(0);

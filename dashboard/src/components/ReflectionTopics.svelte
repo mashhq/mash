@@ -80,7 +80,7 @@ function pick(name: string, chats: readonly SheetChat[]): void {
   sheet = {
     title: name,
     lede: named
-      ? `The chats Mashy put in this topic this ${periodName}, the busiest first.`
+      ? `The chats Bondito put in this topic this ${periodName}, the busiest first.`
       : `This ${periodName}'s chats in ${name}, the busiest first.`,
     chats,
   };

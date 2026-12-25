@@ -29,9 +29,9 @@
   --color-divider: var(--line-divider);
   --color-accent: var(--accent);
   --color-action: var(--action-bg);
-  --color-ok: var(--status-ok);
-  --color-warn: var(--status-warn);
-  --color-bad: var(--status-bad);
+  --color-ok: var(--status-working);
+  --color-warn: var(--status-needs-you);
+  --color-bad: var(--status-needs-you);
 
   /* shadcn-svelte's names, for the components in src/lib/components/ui. Each
      is one of the theme's roles, so the light theme and both dark selectors
@@ -52,7 +52,7 @@
   --color-muted-foreground: var(--text-muted);
   --background-color-accent: var(--surface-hover);
   --color-accent-foreground: var(--text-strong);
-  --color-destructive: var(--status-bad);
+  --color-destructive: var(--status-needs-you);
   --color-border: var(--line-outline);
   --color-input: var(--line-strong);
   --color-ring: var(--focus);

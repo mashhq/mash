@@ -107,14 +107,14 @@ test("settings report the server history and model-key setup", async ({ page }) 
   await page.goto("/#/settings");
   await expect(page.getByText("Word search ready", { exact: true })).toBeVisible();
   await expect(page.getByText("mash models install", { exact: true })).toHaveCount(0);
-  const guide = page.getByRole("link", { name: "Set up Mashy", exact: true });
+  const guide = page.getByRole("link", { name: "Set up Bondito", exact: true });
   await expect(guide).toHaveAttribute(
     "href",
     "https://getmash.io/configuration/#the-dashboard-assistant",
   );
   // Guides open beside the dashboard, like every documentation link here.
   await expect(guide).toHaveAttribute("target", "_blank");
-  await expect(page.getByText("Mashy answers questions about your history.")).toContainText(
+  await expect(page.getByText("Bondito answers questions about your history.")).toContainText(
     "paste its API key",
   );
 });
@@ -124,11 +124,11 @@ test("settings show an unavailable server without inventing history counts", asy
   await mock(page, settings, [], {
     ...status,
     ready: false,
-    server: { ...server, state: "unavailable", message: "The Mash server did not answer." },
+    server: { ...server, state: "unavailable", message: "The Ragabond server did not answer." },
     history: null,
   });
   await page.goto("/#/settings");
-  await expect(page.getByRole("alert")).toContainText("The Mash server did not answer.");
+  await expect(page.getByRole("alert")).toContainText("The Ragabond server did not answer.");
   await expect(page.getByText("Server unavailable", { exact: true })).toBeVisible();
   await expect(page.getByRole("definition").filter({ hasText: "Unavailable" })).toHaveCount(3);
   expect(await fitsViewport(page)).toBe(true);
@@ -257,7 +257,7 @@ test("Insights' home zone is chosen from IANA names, and an unknown one is not s
   expect(posts).toEqual([]);
 });
 
-test("Mashy is switched off and given another model where an assistant is configured", async ({
+test("Bondito is switched off and given another model where an assistant is configured", async ({
   page,
 }) => {
   const posts: unknown[] = [{}];
@@ -267,12 +267,12 @@ test("Mashy is switched off and given another model where an assistant is config
     posts,
   );
   await page.goto("/#/settings");
-  await expect(page.getByText("Mashy has no API key on this computer yet.")).toBeVisible();
-  const model = page.getByRole("combobox", { name: "Mashy's model" });
+  await expect(page.getByText("Bondito has no API key on this computer yet.")).toBeVisible();
+  const model = page.getByRole("combobox", { name: "Bondito's model" });
   await expect(model).toHaveValue("test/model");
   // The service's own list of models is offered as choices.
   await expect(page.locator("#assistant-models option")).toHaveCount(2);
-  await page.getByRole("switch", { name: "Mashy", exact: true }).click();
+  await page.getByRole("switch", { name: "Bondito", exact: true }).click();
   await model.fill("another/model");
   // The service on this computer is let annotate with the same model service.
   await page.getByRole("switch", { name: "Annotate chats" }).click();
@@ -290,11 +290,11 @@ test("Mashy is switched off and given another model where an assistant is config
   });
 });
 
-test("Mashy is set up from settings by choosing a service and pasting a key", async ({ page }) => {
+test("Bondito is set up from settings by choosing a service and pasting a key", async ({ page }) => {
   const sent: Record<string, unknown>[] = [];
   let enabled = false;
   await mock(page, settings, []);
-  // Later routes win: the setup itself, and Mashy's state before and after.
+  // Later routes win: the setup itself, and Bondito's state before and after.
   await page.route("**/api/services/assistant", async (route) => {
     sent.push(route.request().postDataJSON());
     enabled = true;
@@ -310,7 +310,7 @@ test("Mashy is set up from settings by choosing a service and pasting a key", as
     route.fulfill({ json: { enabled, model: enabled ? "anthropic/claude-haiku-5.5" : null } }),
   );
   await page.goto("/#/settings");
-  const turnOn = page.getByRole("button", { name: "Turn on Mashy" });
+  const turnOn = page.getByRole("button", { name: "Turn on Bondito" });
   await expect(page.getByRole("radio", { name: "OpenRouter" })).toBeChecked();
   await expect(turnOn).toBeDisabled();
   await page.getByLabel("API key").fill("  sk-or-test  ");
@@ -326,27 +326,27 @@ test("Mashy is set up from settings by choosing a service and pasting a key", as
       },
     ]);
   // Once set up, the switch and model take the form's place, and the key is not shown.
-  await expect(page.getByRole("switch", { name: "Mashy" })).toBeVisible();
-  await expect(page.getByLabel("Mashy's model")).toHaveValue("anthropic/claude-haiku-5.5");
+  await expect(page.getByRole("switch", { name: "Bondito" })).toBeVisible();
+  await expect(page.getByLabel("Bondito's model")).toHaveValue("anthropic/claude-haiku-5.5");
   await expect(page.getByText("sk-or-test")).toHaveCount(0);
 });
 
-test("Mashy's link to settings opens at the assistant section", async ({ page }) => {
+test("Bondito's link to settings opens at the assistant section", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await mock(page, settings, []);
   await page.goto("/#/settings?section=assistant");
-  await expect(page.getByRole("button", { name: "Turn on Mashy" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Mashy" })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Turn on Bondito" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bondito" })).toBeInViewport();
 });
 
-test("another service needs its address and model before Mashy can be turned on", async ({
+test("another service needs its address and model before Bondito can be turned on", async ({
   page,
 }) => {
   await mock(page, settings, []);
   await page.goto("/#/settings");
   await page.getByText("Another service", { exact: true }).click();
   await page.getByLabel("API key").fill("k");
-  const turnOn = page.getByRole("button", { name: "Turn on Mashy" });
+  const turnOn = page.getByRole("button", { name: "Turn on Bondito" });
   await expect(turnOn).toBeDisabled();
   await page.getByLabel("API address").fill("https://api.example.com/v1");
   await page.locator("#settings-mashy-model").fill("example-model");
@@ -365,7 +365,7 @@ test("a read-only dashboard names the file to edit, with a copy button and guide
     "href",
     "https://getmash.io/dashboard-settings/#if-settings-are-read-only",
   );
-  const footer = page.getByText(/Search and storage are configured on the Mash server/);
+  const footer = page.getByText(/Search and storage are configured on the Ragabond server/);
   await expect(footer.getByRole("link", { name: "Configuration guide" })).toBeVisible();
   // One Copy path, beside the path it copies.
   await expect(page.getByRole("main").getByRole("button", { name: "Copy path" })).toHaveCount(1);
@@ -405,7 +405,7 @@ test("read-only settings cards fill their rows", async ({ page }) => {
   expect(Math.round(indexing?.x ?? 0)).toBe(Math.round(privacy?.x ?? 1));
   expect(Math.round(indexing?.width ?? 0)).toBe(Math.round(privacy?.width ?? 1));
   expect(indexing?.y ?? 0).toBeLessThan(privacy?.y ?? 0);
-  // Mashy's state sits at the end of its row, like the privacy settings.
+  // Bondito's state sits at the end of its row, like the privacy settings.
   const mashy = page.locator(".set-mashy .set-row").first();
   const row = await mashy.boundingBox();
   const state = await mashy.getByRole("definition").first().boundingBox();
@@ -426,7 +426,7 @@ test("OpenAI is offered as a service and asks which model to use", async ({ page
     "https://platform.openai.com/api-keys",
   );
   await page.getByLabel("API key").fill("sk-test");
-  const turnOn = page.getByRole("button", { name: "Turn on Mashy" });
+  const turnOn = page.getByRole("button", { name: "Turn on Bondito" });
   await expect(turnOn).toBeDisabled();
   await page.locator("#settings-mashy-model").fill("a-model");
   await expect(turnOn).toBeEnabled();

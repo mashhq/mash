@@ -36,7 +36,7 @@ const unplaced = $derived(
 </script>
 
 {#if !trace.turns.length}
-  <EmptyState card title="Nothing to trace yet">Mash has no turns or tool calls stored for this chat. A chat that was just indexed, or holds only context, has none.</EmptyState>
+  <EmptyState card title="Nothing to trace yet">Ragabond has no turns or tool calls stored for this chat. A chat that was just indexed, or holds only context, has none.</EmptyState>
 {:else}
   <div class="ct-w">
   <TraceSummary {trace} {truncated} />

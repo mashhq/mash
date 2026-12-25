@@ -95,7 +95,7 @@ export function evidence(definition: ReportDefinition, period: Wire["Period"], n
       })),
       subagent_chats_excluded: 0,
       warnings: [
-        "Counts from fictional demo excerpts. Scoped prose and memory analysis require your own Mash installation.",
+        "Counts from fictional demo excerpts. Scoped prose and memory analysis require your own Ragabond installation.",
       ],
     },
     read: {

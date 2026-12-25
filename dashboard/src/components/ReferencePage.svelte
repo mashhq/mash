@@ -75,14 +75,14 @@ const count = (value: number): string =>
     </p>
   </div>
 </div>
-<p class="meta rp-n">The chats Mash found naming it exactly, oldest first. Each opens at the message that shows how it touched it. A chat that touched it without naming it is not listed.</p>
+<p class="meta rp-n">The chats Ragabond found naming it exactly, oldest first. Each opens at the message that shows how it touched it. A chat that touched it without naming it is not listed.</p>
 <QueryError title="Couldn’t load the chats" query={pages} />
 {#if pages.isPending}<Skeleton rows={3} />{/if}
 {#if shown.length}
   <ReferenceChats chats={shown} />
 {:else if pages.data && !pages.hasNextPage}
   <EmptyState card title="No chat names it">
-    Mash found no chat naming <code class="rp-k">{referenceKey}</code>{repository ? ` in ${repositoryName(repository)}` : ""}.
+    Ragabond found no chat naming <code class="rp-k">{referenceKey}</code>{repository ? ` in ${repositoryName(repository)}` : ""}.
   </EmptyState>
 {/if}
 {#if pages.hasNextPage}

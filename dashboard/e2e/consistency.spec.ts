@@ -94,15 +94,13 @@ test("memory has no rows of its own in the rail; its kinds are the page's tabs",
   await expect(rail.getByRole("link", { name: "Viewing history", exact: true })).toBeVisible();
 });
 
-test("the overview links to every chat in words, with the count in its title line", async ({
-  page,
-}) => {
+test("Home lists individual chats without a count line", async ({ page }) => {
   await mockDashboard(page);
   await page.goto("/");
-  const all = page.getByRole("main").getByRole("link", { name: "All chats", exact: true });
-  await expect(all).toHaveAttribute("href", "#/search");
-  await expect(page.getByRole("main").getByText(/^\d+–\d+ of \d+$/)).toHaveCount(0);
-  await expect(page.getByText(/^2 chats from \d+ agents? on 2 machines\./)).toBeVisible();
+  const home = page.getByRole("region", { name: "Home", exact: true });
+  await expect(home.locator(".home-row")).toHaveCount(2);
+  await expect(home.getByText(/^\d+–\d+ of \d+$/)).toHaveCount(0);
+  await expect(home.getByText(/^2 chats from \d+ agents? on 2 machines\./)).toHaveCount(0);
 });
 
 test("on a phone the search filters fold behind one Filters button that counts them", async ({
@@ -148,29 +146,26 @@ test("filter chips name what they leave open the same way on every page", async 
   expect(await radius(find)).toBe(await radius(chip));
 });
 
-test("the overview greets the reader and its chat rows name the agent, machine and project", async ({
-  page,
-}) => {
+test("Home shows the agent, machine and project in the selected chat detail", async ({ page }) => {
   await mockDashboard(page);
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { level: 1, name: /^Good (morning|afternoon|evening)$/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Home", exact: true })).toBeVisible();
   const row = page
     .getByRole("main")
-    .getByRole("region", { name: "Recent chats" })
-    .getByRole("link", { name: /Tune the export queue/ });
-  // The agent's mark leads the row; where the chat ran is a line under its
-  // title, each name after the icon of its kind.
+    .getByRole("region", { name: "Home", exact: true })
+    .getByRole("button", { name: /Tune the export queue/ });
   await expect(row.locator(".mark svg")).toHaveCount(1);
-  for (const kind of ["agent", "machine", "project"])
-    await expect(row.locator(`.oc-m [data-place="${kind}"]`)).toHaveCount(1);
+  await row.click();
+  for (const kind of ["agent", "machine", "project"]) {
+    await expect(row.locator(`[data-place="${kind}"]`)).toHaveCount(0);
+    await expect(page.locator(`.home-detail [data-place="${kind}"]`)).toHaveCount(1);
+  }
 });
 
 test("memory follows the machine filter, which names this machine once", async ({ page }) => {
   const requests = await mockDashboard(page);
   await page.goto("/#/records?");
-  const switcher = page.locator("#top .vw-b");
+  const switcher = page.locator(".context-scope .vw-b");
   await switcher.click();
   const menu = page.getByRole("menu", { name: "Show history from" });
   await expect(menu.getByRole("menuitemradio")).toHaveText([

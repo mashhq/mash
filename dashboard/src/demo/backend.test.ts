@@ -25,7 +25,7 @@ function body<P extends ReadPath>(path: P, query = ""): Answer<P> {
   return JSON.parse(JSON.stringify(answer.body));
 }
 
-describe("the demo answers in the shapes mash dash sends", () => {
+describe("the demo answers in the dashboard response shapes", () => {
   it("routes analytical metadata through the typed read handlers", async () => {
     expect(body("/api/status").configuration.analytics).toEqual({ time_zone: "UTC" });
     // Your month counts in the demo's fixed home zone, whichever browser reads it.
@@ -47,7 +47,7 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       error: {
-        message: "Builder catalog discovery is available in an installed Mash instance.",
+        message: "Builder catalog discovery is available in an installed Ragabond instance.",
       },
     });
   });
@@ -188,7 +188,7 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(parseSearch(body("/api/search", "?q=zebra"), localMachine).hits).toEqual([]);
   });
 
-  it("explains that search by meaning needs an installed Mash", () => {
+  it("explains that search by meaning needs an installed Ragabond", () => {
     expect(get("/api/search?q=checkout&intent=related-discussion")).toMatchObject({
       status: 403,
       body: { error: { message: expect.stringContaining("Search by meaning") } },

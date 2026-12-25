@@ -82,7 +82,7 @@ const chosen = $derived(matching.find((entry) => entry.name === open));
 <div class="hd" style:align-items="flex-end">
   <div style:min-width="0">
     <h1 class="h1">Tools</h1>
-    <p class="meta" style:max-width="64ch" style:margin-top="4px">Which agents can reach Mash, and every tool they can call, with what it takes and what it returns. Run the read-only ones here and see exactly what comes back.</p>
+    <p class="meta" style:max-width="64ch" style:margin-top="4px">Which agents can reach Ragabond, and every tool they can call, with what it takes and what it returns. Run the read-only ones here and see exactly what comes back.</p>
   </div>
 </div>
 {#snippet reference()}

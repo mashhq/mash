@@ -211,7 +211,7 @@ test("offers server connection recovery when Insights is unavailable", async ({ 
   await page.goto("/#/insights?tab=overview");
   await expect(page.getByRole("heading", { name: "Insights is unavailable" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Check your Mash server connection" }),
+    page.getByRole("link", { name: "Check your Ragabond server connection" }),
   ).toHaveAttribute("href", "#/settings");
   await expect(page.getByText(/Mashlytics|Powered by/i)).toHaveCount(0);
 });

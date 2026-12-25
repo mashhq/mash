@@ -46,7 +46,7 @@ async function save() {
       ...(saved ? { id: saved.id, expected_revision: saved.revision } : {}),
     });
     const report = response.reports[0];
-    if (!report) throw new Error("Mash did not return the saved report.");
+    if (!report) throw new Error("Ragabond did not return the saved report.");
     onsave(report);
   } catch (failure) {
     error = failure instanceof Error ? failure.message : "Could not save this report.";

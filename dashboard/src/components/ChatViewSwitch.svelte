@@ -1,7 +1,4 @@
 <script lang="ts">
-import ChartBarHorizontalIcon from "phosphor-svelte/lib/ChartBarHorizontalIcon";
-import ChatTextIcon from "phosphor-svelte/lib/ChatTextIcon";
-import Icon from "$lib/components/Icon.svelte";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { navigate } from "../lib/navigation";
 import { chatHref, traceHref } from "../lib/route.svelte";
@@ -19,19 +16,42 @@ let {
   node: string;
   /** Where the transcript opens when the reader returns to it. */
   message?: string;
-  view: "chat" | "trace";
+  view: "chat" | "trace" | "memory";
 } = $props();
 </script>
 
 <ToggleGroup.Root
   type="single"
   aria-label="Chat view"
+  class="chat-view-tabs"
   value={view}
   onValueChange={(next) => {
     if (next === "trace") navigate(traceHref(id, node, message));
     else if (next === "chat") navigate(chatHref(id, node, message));
+    else if (next === "memory") navigate(chatHref(id, node, message) + "&view=memory");
   }}
 >
-  <ToggleGroup.Item value="chat" class="inline-flex items-center gap-1.5"><Icon icon={ChatTextIcon} size={15} state={view === "chat" ? "on" : "rest"} />Chat</ToggleGroup.Item>
-  <ToggleGroup.Item value="trace" class="inline-flex items-center gap-1.5"><Icon icon={ChartBarHorizontalIcon} size={15} state={view === "trace" ? "on" : "rest"} />Trace</ToggleGroup.Item>
+  <ToggleGroup.Item value="chat">Chat</ToggleGroup.Item>
+  <ToggleGroup.Item value="trace">Trace</ToggleGroup.Item>
+  <ToggleGroup.Item value="memory">Memory</ToggleGroup.Item>
 </ToggleGroup.Root>
+
+<style>
+  :global(.chat-view-tabs [role="radio"]) {
+    position: relative;
+    color: var(--text-muted);
+    font: var(--type-list);
+  }
+  :global(.chat-view-tabs [role="radio"][aria-checked="true"]) {
+    color: var(--text-strong);
+    font: var(--type-list-strong);
+    background: transparent;
+  }
+  :global(.chat-view-tabs [role="radio"][aria-checked="true"])::after {
+    content: "";
+    position: absolute;
+    inset: auto var(--space-8) 0;
+    height: 2px;
+    background: var(--brand-red);
+  }
+</style>

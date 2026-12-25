@@ -5,8 +5,8 @@ import ArrowElbowDownRightIcon from "phosphor-svelte/lib/ArrowElbowDownRightIcon
 import ArrowUpIcon from "phosphor-svelte/lib/ArrowUpIcon";
 import StopIcon from "phosphor-svelte/lib/StopIcon";
 import TrashIcon from "phosphor-svelte/lib/TrashIcon";
-import XIcon from "phosphor-svelte/lib/XIcon";
 import { tick } from "svelte";
+import { MediaQuery } from "svelte/reactivity";
 import Icon from "$lib/components/Icon.svelte";
 import { agentInfo, agents, paintMark } from "../lib/agents";
 import { asset } from "../lib/asset";
@@ -16,13 +16,12 @@ import { plainTitle } from "../lib/markdown";
 import { clipPassage, mashy, PASSAGE_QUESTIONS } from "../lib/mashy.svelte";
 import { catalogOptions } from "../lib/queries";
 import { router } from "../lib/route.svelte";
-import MashyButton from "./MashyButton.svelte";
 import MashyPassage from "./MashyPassage.svelte";
 import MashyProgress from "./MashyProgress.svelte";
 import MashyUnset from "./MashyUnset.svelte";
 import MessageBody from "./MessageBody.svelte";
 
-// Mashy is always shown, so people know it exists. Without a model to ask,
+// Bondito is always shown, so people know it exists. Without a model to ask,
 // it says so up front, with where to set one up, rather than offering
 // questions it cannot answer.
 const status = createQuery(() => assistantOptions);
@@ -59,6 +58,7 @@ let log = $state<HTMLElement>();
 let input = $state<HTMLTextAreaElement>();
 // Whether the reader is at the newest words. Scrolled up to read, they stay there.
 let following = $state(true);
+let bandVisible = $state(false);
 const empty = $derived(!mashy.turns.length && !mashy.busy && !mashy.note);
 
 // Keep the newest words in view while they arrive, for a reader who is there.
@@ -93,102 +93,29 @@ async function show(): Promise<void> {
 async function hide(): Promise<void> {
   mashy.toggle(false);
   await tick();
-  // Back to the circle in the corner (MashyButton.svelte).
-  document.getElementById("mashy-fab")?.focus();
-}
-async function open(): Promise<void> {
-  if (window.matchMedia(SHEET).matches && !sheetEntry()) history.pushState({ mashy: true }, "");
-  await show();
+  document.getElementById("bondito-toggle")?.focus();
 }
 async function close(): Promise<void> {
   // Leaving the sheet's own history entry closes it, in `popstate` below.
   if (sheetEntry()) history.back();
   else await hide();
 }
-// The window can be moved by its header, away from what it covers. Where it
-// was left is remembered for this browser; a double click puts it back.
-const PLACE = "mashy.place";
 // Safari's attribute for a multi-line field, which the element's types omit.
 const uncorrected: Record<string, string> = { autocorrect: "off" };
-let panel = $state<HTMLElement>();
-// A phone's keyboard shrinks what is visible without resizing the page, and
-// the browser scrolls a fixed sheet's top out of sight to show the field.
-// The sheet follows the visible part of the screen instead, so its top bar
-// stays at the top and the question box sits on the keyboard.
+const reducedMotion = new MediaQuery("(prefers-reduced-motion: reduce)");
 $effect(() => {
-  const sheet = panel;
-  const seen = window.visualViewport;
-  if (!sheet || !seen) return;
-  const follow = (): void => {
-    sheet.style.setProperty("--seen-top", `${seen.offsetTop}px`);
-    sheet.style.setProperty("--seen-height", `${seen.height}px`);
-  };
-  follow();
-  seen.addEventListener("resize", follow);
-  seen.addEventListener("scroll", follow);
-  return () => {
-    seen.removeEventListener("resize", follow);
-    seen.removeEventListener("scroll", follow);
-  };
-});
-let moved = $state(placed());
-let grip: { x: number; y: number; left: number; top: number } | undefined;
-function placed(): { x: number; y: number } {
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(PLACE) ?? "null");
-    if (saved && typeof saved === "object" && "x" in saved && "y" in saved) {
-      const { x, y } = saved;
-      if (typeof x === "number" && typeof y === "number") return { x, y };
-    }
-  } catch {
-    // Without storage the window starts in its corner.
+  const reduce = reducedMotion.current;
+  if (mashy.open) {
+    bandVisible = true;
+    following = true;
+    void tick().then(() => { if (mashy.open) input?.focus(); });
+  } else if (reduce) {
+    bandVisible = false;
   }
-  return { x: 0, y: 0 };
-}
-function place(x: number, y: number): void {
-  moved = { x, y };
-  try {
-    localStorage.setItem(PLACE, JSON.stringify(moved));
-  } catch {
-    // Not remembered, and nothing else depends on it.
-  }
-}
-// Keep the whole window on screen, whatever the offset or the window's size.
-function keepIn(): void {
-  if (!panel || window.matchMedia(SHEET).matches) return;
-  const box = panel.getBoundingClientRect();
-  const x = moved.x + Math.min(Math.max(8 - box.left, 0), window.innerWidth - 8 - box.right);
-  const y = moved.y + Math.min(Math.max(8 - box.top, 0), window.innerHeight - 8 - box.bottom);
-  if (x !== moved.x || y !== moved.y) moved = { x, y };
-}
-$effect(() => {
-  if (panel) keepIn();
 });
-function grab(event: PointerEvent): void {
-  if (event.button !== 0 || window.matchMedia(SHEET).matches) return;
-  if (!(event.target instanceof Element) || event.target.closest("button")) return;
-  if (!(event.currentTarget instanceof HTMLElement) || !panel) return;
-  const box = panel.getBoundingClientRect();
-  grip = {
-    x: event.clientX - moved.x,
-    y: event.clientY - moved.y,
-    left: box.left - moved.x,
-    top: box.top - moved.y,
-  };
-  event.currentTarget.setPointerCapture(event.pointerId);
-  event.preventDefault();
-}
-function drag(event: PointerEvent): void {
-  if (!grip || !panel) return;
-  const low = (edge: number, span: number, limit: number, wanted: number): number =>
-    Math.min(Math.max(wanted, 8 - edge), Math.max(8 - edge, limit - 8 - span - edge));
-  place(
-    low(grip.left, panel.offsetWidth, window.innerWidth, event.clientX - grip.x),
-    low(grip.top, panel.offsetHeight, window.innerHeight, event.clientY - grip.y),
-  );
-}
-function drop(): void {
-  grip = undefined;
+function settleBand(event: AnimationEvent): void {
+  if (event.target === event.currentTarget && event.animationName === "bondito-exit" && !mashy.open)
+    bandVisible = false;
 }
 async function submit(text: string): Promise<void> {
   if (!text.trim() || mashy.busy) return;
@@ -285,7 +212,7 @@ function dress(node: HTMLElement): void {
     quote.classList.add("mashy-quote");
     if (/—\s*You\b/.test(quote.textContent ?? "")) quote.classList.add("own");
   }
-  // A Mash command in the text can be copied.
+  // A Ragabond command in the text can be copied.
   for (const code of node.querySelectorAll<HTMLElement>("code")) {
     if (code.dataset.chip || code.closest("pre") || !/^mash\s/.test(code.textContent ?? ""))
       continue;
@@ -305,7 +232,7 @@ function dress(node: HTMLElement): void {
     code.after(copy);
   }
 }
-// Selecting text in a transcript offers to ask Mashy about it.
+// Selecting text in a transcript offers to ask Bondito about it.
 let picked = $state<{ text: string; left: number; top: number } | null>(null);
 function selected(): void {
   const selection = document.getSelection();
@@ -342,27 +269,23 @@ function followed(event: MouseEvent): void {
 
 <svelte:document onselectionchange={selected} />
 <svelte:window
-  onresize={keepIn}
   onpopstate={() => {
     if (sheetEntry() && window.matchMedia(SHEET).matches) void show();
     else if (mashy.open && window.matchMedia(SHEET).matches) void hide();
   }}
   onkeydown={(event) => {
-    // Escape closes Mashy when nothing else took it, such as an open find bar.
+    // Escape closes Bondito when nothing else took it, such as an open find bar.
     if (event.key !== "Escape" || !mashy.open || event.defaultPrevented) return;
     const focused = document.activeElement;
-    if (!focused || focused === document.body || focused.closest("#mashy, #mashy-fab")) void close();
+    if (!focused || focused === document.body || focused.closest("#mashy, #bondito-toggle")) void close();
   }}
 />
-{#if mashy.open}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <section id="mashy" class:fresh={empty} aria-label="Mashy" bind:this={panel} style:translate="{moved.x}px {moved.y}px" onclick={followed}>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <header title="Drag to move" onpointerdown={grab} onpointermove={drag} onpointerup={drop} onpointercancel={drop} ondblclick={(event) => { if (!(event.target instanceof Element) || !event.target.closest("button")) place(0, 0); }}>
-      {#if !(empty && unset)}<img src={asset("mashy.png")} alt="" />{/if}<!-- Unset, Mashy stands in the panel, so the header only names it. -->
-      <div><strong>Mashy</strong></div>
+  <section id="mashy" aria-label="Bondito" hidden={!bandVisible} inert={!mashy.open} class:closing={!mashy.open} onclick={followed}>
+    <header onanimationend={settleBand}>
+      <h2>Bondito</h2>
       {#if mashy.turns.length}<button type="button" aria-label="Start over" title="Start over" onclick={() => { mashy.clear(); input?.focus(); }}><Icon icon={TrashIcon} size={16} /></button>{/if}
-      <button type="button" aria-label="Close Mashy" title="Close" onclick={() => void close()}><Icon icon={XIcon} size={18} /></button>
+      <button type="button" aria-label="Close Bondito" title="Close" onclick={() => void close()}><span class="close-glyph" aria-hidden="true"></span></button>
     </header>
     <div class="mashy-log" bind:this={log} onscroll={scrolled} aria-live="polite" aria-busy={mashy.busy}>
       {#if questionChat}<span class="mashy-ctx"><i></i>About: {questionChat.title ?? `chat ${questionChat.id.slice(-8)}`}</span>{/if}
@@ -371,7 +294,7 @@ function followed(event: MouseEvent): void {
       {:else if empty}
         <div class="mashy-hello">
           <img src={asset("mashy.png")} alt="" />
-          <p>Hi, I’m Mashy. Ask me about anything in your past chats{openChat ? ", or about the chat you have open" : ""}.</p>
+          <p>Hi, I’m Bondito. Ask me about anything in your past chats{openChat ? ", or about the chat you have open" : ""}.</p>
           {#if !mashy.pendingPassage}<div class="mashy-sugg">
             {#each suggestions as suggestion (suggestion)}<button type="button" onclick={() => void submit(suggestion)}>{suggestion}</button>{/each}
           </div>{/if}
@@ -412,7 +335,7 @@ function followed(event: MouseEvent): void {
       <MashyPassage ask={(question) => void submit(question)} />
     </div>
     <form onsubmit={(event) => { event.preventDefault(); void submit(draft); }}>
-      <label class="sr-only" for="mashy-question">Ask Mashy about your past chats</label>
+      <label class="sr-only" for="mashy-question">Ask Bondito about your past chats</label>
       <textarea
         id="mashy-question"
         rows="1"
@@ -421,7 +344,7 @@ function followed(event: MouseEvent): void {
         spellcheck="false"
         {...uncorrected}
         disabled={unset}
-        placeholder={unset ? "Mashy isn’t set up yet" : mashy.busy ? "Mashy is answering…" : "Ask Mashy about your past chats"}
+        placeholder={mashy.busy ? "Bondito is answering…" : "Ask Bondito"}
         bind:this={input}
         bind:value={draft}
         oninput={resize}
@@ -439,10 +362,11 @@ function followed(event: MouseEvent): void {
       {/if}
     </form>
   </section>
-{/if}
 {#if picked}
   <button id="mashy-pick" type="button" style:left="{picked.left}px" style:top="{picked.top}px" onpointerdown={(event) => event.preventDefault()} onclick={() => void askAbout()}>
-    <img src={asset("mashy.png")} alt="" />Ask Mashy
+    <img src={asset("mashy.png")} alt="" />Ask Bondito
   </button>
 {/if}
-<MashyButton ontoggle={() => void (mashy.open ? close() : open())} />
+<style>
+  .close-glyph { width: 20px; height: 20px; background: currentColor; mask: url("../assets/ragabond/icons/sparkle.svg") center / contain no-repeat; }
+</style>

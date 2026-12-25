@@ -12,6 +12,7 @@ import GraphExplorer from "./components/GraphExplorer.svelte";
 import History from "./components/History.svelte";
 import Insights from "./components/Insights.svelte";
 import MachineExtras from "./components/MachineExtras.svelte";
+import MachineFilter from "./components/MachineFilter.svelte";
 import MachineIcon from "./components/MachineIcon.svelte";
 import Mashy from "./components/Mashy.svelte";
 import Missing from "./components/Missing.svelte";
@@ -29,18 +30,20 @@ import ServicesView from "./components/ServicesView.svelte";
 import Settings from "./components/Settings.svelte";
 import Setup from "./components/Setup.svelte";
 import SignIn from "./components/SignIn.svelte";
-import TopBar from "./components/TopBar.svelte";
+import TopSearch from "./components/TopSearch.svelte";
 import TranscriptView from "./components/TranscriptView.svelte";
 import Transfer from "./components/Transfer.svelte";
 import UpdateBanner from "./components/UpdateBanner.svelte";
 import { agentInfo, agents } from "./lib/agents";
 import { isAgent } from "./lib/api";
+import { FIND_EVENT } from "./lib/findField";
 import { appUpdate } from "./lib/appUpdate.svelte";
 import { connect, onChange, throttle } from "./lib/live";
 import { catalogOptions, stableRead } from "./lib/queries";
 import { router } from "./lib/route.svelte";
 import { check, gate, open } from "./lib/session.svelte";
 import { firstRunOptions, opensOnSetup } from "./lib/setup";
+import { shell } from "./lib/shell";
 
 const client = new QueryClient({ defaultOptions: { queries: stableRead } });
 // Nothing is read until the dashboard has said whether it wants a sign-in.
@@ -94,6 +97,9 @@ $effect(() => {
 // The desktop app says when a newer Mash exists; a browser has no app to ask.
 $effect(() => appUpdate.watch());
 const route = $derived(router.current);
+const memoryView = $derived(
+  route.page === "chat" && new URLSearchParams(location.hash.split("?")[1]).get("view") === "memory",
+);
 // A machine that has not been set up opens on setup, once per visit.
 $effect(() => {
   if (gate.value !== "open") return;
@@ -127,75 +133,49 @@ const narrow = $derived(
     route.page === "review" ||
     (route.page === "services" && new URLSearchParams(route.params).has("service")),
 );
-let railOpen = $state(false);
-$effect(() => {
-  void route;
-  railOpen = false;
-});
-// On a narrow screen the rail is a drawer over the page. While it is open it
-// holds the keyboard: focus moves into it, the page behind is inert, and Tab
-// cycles through the drawer. Closing it returns focus to the menu button,
-// unless the reader has already moved focus somewhere of their own.
-const drawerQuery =
-  typeof window === "undefined" ? undefined : window.matchMedia("(max-width: 800px)");
-$effect(() => {
-  if (!drawerQuery) return;
-  const widened = (): void => {
-    if (!drawerQuery.matches) railOpen = false;
-  };
-  drawerQuery.addEventListener("change", widened);
-  return () => drawerQuery.removeEventListener("change", widened);
-});
-let drawerWasOpen = false;
-$effect(() => {
-  if (railOpen) {
-    drawerWasOpen = true;
-    void tick().then(() => document.getElementById("xdrawer")?.focus());
-    return;
-  }
-  if (!drawerWasOpen) return;
-  drawerWasOpen = false;
-  const active = document.activeElement;
-  if (!active || active === document.body || document.getElementById("rail")?.contains(active))
-    document.getElementById("burger")?.focus();
-});
-function drawerStops(): HTMLElement[] {
-  const rail = document.getElementById("rail");
-  if (!rail) return [];
-  return [
-    ...rail.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    ),
-  ].filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
+let palette = $state<HTMLDialogElement>();
+let shown = $state(false);
+const modifier = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "") ? "⌘" : "Ctrl";
+async function showSearch(): Promise<void> {
+  const dialog = palette;
+  if (!dialog || dialog.open) return;
+  shown = true;
+  await tick();
+  if (dialog !== palette || dialog.open) return;
+  dialog.showModal();
+  const field = dialog.querySelector("input");
+  field?.focus();
+  field?.select();
 }
-function keepInDrawer(event: KeyboardEvent): void {
-  const stops = drawerStops();
-  const first = stops[0];
-  const last = stops.at(-1);
-  if (!first || !last) return;
-  const active = document.activeElement;
-  const inside = active instanceof HTMLElement && stops.includes(active);
-  if (!inside) first.focus();
-  else if (event.shiftKey && active === first) last.focus();
-  else if (!event.shiftKey && active === last) first.focus();
-  else return;
+function dismissSearch(): void {
+  palette?.close();
+}
+$effect(() => {
+  const closeOnNavigation = route;
+  if (closeOnNavigation) dismissSearch();
+});
+$effect(() => {
+  const listener = () => void showSearch();
+  addEventListener(FIND_EVENT, listener);
+  return () => removeEventListener(FIND_EVENT, listener);
+});
+function searchShortcut(event: KeyboardEvent): void {
+  if (
+    event.key.toLowerCase() !== "k" ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.altKey || event.shiftKey || !palette
+  ) return;
   event.preventDefault();
+  void showSearch();
 }
-// The skip link lands on the page's content, past the rail and the search bar.
+// The skip link lands on the page's content, past the rail.
 function skip(event: MouseEvent): void {
   event.preventDefault();
   document.getElementById("main")?.focus();
 }
 </script>
 
-<svelte:window
-  onkeydown={(event) => {
-    if (event.key === "Escape" && railOpen) {
-      railOpen = false;
-      document.getElementById("burger")?.focus();
-    } else if (event.key === "Tab" && railOpen) keepInDrawer(event);
-  }}
-/>
+<svelte:window onkeydown={searchShortcut} />
 {#if gate.value === "locked"}
   <SignIn done={signedIn} />
 {:else if gate.value === "open"}
@@ -209,12 +189,19 @@ function skip(event: MouseEvent): void {
   {:else}
   <a class="skip" href="#main" onclick={skip}>Skip to content</a>
   {#if appUpdate.offer}<UpdateBanner offer={appUpdate.offer} oninstall={() => void appUpdate.install()} onlater={() => void appUpdate.later()} />{/if}
-  <!-- The top bar runs across the screen; the rail and the page sit under it. -->
   <ContextMenu />
-  <TopBar {railOpen} toggleRail={() => (railOpen = !railOpen)} />
+  <dialog class="search-palette" aria-label="Search" bind:this={palette} onclick={(event) => {
+    if (event.target === event.currentTarget) dismissSearch();
+  }}>
+    {#if shown}<TopSearch {modifier} onsubmit={dismissSearch} />{/if}
+  </dialog>
   <div id="frame">
-  <Rail open={railOpen} close={() => (railOpen = false)} />
-  <div id="col" inert={railOpen}>
+  {#if shell !== "browser"}<div class="rail-drag" data-tauri-drag-region aria-hidden="true"></div>{/if}
+  <Rail />
+  <div id="col">
+    {#if route.page !== "overview" && route.page !== "search" && route.page !== "graph" && (route.page !== "chat" || route.trace)}
+      <div class="context-scope"><MachineFilter place="bar" /></div>
+    {/if}
     <main id="main" class:narrow={narrow} tabindex="-1">
       {#if searchParams !== null}
         <div class="stack" hidden={route.page !== "search"}>
@@ -278,16 +265,89 @@ function skip(event: MouseEvent): void {
         {#key JSON.stringify([route.kind, route.key, route.repository])}<ReferencePage kind={route.kind} referenceKey={route.key} repository={route.repository} />{/key}
       {:else if route.page === "chat"}
         {#if route.trace}<ChatTracePage id={route.id} node={route.node} messageId={route.message} />
-        {:else}<TranscriptView id={route.id} node={route.node} messageId={route.message} />{/if}
+        {:else}<TranscriptView id={route.id} node={route.node} messageId={route.message} {memoryView} />{/if}
       {:else}
         <Missing />
       {/if}
     </main>
   </div>
+  <div class="mashy-host"><Mashy /></div>
   </div>
-  <!-- The drawer's own button and Escape close it for keyboards and screen readers. -->
-  {#if railOpen}<div id="scrim" aria-hidden="true" onclick={() => (railOpen = false)}></div>{/if}
-  <div class="mashy-host" inert={railOpen}><Mashy /></div>
   {/if}
 </QueryClientProvider>
 {/if}
+
+
+<style>
+  #frame { position: relative; background: var(--bg-field); overflow: clip; }
+  .rail-drag { position: fixed; inset: 0 auto auto 0; width: var(--band-rail); height: var(--space-16); z-index: 1; }
+  .context-scope { width: var(--band-context); max-width: 100%; padding: var(--space-8) var(--space-16); }
+  #frame > #col { flex: 1 1 var(--band-context); }
+  .search-palette {
+    position: fixed;
+    inset: min(14dvh, 120px) 0 auto;
+    width: min(560px, calc(100vw - var(--space-32)));
+    max-width: none;
+    overflow: visible;
+    margin-inline: auto;
+    padding: var(--space-8);
+    border: 0;
+    border-radius: var(--radius-palette);
+    background: var(--bg-selected);
+    color: var(--text-body);
+    opacity: 0;
+    transition: opacity var(--motion-short) var(--ease-accelerate-out),
+      display var(--motion-short) allow-discrete, overlay var(--motion-short) allow-discrete;
+  }
+  .search-palette[open] {
+    opacity: 1;
+    animation: palette-enter var(--motion-medium) var(--ease-decelerate-in);
+  }
+  .search-palette::backdrop {
+    background: color-mix(in srgb, var(--bg-field) 64%, transparent);
+    opacity: 0;
+    transition: opacity var(--motion-short) var(--ease-accelerate-out),
+      display var(--motion-short) allow-discrete, overlay var(--motion-short) allow-discrete;
+  }
+  .search-palette[open]::backdrop {
+    opacity: 1;
+    animation: scrim-enter var(--motion-medium) var(--ease-decelerate-in);
+  }
+  .search-palette :global(.search) {
+    display: block;
+    width: 100%;
+  }
+  .search-palette :global(.drop) {
+    box-shadow: none;
+  }
+  .search-palette :global(.drop .opt:has(.mark)) {
+    position: relative;
+    height: 36px;
+    border-radius: var(--radius-control);
+    font: var(--type-list);
+  }
+  .search-palette :global(.drop .opt:has(.mark) small) {
+    display: none;
+  }
+  .search-palette :global(.drop:not(:has(.opt:focus)) .opt:has(.mark):first-of-type),
+  .search-palette :global(.drop .opt:has(.mark):focus-visible) {
+    background: var(--graph-divider);
+  }
+  .search-palette :global(.drop:not(:has(.opt:focus)) .opt:has(.mark):first-of-type)::before,
+  .search-palette :global(.drop .opt:has(.mark):focus-visible)::before {
+    content: "";
+    position: absolute;
+    inset: var(--space-8) auto auto 0;
+    width: 2px;
+    height: var(--space-20);
+    background: var(--brand-red);
+  }
+  @keyframes palette-enter { from { opacity: 0; transform: scale(0.98); } }
+  @keyframes scrim-enter { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .search-palette, .search-palette::backdrop { transition: none; }
+    .search-palette[open], .search-palette[open]::backdrop {
+      animation: scrim-enter var(--motion-short) var(--ease-decelerate-in);
+    }
+  }
+</style>

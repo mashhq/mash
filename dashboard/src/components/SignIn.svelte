@@ -27,11 +27,11 @@ async function submit(event: SubmitEvent): Promise<void> {
 </script>
 
 <main class="signin">
-  <header class="signin-top"><span class="brand"><img src={asset("mash-mark.svg")} alt="" /><span>mash<i class="pat" aria-hidden="true"></i></span></span></header>
+  <header class="signin-top"><span class="brand"><img src={asset("mash-mark.svg")} alt="" /><span>Ragabond<i class="pat" aria-hidden="true"></i></span></span></header>
   <div class="signin-col">
     <form onsubmit={submit}>
       <span class="signin-key" aria-hidden="true"><Icon icon={KeyIcon} size={20} /></span>
-      <h1 class="h1">Sign in to Mash</h1>
+      <h1 class="h1">Sign in to Ragabond</h1>
       <p class="signin-why">
         This dashboard can be reached from other devices, so it asks you to sign in. Enter a one-time code from the
         machine that runs it, or its access token.
@@ -56,7 +56,7 @@ async function submit(event: SubmitEvent): Promise<void> {
     </form>
     <section class="card signin-help" aria-label="No code yet?">
       <h2><Icon icon={TerminalWindowIcon} size={15} />No code yet?</h2>
-      <p>On the computer that runs Mash, ask for a new one. It works once, within ten minutes.</p>
+      <p>On the computer that runs Ragabond, ask for a new one. It works once, within ten minutes.</p>
       <CommandCopy text="mash dash remote --code" />
       <p>Or scan the QR code that <code class="i">mash dash remote --qr</code> shows there with a phone’s camera.</p>
     </section>
