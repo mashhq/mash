@@ -85,6 +85,28 @@ def test_message_tool_activity_uses_the_native_shape() -> None:
     }
 
 
+def test_tool_call_input_distinguishes_absent_from_explicit_null() -> None:
+    # The Rust ToolCall keeps a present JSON null input distinct from no
+    # input at all; the wire form must be able to say both.
+    absent = connector.ToolCallActivity(name="shell", call_id="c1")
+    assert "input" not in absent.wire()
+    explicit_null = connector.ToolCallActivity(
+        name="shell", call_id="c1", input=None, input_present=True
+    )
+    assert explicit_null.wire()["input"] is None
+    message = connector.Message(
+        id="m3",
+        role="assistant",
+        text="Tool: shell\nnull",
+        dialogue_text="",
+        tool_calls=[explicit_null],
+    )
+    (record,) = message.records()
+    assert record["tools"] == {
+        "tool_calls": [{"name": "shell", "call_id": "c1", "input": None}]
+    }
+
+
 def test_execution_invariants() -> None:
     # The SDK defers validation to the transport boundary, so the
     # invariants fire when a carrying message is serialised.

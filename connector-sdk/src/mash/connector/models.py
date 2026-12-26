@@ -116,6 +116,12 @@ class ToolCallActivity:
     name: str | None = None
     call_id: str | None = None
     input: JSON = None
+    # A provider can record an explicit JSON null input, which the Rust
+    # `ToolCall` keeps distinct from no input at all (its `opaque`
+    # deserialiser makes a present null `Some(Value::Null)`, serialised
+    # back out as `"input": null`). `input=None` alone cannot say that,
+    # so presence is carried separately.
+    input_present: bool = False
     execution: Execution | None = None
 
     def wire(self) -> dict[str, JSON]:
@@ -126,7 +132,7 @@ class ToolCallActivity:
             record["name"] = self.name
         if self.call_id is not None:
             record["call_id"] = self.call_id
-        if self.input is not None:
+        if self.input is not None or self.input_present:
             record["input"] = self.input
         return record
 
