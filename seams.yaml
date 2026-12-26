@@ -199,6 +199,7 @@ seams:
       - "crates/mash-ingest/src/prefix.rs"
       - "crates/mash-ingest/src/records.rs"
       - "crates/mash-ingest/src/records/**"
+      - "crates/mash-ingest/src/registry.rs"
       - "crates/mash-ingest/src/resume.rs"
       - "crates/mash-ingest/src/resume/**"
       - "crates/mash-ingest/src/revision.rs"

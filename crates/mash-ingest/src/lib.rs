@@ -35,9 +35,12 @@ pub mod messages;
 pub mod mirror;
 pub mod native;
 pub mod opencode;
+#[cfg(test)]
+mod parity_staging;
 pub mod parsers;
 pub mod prefix;
 pub mod records;
+pub mod registry;
 pub mod resume;
 pub mod revision;
 #[cfg(any(test, feature = "test-support"))]
@@ -48,8 +51,6 @@ pub mod start;
 pub mod subagent;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
-#[cfg(test)]
-mod parity_staging;
 pub mod tool_activity;
 pub mod turns;
 
@@ -81,18 +82,7 @@ impl Parser {
             #[cfg(any(test, feature = "test-support"))]
             Self::Custom(parse) => return parse(source),
         };
-        match provider {
-            Provider::ClaudeCode => parsers::parse_claude(&source.identity.path),
-            Provider::Codex if source.identity.session.is_some() => {
-                codex_store::parse(&source.identity)
-            }
-            Provider::Codex => parsers::parse_codex(&source.identity.path),
-            Provider::Opencode => opencode::parse(&source.identity),
-            Provider::Copilot => copilot::parse_source(source),
-            Provider::Cursor => cursor::parse(&source.identity),
-            Provider::Antigravity => antigravity::parse(&source.identity),
-            Provider::Custom => inbox::parse(&source.identity.path),
-        }
+        (crate::registry::for_provider(provider).parse)(source)
     }
 }
 

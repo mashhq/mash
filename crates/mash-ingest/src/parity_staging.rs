@@ -24,7 +24,7 @@
 use std::path::{Path, PathBuf};
 
 use rusqlite::Connection;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::antigravity::fixture as antigravity_fixture;
 use crate::test_support::{codex_store, copilot, copilot_chat, cursor, cursor_ide, opencode};
@@ -138,14 +138,24 @@ fn stage_opencode(stage: &Path, entries: &mut Vec<Value>) {
         )
         .unwrap();
     drop(connection);
-    entries.push(entry("opencode", "defect-tg007", "opencode-defect", "opencode"));
+    entries.push(entry(
+        "opencode",
+        "defect-tg007",
+        "opencode-defect",
+        "opencode",
+    ));
 }
 
 fn stage_antigravity(stage: &Path, entries: &mut Vec<Value>) {
     let root = stage.join("antigravity");
     std::fs::create_dir_all(&root).unwrap();
     antigravity_fixture::write(&root);
-    entries.push(entry("antigravity", "fixture", "antigravity", "antigravity"));
+    entries.push(entry(
+        "antigravity",
+        "fixture",
+        "antigravity",
+        "antigravity",
+    ));
 
     let root = stage.join("antigravity-fork");
     std::fs::create_dir_all(&root).unwrap();
@@ -197,8 +207,16 @@ fn stage_copilot_chat_layout(stage: &Path, name: &str, transcript: (&str, String
     drop(upstream);
     let chats = crate::copilot::chat::discovery::directory(&db).unwrap();
     std::fs::create_dir_all(&chats).unwrap();
-    std::fs::write(root.join("workspace.json"), r#"{"folder":"file:///work/cbioportal"}"#).unwrap();
-    std::fs::write(chats.join(format!("chat-session.{}", transcript.0)), transcript.1).unwrap();
+    std::fs::write(
+        root.join("workspace.json"),
+        r#"{"folder":"file:///work/cbioportal"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        chats.join(format!("chat-session.{}", transcript.0)),
+        transcript.1,
+    )
+    .unwrap();
 }
 
 fn stage_copilot_chat(stage: &Path, entries: &mut Vec<Value>) {
