@@ -83,7 +83,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   await guide
     .getByRole("link", { name: "it starts the service and finishes setup", exact: true })
     .click();
-  await expect(page).toHaveURL("/installation/#start-the-mash-service");
+  await expect(page).toHaveURL("/installation/#start-the-ragabond-service");
   await expect(guide.getByRole("heading", { name: "Set up in a terminal" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the Quick start", exact: true }).click();
   await expect(page).toHaveURL("/quick-start/#quick-start");
@@ -100,14 +100,14 @@ test("the quick start goes from setup to a first chat and links to package insta
   await guide
     .getByRole("link", { name: "starts the Ragabond service and finishes setup", exact: true })
     .click();
-  await expect(page).toHaveURL("/installation/#start-the-mash-service");
+  await expect(page).toHaveURL("/installation/#start-the-ragabond-service");
   await expect(guide.getByRole("link", { name: "Run the Ragabond service" })).toBeVisible();
   await guide.locator('a[href="#set-up-in-your-browser"]').first().click();
   await expect(page).toHaveURL("/installation/#set-up-in-your-browser");
   await expect(guide.getByRole("heading", { name: "Set up in your browser" })).toBeVisible();
   await expect(guide.locator("pre").filter({ hasText: /^mash dash$/ })).toBeVisible();
   await guide.getByRole("link", { name: "See the dashboard setup steps" }).click();
-  await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
+  await expect(page).toHaveURL("/dashboard/#set-up-ragabond-from-the-dashboard");
   await expect(
     guide.getByRole("heading", { name: "Set up Ragabond from the dashboard" }),
   ).toBeVisible();
@@ -181,7 +181,7 @@ test("an archive download leads from verification to browser setup", async ({ pa
   await expect(guide.locator("pre").filter({ hasText: "./mash dash" })).toBeVisible();
   await expect(guide.locator("pre").filter({ hasText: ".\\mash.exe dash" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the browser setup steps" }).click();
-  await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
+  await expect(page).toHaveURL("/dashboard/#set-up-ragabond-from-the-dashboard");
   await expect(guide.getByText("no agents", { exact: true })).toBeVisible();
 });
 
