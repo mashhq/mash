@@ -47,6 +47,7 @@ from mash.connector.foundation import (
 from mash.connectors import dialogue
 from mash.connectors.common import (
     Dependency,
+    FingerprintMemo,
     Located,
     WireStamp,
     discover_from,
@@ -60,10 +61,12 @@ from mash.connectors.registry import register
 from .codex_store_fields import (
     _content_token,
     _invalid,
+    _Meta,
     _metadata,
     _parse_json,
     _req_dict,
     _req_str,
+    _Stored,
     _stored,
 )
 from .codex_store_normalize import (
@@ -102,22 +105,17 @@ def _accept(path: Path, explicit: bool) -> bool:
     return path.name == "thread_history_1.sqlite"
 
 
+_STORE_FACTS: FingerprintMemo[tuple[list[tuple[str, _Stored]], dict[str, _Meta]]] = (
+    FingerprintMemo()
+)
+
+
 def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
     for item in walk_roots(roots, _accept):
         if isinstance(item, SourceProblem):
             yield item
             continue
         state_file = _state_path(item)
-        history = sqlite_read_only(item)
-        try:
-            state = sqlite_read_only(state_file)
-            try:
-                threads = _stored(history, None)
-                metas = {tid: _metadata(state, tid) for tid, _ in threads}
-            finally:
-                state.close()
-        finally:
-            history.close()
         base = stamp_session_store(item)
         folded = fold_dependencies(
             base,
@@ -126,6 +124,21 @@ def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
                 Dependency(path=Path(f"{state_file}-wal"), optional=True),
             ),
         )
+        fact = _STORE_FACTS.get(item, folded)
+        if fact is None:
+            history = sqlite_read_only(item)
+            try:
+                state = sqlite_read_only(state_file)
+                try:
+                    threads = _stored(history, None)
+                    metas = {tid: _metadata(state, tid) for tid, _ in threads}
+                finally:
+                    state.close()
+            finally:
+                history.close()
+            fact = (threads, metas)
+            _STORE_FACTS.put(item, folded, fact)
+        threads, metas = fact
         for thread_id, stored in threads:
             if not thread_id:
                 raise _invalid("empty thread identity")

@@ -45,6 +45,7 @@ from mash.connector.foundation import (
 from mash.connectors import dialogue
 from mash.connectors.common import (
     Dependency,
+    FingerprintMemo,
     Located,
     discover_from,
     fold_dependencies,
@@ -247,22 +248,58 @@ def _accept(path: Path, explicit: bool) -> bool:
     return explicit and path.suffix.lower() in (".db", ".sqlite")
 
 
+class _StoreFact:
+    """One store's enumeration facts: its layout and session identities."""
+
+    def __init__(
+        self, layout: str, session: str | None, sessions: tuple[str, ...]
+    ) -> None:
+        self.layout = layout
+        self.session = session
+        self.sessions = sessions
+
+
+_STORE_FACTS: FingerprintMemo[_StoreFact] = FingerprintMemo()
+
+
+def _classify(item: Path) -> _StoreFact:
+    layout = _format(item)
+    if layout == "workspace":
+        return _StoreFact(layout, None, ())
+    if layout == "agent":
+        store = _AgentStore(item)
+        try:
+            return _StoreFact(layout, store.metadata()["agent_id"], ())
+        finally:
+            store.close()
+    if layout == "grok":
+        store = _GrokStore(item)
+        try:
+            return _StoreFact(layout, store.manifest()["session_id"], ())
+        finally:
+            store.close()
+    store = _IdeStore(item)
+    try:
+        return _StoreFact(layout, None, tuple(store.sessions()))
+    finally:
+        store.close()
+
+
 def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
     for item in walk_roots(roots, _accept):
         if isinstance(item, SourceProblem):
             yield item
             continue
-        layout = _format(item)
-        if layout == "workspace":
-            continue
         stamp = stamp_session_store(item)
-        if layout == "agent":
-            store = _AgentStore(item)
-            try:
-                metadata = store.metadata()
-            finally:
-                store.close()
-            session = metadata["agent_id"]
+        fact = _STORE_FACTS.get(item, stamp)
+        if fact is None:
+            fact = _classify(item)
+            _STORE_FACTS.put(item, stamp, fact)
+        if fact.layout == "workspace":
+            continue
+        if fact.layout == "agent":
+            session = fact.session
+            assert session is not None
             yield Located(
                 source=stamp.source(connector_source_key(item, session)),
                 path=item,
@@ -270,13 +307,9 @@ def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
                 stamp=stamp,
                 extra={"format": "agent"},
             )
-        elif layout == "grok":
-            store = _GrokStore(item)
-            try:
-                manifest = store.manifest()
-            finally:
-                store.close()
-            session = manifest["session_id"]
+        elif fact.layout == "grok":
+            session = fact.session
+            assert session is not None
             folded = fold_dependencies(
                 stamp,
                 (Dependency(path=item.with_name("meta.json"), optional=True),),
@@ -289,12 +322,7 @@ def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
                 extra={"format": "grok"},
             )
         else:
-            store = _IdeStore(item)
-            try:
-                sessions = store.sessions()
-            finally:
-                store.close()
-            for found in sessions:
+            for found in fact.sessions:
                 session = f"ide:{found}"
                 yield Located(
                     source=stamp.source(connector_source_key(item, session)),

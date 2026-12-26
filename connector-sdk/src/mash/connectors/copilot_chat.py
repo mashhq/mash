@@ -39,6 +39,7 @@ from mash.connector.foundation import (
 from mash.connectors.common import (
     MAX_RECORD_BYTES,
     Dependency,
+    FingerprintMemo,
     Located,
     discover_from,
     fold_dependencies,
@@ -207,11 +208,17 @@ def _accept(path: Path, explicit: bool) -> bool:
     return path.name == "state.vscdb"
 
 
+_CATALOG_FACTS: FingerprintMemo[dict[str, _Entry]] = FingerprintMemo()
+
+
 def _enumerate_store(path: Path) -> Iterator[Located]:
-    entries = _catalog(path)
-    if entries is None:
-        return
     base = stamp_session_store(path)
+    entries = _CATALOG_FACTS.get(path, base)
+    if entries is None:
+        entries = _catalog(path)
+        if entries is None:
+            return
+        _CATALOG_FACTS.put(path, base, entries)
     for session_id in sorted(entries):
         entry = entries[session_id]
         if entry.is_external or entry.is_empty:
