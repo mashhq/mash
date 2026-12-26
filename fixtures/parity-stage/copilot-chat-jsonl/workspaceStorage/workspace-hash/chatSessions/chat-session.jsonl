@@ -1,0 +1,12 @@
+{"kind":0,"v":{"creationDate":50,"hasPendingEdits":false,"initialLocation":"panel","inputState":{"attachments":[],"inputText":"","mode":{"id":"agent"},"selections":[]},"pendingRequests":[],"requests":[],"responderUsername":"","sessionId":"chat-session","version":3}}
+{"k":["inputState","inputText"],"kind":1,"v":"privateunsentdraft"}
+{"k":["requests"],"kind":2,"v":[{"agent":{"description":"","disambiguation":[],"extensionDisplayName":"GitHub Copilot Chat","extensionId":{"_lower":"github.copilot-chat","value":"GitHub.copilot-chat"},"extensionPublisherId":"GitHub","extensionVersion":"0.40.0"},"codeCitations":[],"contentReferences":[],"message":{"parts":[{"editorRange":{},"kind":"text","range":{"endExclusive":1,"start":0},"text":"Fix the cBioPortal importer"}],"text":"Fix the cBioPortal importer"},"modeInfo":{"kind":"agent"},"modelId":"copilot/auto","modelState":{"value":0},"requestId":"request-1","response":[],"responseId":"response-request-1","timeSpentWaiting":0,"timestamp":100,"variableData":{"variables":[]}}]}
+{"k":["inputState","inputText"],"kind":1,"v":""}
+{"k":["requests",0,"response"],"kind":2,"v":[{"kind":"thinking","value":"privatereasoning"}]}
+{"i":1,"k":["requests",0,"response"],"kind":2,"v":[{"invocationMessage":{"isTrusted":false,"supportAlertSyntax":false,"supportHtml":false,"supportThemeIcons":false,"value":"Reading lock.go"},"isComplete":true,"kind":"toolInvocationSerialized","toolCallId":"call-1","toolId":"copilot_readFile"}]}
+{"i":2,"k":["requests",0,"response"],"kind":2,"v":[{"supportHtml":false,"supportThemeIcons":false,"value":"Validate mutation metadata before importing."}]}
+{"k":["requests",0,"result"],"kind":1,"v":{"details":"Auto","metadata":{},"timings":{"totalElapsed":10}}}
+{"k":["requests",0,"modelState"],"kind":1,"v":{"completedAt":600,"value":1}}
+{"k":["requests",0,"completionTokens"],"kind":1,"v":12}
+{"k":["requests",0,"followups"],"kind":1,"v":[]}
+{"k":["responderUsername"],"kind":1,"v":"GitHub Copilot"}
