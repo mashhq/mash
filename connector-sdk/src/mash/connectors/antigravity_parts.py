@@ -76,16 +76,37 @@ class _Metadata:
         self.subagent = _message(fields, 8) is not None
 
 
+_MAX_MODEL_BYTES = 4096
+
+
+def _observed_name(value: str | None) -> str | None:
+    """Blank, synthetic, overlong and control names are not observed models."""
+
+    if (
+        value is None
+        or not value.strip()
+        or len(value.encode()) > _MAX_MODEL_BYTES
+        or value == "<synthetic>"
+        or any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)
+    ):
+        return None
+    return value
+
+
 def _model(metadata: _StepMetadata | None) -> tuple[str | None, str | None]:
-    """metadata.rs: (observed, requested) model attribution."""
+    """metadata.rs: (observed, requested) model attribution.
+
+    A recorded ``<synthetic>`` name is not an observed model. It falls
+    through to the other recorded name, then to the generator enum, the
+    same way ``ModelAttribution::observed`` rejects it before
+    ``enum_id("model", generator_model)``.
+    """
 
     if metadata is None:
         return None, None
-    observed: str | None = None
-    if metadata.chat_model_name:
-        observed = metadata.chat_model_name
-    elif metadata.model_name:
-        observed = metadata.model_name
+    observed = _observed_name(metadata.chat_model_name) or _observed_name(
+        metadata.model_name
+    )
     if observed is None and metadata.generator_model > 0:
         observed = f"antigravity:model:{metadata.generator_model}"
     requested: str | None = None

@@ -100,7 +100,12 @@ def _entries(message: _NativeMessage) -> list[_Entry]:
                 prose_canonical.append(part.text)
                 prose_projection.append(part.text)
             elif part.kind == "file":
-                context(f"File: {part.filename or 'attachment'}")
+                # ``Option::unwrap_or``: only a missing filename becomes
+                # "attachment". An explicit "" stays empty, so the line is
+                # "File: \n" (an 8-byte Rust string) rather than
+                # "File: attachment\n" (32 bytes).
+                filename = "attachment" if part.filename is None else part.filename
+                context(f"File: {filename}")
             elif part.kind == "image":
                 context("Image attachment")
             elif part.kind == "unknown":

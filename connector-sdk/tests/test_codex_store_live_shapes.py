@@ -12,10 +12,15 @@ not to be rejected more gracefully.
 
 from __future__ import annotations
 
+import base64
 import sys
 
 import pytest
 
+from mash.connector import Message
+from mash.connector.codec import encode
+from mash.connector.connector import MAX_FRAME
+from mash.connectors.codex_store_normalize import _normalize_item
 from parity.driver import run_reader
 from parity.live_shapes import (
     BIG_DIFF_BYTES,
@@ -93,3 +98,44 @@ def test_thread_past_the_old_serve_cap_is_complete(live_run) -> None:
     read = live_run[THREAD_MANY_100K]
     assert read.outcome == "complete"
     assert len(read.rows) == EXPECTED_MESSAGES[THREAD_MANY_100K]
+
+
+def test_six_max_data_urls_fill_the_export_frame_like_rust() -> None:
+    """Six attachments at the 4 MiB cap overflow one connector frame.
+
+    ``attachments::url`` keeps a ``data:`` payload as ``Source::Base64``.
+    Base64 of exactly 4 MiB is 5,592,408 bytes, and six of those sum to
+    33,554,448, past ``MAX_FRAME`` (32 MiB), before the JSON envelope.
+    The Rust ``Messages`` event serialises those sources in the same
+    frame its text-byte batcher does not account for, so the export
+    does not fit. Markers stay ``[Image]``; the bytes travel as
+    attachments. Omitting them under-counts the frame.
+    """
+
+    raw = b"a" * (4 * 1024 * 1024)
+    payload = base64.b64encode(raw).decode()
+    assert len(payload) == 5_592_408
+    url = f"data:image/png;base64,{payload}"
+    text = _normalize_item(
+        {
+            "id": "images",
+            "type": "userMessage",
+            "content": [{"type": "image", "url": url} for _ in range(6)],
+        }
+    )
+    assert text is not None
+    assert text.canonical == "\n".join(["[Image]"] * 6)
+    assert len(text.exported) == 6
+    assert all(
+        item.kind == "base64" and item.data is not None for item in text.exported
+    )
+    encoded = encode(
+        Message(
+            id="images",
+            role="user",
+            text=text.canonical,
+            dialogue_text="",
+            attachments=list(text.exported),
+        ).records()[0]
+    )
+    assert len(encoded) > MAX_FRAME

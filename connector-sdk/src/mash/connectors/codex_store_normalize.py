@@ -6,12 +6,15 @@ the names it uses from here.
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any, cast
 
 from mash.connector import (
+    Attachment,
     Execution,
+    InvalidChat,
     Role,
     ToolCallActivity,
     ToolResultActivity,
@@ -63,8 +66,38 @@ class _Text:
         self.dialogue = dialogue
         self.role = role
         self.attachments = 0
+        # Inline sources the connector frame serialises with the message.
+        # Local files stay out of this list: reading them is native
+        # materialisation, which this reader does not do.
+        self.exported: list[Attachment] = []
         self.call: ToolCallActivity | None = None
         self.result: ToolResultActivity | None = None
+
+
+def _export_url(name: str, url: str) -> Attachment:
+    """``attachments::url`` for the kinds the SDK can put on a message.
+
+    A ``data:`` payload is a ``Base64`` source. Its base64 rides in the
+    connector frame, so six attachments at the 4 MiB cap (each base64
+    length 5,592,408) sum past the 32 MiB frame the same way the Rust
+    ``Messages`` event does. Anything the SDK cannot embed is external
+    metadata, matching a non-data URL.
+    """
+
+    prefix = "data:"
+    marker = ";base64,"
+    if url.startswith(prefix) and marker in url:
+        media_type, _, data = url[len(prefix) :].partition(marker)
+        try:
+            decoded = base64.b64decode(data, validate=True)
+            return Attachment.embedded(
+                name=name,
+                media_type=media_type or "application/octet-stream",
+                data=decoded,
+            )
+        except (InvalidChat, ValueError):
+            pass
+    return Attachment.external(name=name, media_type="application/octet-stream")
 
 
 def _provider_execution(status: str | None, duration: int | None) -> Execution | None:
@@ -153,15 +186,27 @@ def _user_text(text: _Text, content: Any) -> None:
             canonical.append(record["text"])
             dialogue.append(record["text"])
         elif kind == "image":
-            if record.get("url") is None and record.get("fileId") is None:
+            url = record.get("url")
+            file_id = record.get("fileId")
+            if url is None and file_id is None:
                 raise _invalid("image input has no URL or file identity")
             text.attachments += 1
+            if isinstance(url, str):
+                text.exported.append(_export_url("image", url))
+            elif isinstance(file_id, str):
+                text.exported.append(
+                    Attachment.external(
+                        name=f"image {file_id}",
+                        media_type="application/octet-stream",
+                    )
+                )
             canonical.append("[Image]")
         elif kind == "localImage":
             text.attachments += 1
             canonical.append(f"[Image: {record['path']}]")
         elif kind == "audio":
             text.attachments += 1
+            text.exported.append(_export_url("audio", record["url"]))
             canonical.append("[Audio]")
         elif kind == "localAudio":
             text.attachments += 1

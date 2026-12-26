@@ -12,10 +12,11 @@ items read as dialogue, tool items keep their canonical envelope as
 context with the call recorded as activity, and realtime items read as
 their transcript segments.
 
-Named approximations: attachments are counted against the Rust limit
-but not materialised (the parity record does not compare attachment
-lists, and the markers are part of the message content, as the Rust
-reader renders them); a realtime transcript role outside the SDK's five
+Named approximations: local-file attachments are counted against the
+Rust limit but not materialised (native file bytes are a separate
+retention path). Inline ``data:`` payloads are exported as base64
+attachments, as ``attachments::url`` puts them on the message the
+connector frame serialises; a realtime transcript role outside the SDK's five
 literals (Rust `Role::Other`) fails the read; rollout (`.jsonl`) sources
 under the same roots belong to the rollouts connector and are not
 emitted here.
@@ -286,6 +287,7 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
                 text=text.canonical,
                 dialogue_text=dialogue.visible(text.role, text.dialogue),
                 at=created,
+                attachments=list(text.exported),
                 tool_calls=[call] if call is not None else [],
                 tool_results=[text.result] if text.result is not None else [],
             )
