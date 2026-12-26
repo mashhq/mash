@@ -75,6 +75,7 @@ from .codex_store_normalize import (
     _normalize_realtime,
     _state_path,
 )
+from .enrichment import enrich
 
 PROVIDER = "codex"
 MAX_ITEM_BYTES = 64 * 1024 * 1024
@@ -297,6 +298,27 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         started_at=meta.created,
         updated_at=meta.updated,
         messages=messages,
+        title_origin=(
+            {"kind": "source-metadata", "field": "threads.title"}
+            if meta.title
+            else None
+        ),
+        timestamp_origins={
+            "created_at": {
+                "kind": "source-metadata",
+                "field": "threads.created_at_ms"
+                if meta.created_ms
+                else "threads.created_at",
+                "rule_version": 1,
+            },
+            "updated_at": {
+                "kind": "source-metadata",
+                "field": "threads.updated_at_ms"
+                if meta.updated_ms
+                else "threads.updated_at",
+                "rule_version": 1,
+            },
+        },
     )
     return chat, ReadDiagnostics()
 
@@ -308,7 +330,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "codex"), read_batch=True, read_current=True)
 
 
 register(

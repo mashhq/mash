@@ -59,6 +59,7 @@ from .codex_extract import (
     _Extractor,
     _Record,
 )
+from .enrichment import enrich
 
 PROVIDER = "codex"
 
@@ -91,7 +92,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "codex"), read_batch=True, read_current=True)
 
 
 # ---------------------------------------------------------------------------

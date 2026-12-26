@@ -403,7 +403,7 @@ jobs:
           version: v0.16.0
       - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
         with:
-          tool: nextest
+          tool: nextest,uv@0.12.1
           fallback: none
       - name: Build CLI and service for acceptance tests
         run: |

@@ -108,6 +108,8 @@ def _chat_record(chat: dict, rows: list[dict]) -> Record:
         "created_at": chat.get("created_at"),
         "updated_at": chat.get("updated_at"),
         "origin": chat.get("origin"),
+        "enrichment": chat.get("enrichment"),
+        "lineage": chat.get("lineage"),
         "counts": {
             "n_messages": len(messages),
             "n_dialogue": dialogue_messages,

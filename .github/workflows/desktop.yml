@@ -144,6 +144,10 @@ jobs:
         env:
           MASH_REQUIRE_DASHBOARD: 1
         run: MASH_BUILD_REVISION=$(git rev-parse HEAD) cargo build --release --locked --bin mash --bin mash-agent-connector
+      - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
+        with:
+          tool: uv@0.12.1
+          fallback: none
       - name: Place the engine beside the app
         run: |
           suffix=""
