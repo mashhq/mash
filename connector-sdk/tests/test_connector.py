@@ -60,7 +60,12 @@ def test_source_and_messages_travel_over_the_pipe_in_order():
     handshake, configured, discovered, scan, metadata, messages, finished = events(
         output
     )
-    assert handshake == {"type": "hello", "version": 1, "watch": False}
+    assert handshake == {
+        "type": "hello",
+        "version": 1,
+        "watch": False,
+        "watch_push": True,
+    }
     assert configured == {"type": "configured"}
     assert discovered == {
         "type": "source",
@@ -288,6 +293,7 @@ def test_batch_reads_run_in_order_with_per_read_isolation():
         "version": 1,
         "watch": False,
         "read_batch": True,
+        "watch_push": True,
     }
     finished = [
         reply for reply in replies if reply["type"] in ("read_finished", "failed")
