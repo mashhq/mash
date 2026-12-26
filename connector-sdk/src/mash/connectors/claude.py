@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from mash.connector import (
+    JSON,
     Chat,
     Message,
     ReadDiagnostics,
@@ -79,6 +80,7 @@ from .claude_records import (
     _Record,
     _repository_origin,
 )
+from .enrichment import enrich
 
 PROVIDER = "claude-code"
 
@@ -218,10 +220,12 @@ class _Fold:
                 raise _HardError(str(error)) from None
             return None, self._diagnostics()
         messages: list[Message | ToolCall | ToolResult] = []
+        lineage: dict[str, JSON] = {}
         created_at: int | None = None
         updated_at: int | None = None
         title: str | None = None
         for message, context_parent in emitted:
+            lineage[message.native_id] = context_parent
             if message.created_at is not None:
                 created_at = (
                     message.created_at
@@ -264,6 +268,7 @@ class _Fold:
             started_at=created_at,
             updated_at=updated_at,
             messages=messages,
+            lineage=lineage,
         )
         return chat, self._diagnostics()
 
@@ -324,7 +329,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "claude-code"), read_batch=True, read_current=True)
 
 
 register(

@@ -49,6 +49,7 @@ from mash.connectors.common import (
 )
 from mash.connectors.registry import register
 
+from .enrichment import enrich
 from .opencode_pieces import (
     _Budget,
     _invalid,
@@ -126,7 +127,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "opencode"), read_batch=True, read_current=True)
 
 
 # ---------------------------------------------------------------------------

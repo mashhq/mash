@@ -98,9 +98,13 @@ def _read_chat(
         return
     try:
         if chat is not None:
+            metadata = chat.metadata()
+            metadata["lineage"] = chat.lineage if chat.lineage is not None else {}
+            if chat.enrichment is not None:
+                metadata["enrichment"] = chat.enrichment
             _send(
                 writer,
-                {"type": "chat", "request_id": request_id, "chat": chat.metadata()},
+                {"type": "chat", "request_id": request_id, "chat": metadata},
             )
             prefix = (
                 encode({"type": "messages", "request_id": request_id})[:-1]

@@ -126,6 +126,17 @@ class Chat(ChatInfo):
     """
 
     messages: list[Message | ToolCall | ToolResult] = field(default_factory=list)
+    # Internal provenance state, not chat metadata: the serve loop emits
+    # ``enrichment`` beside the metadata, and the two origin fields are a
+    # reader's adapter selections (codex-store) that the enrichment
+    # capture validates and folds into the evidence.
+    enrichment: dict[str, JSON] | None = None
+    title_origin: dict[str, JSON] | None = None
+    timestamp_origins: dict[str, JSON] | None = None
+    # Claude ancestry (message id -> retained parent id), computed by
+    # the claude reader's reconciliation; the serve loop emits it as
+    # the chat's ``lineage``, empty for every other provider.
+    lineage: dict[str, JSON] | None = None
 
     def add(self, message: Message | ToolCall | ToolResult) -> None:
         """Add dialogue or tool activity in the source's stable order."""
