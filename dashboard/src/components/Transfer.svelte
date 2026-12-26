@@ -144,7 +144,8 @@ const formats = [
     name: "Ragabond archive",
     icon: ArchiveIcon,
     tint: "var(--hue-export-archive)",
-    about: "A full backup of one machine, the only kind Ragabond can restore. Made on that machine.",
+    about:
+      "A full backup of one machine, the only kind Ragabond can restore. Made on that machine.",
   },
 ] as const satisfies readonly { value: Format; [key: string]: unknown }[];
 

@@ -174,15 +174,19 @@ for (const width of [1440, 390]) {
       await expect(list.getByText(parent.title)).toBeVisible();
       await expect(list.getByText(windows.subagent.label)).toHaveCount(0);
       // A subagent whose parent is not here stays a row of its own.
-      await expect(list.getByRole("link", { name: /Popper/ })).toHaveAttribute("href", /#\/chat\/codex-child\?/);
+      await expect(list.getByRole("link", { name: /Popper/ })).toHaveAttribute(
+        "href",
+        /#\/chat\/codex-child\?/,
+      );
       // A title that reads like a brief is no evidence.
       await expect(list.getByText(plain.title)).toBeVisible();
       await expect(list.locator("[data-row]")).toHaveCount(3);
       await shoot(page, "list-folded");
       await page.goto("/#/search?subagents=shown");
       await expect(list.getByText(windows.subagent.label)).toBeVisible();
-      await expect(list.locator(".chatrow").filter({ hasText: windows.subagent.label }))
-        .toHaveAttribute("href", /#\/chat\/agent-windows\?/);
+      await expect(
+        list.locator(".chatrow").filter({ hasText: windows.subagent.label }),
+      ).toHaveAttribute("href", /#\/chat\/agent-windows\?/);
       await expect(list.locator("[data-row]")).toHaveCount(5);
     });
 
@@ -296,7 +300,9 @@ test("a session copied over SSH is listed once, from the machine it ran on", asy
   const rows = list.locator(".chatrow").filter({ hasText: original.title });
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveAttribute("href", /[?&]node=xenia(?:&|$)/);
-  await expect(list.locator(".chatrow").filter({ hasText: lone.title }))
-    .toHaveAttribute("href", /#\/chat\/lone-copy\?/);
+  await expect(list.locator(".chatrow").filter({ hasText: lone.title })).toHaveAttribute(
+    "href",
+    /#\/chat\/lone-copy\?/,
+  );
   await expect(list.locator("[data-row]")).toHaveCount(2);
 });

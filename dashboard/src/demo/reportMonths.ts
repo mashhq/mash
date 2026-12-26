@@ -107,7 +107,8 @@ export function monthReportDemo(path: string, request: Record<string, unknown>, 
       status: 400,
       body: {
         error: {
-          message: "The demo has no model service. Generate reports in your own Ragabond installation.",
+          message:
+            "The demo has no model service. Generate reports in your own Ragabond installation.",
         },
       },
     };

@@ -224,9 +224,7 @@ test("without the service's annotation no Summarize is offered", async ({ page }
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
 });
 
-test("search opens the matched message from a compact row with chapter data", async ({
-  page,
-}) => {
+test("search opens the matched message from a compact row with chapter data", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const match = (id: string, chapter?: object) => ({
     chat_id: id,
@@ -259,14 +257,19 @@ test("search opens the matched message from a compact row with chapter data", as
         query,
         unit: "chats",
         results: [
-          named ? match("named", { ...second, title: "Moving the mobile app" }) : match("long", second),
+          named
+            ? match("named", { ...second, title: "Moving the mobile app" })
+            : match("long", second),
           match("short"),
         ],
         next_offset: null,
       },
     });
   });
-  for (const [query, chat] of [["tokens", "long"], ["mobile", "named"]] as const) {
+  for (const [query, chat] of [
+    ["tokens", "long"],
+    ["mobile", "named"],
+  ] as const) {
     await page.goto(`/#/search?q=${query}`);
     const list = page.getByRole("region", { name: "Chats" });
     const long = list.getByRole("link", { name: new RegExp(`${chat} fixture chat`) });
