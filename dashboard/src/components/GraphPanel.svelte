@@ -5,13 +5,7 @@ import QuotesIcon from "phosphor-svelte/lib/QuotesIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { isAgent } from "../lib/agents";
-import {
-  evidenceHref,
-  type GraphNode,
-  nodeHref,
-  nodeLine,
-  nodeTitle,
-} from "../lib/graph";
+import { evidenceHref, type GraphNode, nodeHref, nodeLine, nodeTitle } from "../lib/graph";
 import { graphIcons } from "../lib/graphIcons";
 import { linkGroups, type Shown } from "../lib/graphShown";
 import AgentMark from "./AgentMark.svelte";

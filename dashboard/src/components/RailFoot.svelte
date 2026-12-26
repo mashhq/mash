@@ -20,7 +20,9 @@ const state = $derived.by(() => {
     ? { marker: "working", words: "Watching" }
     : { marker: "quiet", words: "Not watching" };
 });
-const description = $derived([state?.words, unavailable ? "" : machine].filter(Boolean).join(" · "));
+const description = $derived(
+  [state?.words, unavailable ? "" : machine].filter(Boolean).join(" · "),
+);
 </script>
 
 <div class="status">

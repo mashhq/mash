@@ -70,7 +70,8 @@ function draw(): void {
   edgeLabels.clear();
   for (const [id, item] of shown.nodes) {
     const at = shown.places.get(id) ?? { x: 0, y: 0 };
-    const agent = item.ref.kind === "chat" && item.detail && isAgent(item.detail) ? item.detail : null;
+    const agent =
+      item.ref.kind === "chat" && item.detail && isAgent(item.detail) ? item.detail : null;
     graph.addNode(id, {
       x: at.x,
       y: at.y,
@@ -134,7 +135,7 @@ onMount(() => {
       allowInvalidContainer: true,
       itemSizesReference: "screen",
       zoomToSizeRatioFunction: () => 1,
-      nodeReducer: (id, data) => id === selected ? { ...data, size: 22, zIndex: 1 } : data,
+      nodeReducer: (id, data) => (id === selected ? { ...data, size: 22, zIndex: 1 } : data),
     });
     sigma = renderer;
     renderer.on("afterRender", () => positionLabels(renderer));

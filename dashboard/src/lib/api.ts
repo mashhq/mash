@@ -110,7 +110,9 @@ export async function read<P extends ReadPath>(
   }).catch((error: unknown) => {
     if (signal.aborted) throw error;
     if (error instanceof Error && error.name === "TimeoutError")
-      throw new Error("Ragabond took too long to respond. Try again in a moment.", { cause: error });
+      throw new Error("Ragabond took too long to respond. Try again in a moment.", {
+        cause: error,
+      });
     throw new Error(
       "Could not reach Ragabond. Check your connection and that the dashboard server is running, then retry.",
       { cause: error },

@@ -20,7 +20,6 @@
     "src/lib/api.ts",
     "src/lib/route*",
     "src/components/Rail.svelte",
-    "src/components/TopBar.svelte",
     "src/components/TopSearch.svelte",
     "src/components/Mashy.svelte",
     "src/components/MashyButton.svelte",
@@ -42,7 +41,8 @@
   "shell": [
     "src/main.ts",
     "src/App.svelte",
-    "src/components/TopBar.svelte",
+    "src/components/TopSearch.svelte",
+    "src/components/MachineFilter.svelte",
     "src/components/ContextMenu.svelte",
     "src/components/Rail.svelte",
     "src/components/UpdateBanner.svelte",
@@ -55,7 +55,7 @@
     "history": ["src/components/History.svelte"],
     "export": ["src/components/Transfer.svelte"],
     "projects": ["src/components/Projects.svelte"],
-    "project": ["src/components/ProjectPage.svelte"],
+    "project": ["src/components/ProjectPage.svelte", "src/components/MemoryRow.svelte"],
     "agents": ["src/components/BrowseTiles.svelte"],
     "agent": ["src/components/BrowseDetail.svelte", "src/components/AgentMark.svelte"],
     "machines": ["src/components/BrowseTiles.svelte", "src/components/ServerConnection.svelte"],
@@ -72,7 +72,11 @@
     "records": ["src/components/RecordsView.svelte"],
     "record": ["src/components/RecordView.svelte"],
     "review": ["src/components/ReviewQueue.svelte"],
-    "chat": ["src/components/TranscriptView.svelte", "src/components/ChatTracePage.svelte"],
+    "chat": [
+      "src/components/TranscriptView.svelte",
+      "src/components/ChatTracePage.svelte",
+      "src/components/MemoryRow.svelte"
+    ],
     "reference": ["src/components/ReferencePage.svelte"],
     "graph": [
       "src/components/GraphExplorer.svelte",
@@ -89,6 +93,8 @@
   },
   "specs": {
     "annotations.spec.ts": ["chat"],
+    "bondito-band.spec.ts": ["overview", "assistant"],
+    "macro-surfaces.spec.ts": ["overview", "search", "chat", "graph", "assistant"],
     "attachments.spec.ts": ["chat"],
     "consistency.spec.ts": [
       "overview",

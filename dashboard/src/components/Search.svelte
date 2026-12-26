@@ -13,6 +13,7 @@ import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
 import { chatKey, rankedMemory, savedFrom } from "../lib/memorySearch";
 import { navigate } from "../lib/navigation";
+import { onThisMachine } from "../lib/openIn";
 import { searchQueryKey, stableRead } from "../lib/queries";
 import { chatHref, recordsHref, router } from "../lib/route.svelte";
 import { scopeText } from "../lib/scope.svelte";
@@ -26,15 +27,14 @@ import {
   shows,
 } from "../lib/search";
 import { withoutCopies } from "../lib/sshCopies";
+import MachineFilter from "./MachineFilter.svelte";
 import MemoryResults from "./MemoryResults.svelte";
+import OverviewResume from "./OverviewResume.svelte";
 import QueryError from "./QueryError.svelte";
 import SearchFilters from "./SearchFilters.svelte";
 import SearchPreview from "./SearchPreview.svelte";
 import SearchRow from "./SearchRow.svelte";
 import TopSearch from "./TopSearch.svelte";
-import MachineFilter from "./MachineFilter.svelte";
-import OverviewResume from "./OverviewResume.svelte";
-import { onThisMachine } from "../lib/openIn";
 
 // Chats and search are one page: without a query it lists chats, newest
 // first. The address is the applied search; the chips below are a draft
@@ -169,7 +169,10 @@ const groups = $derived.by(() => {
   start.setDate(start.getDate() - 6);
   const week = start.getTime();
   const labels = ["Today", "This week", "Earlier"];
-  const grouped = labels.map((label) => ({ label, rows: [] as { hit: (typeof hits)[number]; index: number }[] }));
+  const grouped = labels.map((label) => ({
+    label,
+    rows: [] as { hit: (typeof hits)[number]; index: number }[],
+  }));
   hits.forEach((hit, index) => {
     const time = hit.chat.updatedMs ?? 0;
     grouped[time >= today ? 0 : time >= week ? 1 : 2]?.rows.push({ hit, index });

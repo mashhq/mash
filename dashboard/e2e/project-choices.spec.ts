@@ -77,7 +77,9 @@ test("a hidden project leaves the project lists until it is shown again", async 
   await expect(page.locator(".prows").getByRole("link", { name: /^billing\b/ })).toHaveCount(0);
   // Its chats are still listed and searchable.
   await page.goto("/#/search");
-  await expect(page.getByRole("region", { name: "Chats" }).getByText("Work on billing")).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Chats" }).getByText("Work on billing"),
+  ).toBeVisible();
   await page.goto("/#/projects");
   await page.getByRole("button", { name: "Show 1 hidden" }).click();
   await expect(page.locator(".prow.hidden")).toHaveCount(1);

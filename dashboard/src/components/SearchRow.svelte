@@ -83,7 +83,10 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
       }
     }
     if (saved.length > savedShown) {
-      entries.push({ title: `and ${saved.length - savedShown} more`, run: () => navigate(memoryHref) });
+      entries.push({
+        title: `and ${saved.length - savedShown} more`,
+        run: () => navigate(memoryHref),
+      });
     }
   }
   contextMenu.show(event, entries);

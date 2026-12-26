@@ -3164,7 +3164,9 @@ a.rw:hover {
   border-inline-start: 1px solid var(--graph-divider);
   background: var(--bg-field);
 }
-#mashy[hidden] { display: none; }
+#mashy[hidden] {
+  display: none;
+}
 #mashy:not(.closing) > * {
   animation: bondito-enter var(--motion-long) var(--ease-decelerate-in);
 }
@@ -3172,13 +3174,22 @@ a.rw:hover {
   animation: bondito-exit var(--motion-medium) var(--ease-accelerate-out) forwards;
 }
 @keyframes bondito-enter {
-  from { transform: translateX(var(--space-24)); opacity: 0; }
+  from {
+    transform: translateX(var(--space-24));
+    opacity: 0;
+  }
 }
 @keyframes bondito-exit {
-  to { transform: translateX(var(--space-24)); opacity: 0; }
+  to {
+    transform: translateX(var(--space-24));
+    opacity: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  #mashy:not(.closing) > *, #mashy.closing > * { animation: none; }
+  #mashy:not(.closing) > *,
+  #mashy.closing > * {
+    animation: none;
+  }
 }
 #mashy > header {
   display: flex;
@@ -3629,14 +3640,22 @@ a.rw:hover {
   color: var(--text-faint);
 }
 @media (max-width: 800px) {
-  .ends { display: none; }
+  .ends {
+    display: none;
+  }
 }
 @media (max-width: 700px) {
-  #frame:has(#mashy:not([hidden])) { flex-wrap: wrap; }
-  #mashy { flex: 1 0 100%; }
+  #frame:has(#mashy:not([hidden])) {
+    flex-wrap: wrap;
+  }
+  #mashy {
+    flex: 1 0 100%;
+  }
 }
 @media print {
-  #mashy { display: none; }
+  #mashy {
+    display: none;
+  }
 }
 
 /* First-run setup: a band with the brand and the way out, then Mashy and

@@ -31,12 +31,12 @@ import type { ChatSummary, Message } from "../lib/types";
 import AnnotateControl from "./AnnotateControl.svelte";
 import ChatAnnotation from "./ChatAnnotation.svelte";
 import ChatChapters from "./ChatChapters.svelte";
-import SearchRow from "./SearchRow.svelte";
 import ChatRecalled from "./ChatRecalled.svelte";
 import ChatReferences from "./ChatReferences.svelte";
 import KindIcon from "./KindIcon.svelte";
 import LeaveOutChat from "./LeaveOutChat.svelte";
 import MachineFilter from "./MachineFilter.svelte";
+import SearchRow from "./SearchRow.svelte";
 
 let {
   id,
