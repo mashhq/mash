@@ -12,9 +12,12 @@ not to be rejected more gracefully.
 
 from __future__ import annotations
 
+import base64
 import sys
 
 import pytest
+
+from mash.connectors.codex_store_normalize import _normalize_item
 
 from parity.driver import run_reader
 from parity.live_shapes import (
@@ -93,3 +96,31 @@ def test_thread_past_the_old_serve_cap_is_complete(live_run) -> None:
     read = live_run[THREAD_MANY_100K]
     assert read.outcome == "complete"
     assert len(read.rows) == EXPECTED_MESSAGES[THREAD_MANY_100K]
+
+
+def test_six_exact_4mib_data_urls_match_rust_attachment_accounting() -> None:
+    """Six exact 4 MiB images, charged as ``Source::Base64`` capacities.
+
+    Base64 of 4 MiB is 5,592,408 bytes. Six of those, plus the ``image`` and
+    ``image/png`` labels Rust stores on the source, are the message builder's
+    spill charge. The exported text stays the ``[Image]`` markers: inlining
+    the base64 is 33,554,448 bytes, 16 past the 32 MiB connector frame, and
+    Rust still emits the markers after spilling.
+    """
+
+    payload = base64.b64encode(b"\0" * (4 * MIB)).decode()
+    assert len(payload) == 5_592_408
+    url = f"data:image/png;base64,{payload}"
+    text = _normalize_item(
+        {
+            "id": "images",
+            "type": "userMessage",
+            "content": [{"type": "image", "url": url} for _ in range(6)],
+        }
+    )
+    assert text is not None
+    assert text.canonical == "\n".join(["[Image]"] * 6)
+    assert payload not in text.canonical
+    per_source = len("image") + len("image/png") + len(payload)
+    assert text.attachment_retained == 6 * per_source
+    assert 6 * len(payload) == 32 * MIB + 16

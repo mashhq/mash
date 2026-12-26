@@ -20,8 +20,9 @@ Grok Build layout uses `grok`, exactly as the TG-008 sources do.
 Named approximations: a message role outside the SDK's five literals
 (Rust `Role::Other`, e.g. an IDE bubble kind rendered as
 `cursor-message-type-<n>`) fails the read, as the SDK cannot carry it;
-retained-size accounting uses encoded lengths where Rust uses string
-capacities, which only moves the 32 MiB retained-replay limit.
+canonical prose is charged at Rust ``String`` capacity (an explicit empty
+file name is 8 B; substituting ``attachment`` is 32 B). Projections use
+encoded lengths, which only moves the 32 MiB retained-replay limit.
 """
 
 from __future__ import annotations

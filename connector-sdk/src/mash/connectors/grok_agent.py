@@ -84,7 +84,7 @@ class _Accumulator:
             if not entry.canonical.strip():
                 continue
             self.retained += (
-                len(entry.canonical.encode())
+                entry.canonical_capacity
                 + len(projection.encode())
                 + (256 if entry.call is not None or entry.result is not None else 0)
                 + 512

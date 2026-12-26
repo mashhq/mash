@@ -7,8 +7,10 @@ the names it uses from here.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import unquote, urlsplit
 
 from mash.connector import (
     Execution,
@@ -63,8 +65,68 @@ class _Text:
         self.dialogue = dialogue
         self.role = role
         self.attachments = 0
+        # ``Source::retained_size`` at parse time. Rust's message builder
+        # charges this and spills past 16 MiB; the connector frame must not
+        # inline it (six exact 4 MiB data URLs are 16 B over the 32 MiB frame).
+        self.attachment_retained = 0
         self.call: ToolCallActivity | None = None
         self.result: ToolResultActivity | None = None
+
+
+def _exact(text: str) -> int:
+    """``String::from(&str)`` capacity, which is the byte length."""
+
+    return len(text.encode())
+
+
+def _data_url(url: str) -> tuple[str, str] | None:
+    """``url.strip_prefix("data:").and_then(|s| s.split_once(";base64,"))``."""
+
+    if not url.startswith("data:"):
+        return None
+    media, separator, data = url[len("data:") :].partition(";base64,")
+    if not separator:
+        return None
+    return media, data
+
+
+def _file_url_path(url: str) -> str | None:
+    parts = urlsplit(url)
+    if parts.scheme != "file" or parts.netloc not in ("", "localhost"):
+        return None
+    return unquote(parts.path)
+
+
+def _url_retained(name: str, url: str) -> int:
+    """``attachments::url`` then ``Source::retained_size``."""
+
+    embedded = _data_url(url)
+    if embedded is not None:
+        media, data = embedded
+        return _exact(name) + _exact(media) + _exact(data)
+    path = _file_url_path(url)
+    if path is not None:
+        return _exact(name) + _exact("application/octet-stream") + _exact(path)
+    return _exact(name) + _exact("application/octet-stream")
+
+
+def _local_image_retained(path: str) -> int:
+    """``attachments::local_image`` then ``Source::retained_size``.
+
+    The path contributes its byte length, not its file size. A 4 MiB file
+    is still only the path until retention, which this reader does not do.
+    """
+
+    filename = Path(path).name
+    name = filename if filename else "image"
+    media = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".gif": "image/gif",
+        ".webp": "image/webp",
+    }.get(Path(path).suffix.lower(), "application/octet-stream")
+    return _exact(name) + _exact(media) + len(os.fsencode(path))
 
 
 def _provider_execution(status: str | None, duration: int | None) -> Execution | None:
@@ -153,17 +215,32 @@ def _user_text(text: _Text, content: Any) -> None:
             canonical.append(record["text"])
             dialogue.append(record["text"])
         elif kind == "image":
-            if record.get("url") is None and record.get("fileId") is None:
+            url = record.get("url")
+            file_id = record.get("fileId")
+            if url is None and file_id is None:
                 raise _invalid("image input has no URL or file identity")
+            if isinstance(url, str):
+                text.attachment_retained += _url_retained("image", url)
+            elif isinstance(file_id, str):
+                text.attachment_retained += _exact(f"image {file_id}") + _exact(
+                    "application/octet-stream"
+                )
             text.attachments += 1
             canonical.append("[Image]")
         elif kind == "localImage":
+            text.attachment_retained += _local_image_retained(record["path"])
             text.attachments += 1
             canonical.append(f"[Image: {record['path']}]")
         elif kind == "audio":
+            text.attachment_retained += _url_retained("audio", record["url"])
             text.attachments += 1
             canonical.append("[Audio]")
         elif kind == "localAudio":
+            text.attachment_retained += (
+                _exact("audio")
+                + _exact("application/octet-stream")
+                + len(os.fsencode(record["path"]))
+            )
             text.attachments += 1
             canonical.append(f"[Audio: {record['path']}]")
         else:
@@ -231,6 +308,7 @@ def _normalize_item(record: dict[str, Any]) -> _Text | None:
         text = _Text(
             _dump_struct([("type", "imageView"), ("path", path)]), "", "assistant"
         )
+        text.attachment_retained += _local_image_retained(path)
         text.attachments += 1
     elif kind == "sleep":
         duration = _req_int(record, "durationMs", "sleep")

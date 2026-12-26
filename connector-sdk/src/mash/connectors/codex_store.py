@@ -12,10 +12,12 @@ items read as dialogue, tool items keep their canonical envelope as
 context with the call recorded as activity, and realtime items read as
 their transcript segments.
 
-Named approximations: attachments are counted against the Rust limit
-but not materialised (the parity record does not compare attachment
-lists, and the markers are part of the message content, as the Rust
-reader renders them); a realtime transcript role outside the SDK's five
+Named approximations: attachments are counted and charged at
+``Source::retained_size`` (the message builder's spill accounting) but
+not materialised — six exact 4 MiB data URLs are 16 bytes over the 32 MiB
+connector frame once base64-encoded, so the export keeps Rust's `[Image]`
+markers and leaves the bytes off the frame. The parity record does not
+compare attachment lists. A realtime transcript role outside the SDK's five
 literals (Rust `Role::Other`) fails the read; rollout (`.jsonl`) sources
 under the same roots belong to the rollouts connector and are not
 emitted here.
@@ -279,6 +281,10 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         call = text.call
         if call is not None:
             call = _merge_execution(call, started, completed)
+        # ``text.attachment_retained`` is Rust's spill charge
+        # (``Source::retained_size``). It stays off this frame: six exact
+        # 4 MiB data URLs base64-encode to 16 bytes past the 32 MiB connector
+        # frame, and Rust still emits the marker text after spilling.
         messages.append(
             Message(
                 id=stable_id(domain, [PROVIDER, session, turn, item_id]),

@@ -48,6 +48,45 @@ from .grok_store import (
 )
 
 
+def _grow(length: int, capacity: int, extra: int) -> tuple[int, int]:
+    """Rust ``String`` amortized growth. The first allocation is at least 8 bytes."""
+
+    new_length = length + extra
+    if new_length <= capacity:
+        return new_length, capacity
+    grown = max(capacity * 2, new_length)
+    if grown < 8:
+        grown = 8
+    return new_length, grown
+
+
+class _Canonical:
+    """Canonical prose built the way ``cursor/text.rs`` grows its ``String``."""
+
+    def __init__(self) -> None:
+        self.parts: list[str] = []
+        self.length = 0
+        self.capacity = 0
+
+    def push_str(self, text: str) -> None:
+        extra = len(text.encode())
+        if extra:
+            self.parts.append(text)
+        self.length, self.capacity = _grow(self.length, self.capacity, extra)
+
+    def push_newline(self) -> None:
+        self.parts.append("\n")
+        self.length, self.capacity = _grow(self.length, self.capacity, 1)
+
+    def take(self) -> tuple[str, int]:
+        text = "".join(self.parts)
+        capacity = self.capacity
+        self.parts.clear()
+        self.length = 0
+        self.capacity = 0
+        return text, capacity
+
+
 class _Entry:
     def __init__(
         self,
@@ -56,51 +95,74 @@ class _Entry:
         projection: str,
         call: ToolCallActivity | None = None,
         result: ToolResultActivity | None = None,
+        canonical_capacity: int | None = None,
     ) -> None:
         self.role = role
         self.canonical = canonical
         self.projection = projection
         self.call = call
         self.result = result
+        # ``format!`` strings are exact; prose keeps the grown ``String`` capacity.
+        self.canonical_capacity = (
+            len(canonical.encode())
+            if canonical_capacity is None
+            else canonical_capacity
+        )
 
     def retained(self) -> int:
-        total = len(self.canonical.encode()) + len(self.projection.encode()) + 512
+        total = self.canonical_capacity + len(self.projection.encode()) + 512
         for activity in (self.call, self.result):
             if activity is not None:
                 total += 256
         return total
 
 
+def _file_label(filename: str | None) -> str:
+    """Substitute ``attachment`` only when the filename is missing.
+
+    Rust is ``filename.as_deref().unwrap_or("attachment")``.
+    """
+
+    name = "attachment" if filename is None else filename
+    return f"File: {name}"
+
+
 def _entries(message: _NativeMessage) -> list[_Entry]:
     entries: list[_Entry] = []
-    prose_canonical: list[str] = []
+    prose_canonical = _Canonical()
     prose_projection: list[str] = []
 
     def flush() -> None:
-        canonical = "".join(prose_canonical)
+        canonical, capacity = prose_canonical.take()
         if not canonical:
             return
         projection = _projection(message.role, "".join(prose_projection))
-        entries.append(_Entry(message.role, canonical, projection))
-        prose_canonical.clear()
+        entries.append(
+            _Entry(
+                message.role,
+                canonical,
+                projection,
+                canonical_capacity=capacity,
+            )
+        )
         prose_projection.clear()
 
     def context(text: str) -> None:
-        if prose_canonical:
-            prose_canonical.append("\n")
-        prose_canonical.append(text)
-        prose_canonical.append("\n")
+        if prose_canonical.length:
+            prose_canonical.push_newline()
+        prose_canonical.push_str(text)
+        prose_canonical.push_newline()
 
     if isinstance(message.content, str):
-        prose_canonical.append(message.content)
+        prose_canonical.push_str(message.content)
         prose_projection.append(message.content)
     else:
         for part in message.content:
             if part.kind == "text":
-                prose_canonical.append(part.text)
+                prose_canonical.push_str(part.text)
                 prose_projection.append(part.text)
             elif part.kind == "file":
-                context(f"File: {part.filename or 'attachment'}")
+                context(_file_label(part.filename))
             elif part.kind == "image":
                 context("Image attachment")
             elif part.kind == "unknown":

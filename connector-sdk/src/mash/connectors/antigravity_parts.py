@@ -7,6 +7,7 @@ the names it uses from here.
 from __future__ import annotations
 
 import json
+import unicodedata
 from typing import Any
 
 from mash.connector import (
@@ -76,16 +77,34 @@ class _Metadata:
         self.subagent = _message(fields, 8) is not None
 
 
+def _model_identity(value: str | None) -> str | None:
+    """``ModelAttribution::identity``.
+
+    Blank, control, oversized, and ``<synthetic>`` names are absent.
+    """
+
+    if not value or value == "<synthetic>":
+        return None
+    if not value.strip() or len(value.encode()) > 4096:
+        return None
+    if any(unicodedata.category(char) == "Cc" for char in value):
+        return None
+    return value
+
+
 def _model(metadata: _StepMetadata | None) -> tuple[str | None, str | None]:
-    """metadata.rs: (observed, requested) model attribution."""
+    """metadata.rs: (observed, requested) model attribution.
+
+    A ``<synthetic>`` chat or provider name is not an observed model. Rust
+    drops it through ``ModelAttribution::observed`` and falls through to the
+    other recorded name, then to the positive generator enum.
+    """
 
     if metadata is None:
         return None, None
-    observed: str | None = None
-    if metadata.chat_model_name:
-        observed = metadata.chat_model_name
-    elif metadata.model_name:
-        observed = metadata.model_name
+    observed = _model_identity(metadata.chat_model_name) or _model_identity(
+        metadata.model_name
+    )
     if observed is None and metadata.generator_model > 0:
         observed = f"antigravity:model:{metadata.generator_model}"
     requested: str | None = None
