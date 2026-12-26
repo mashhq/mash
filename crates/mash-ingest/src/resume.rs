@@ -288,16 +288,11 @@ pub(crate) fn retry(
     Err(AppError::source_changed())
 }
 
-/// Whether a source is read by [`parse`]: a native Claude Code or Codex JSONL
-/// file, as `parse_stable_source` captures them.
+/// Whether a source is read by [`parse`]: the provider's registry
+/// declaration admits its class (the native file families, custom
+/// JSONL), as `parse_stable_source` captures them.
 pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
-    (matches!(provider, Provider::ClaudeCode | Provider::Codex)
-        || provider == Provider::Custom
-            && source
-                .identity
-                .path
-                .extension()
-                .is_some_and(|value| value == "jsonl"))
+    (crate::registry::for_provider(provider).resume_applies)(source)
         && source.identity.session.is_none()
         && source.dependencies.is_empty()
 }
