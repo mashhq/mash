@@ -3,22 +3,22 @@ import { defineConfig } from "astro/config";
 import { agentationReview } from "./src/agentation.ts";
 
 export default defineConfig({
-  site: "https://ragabond.ai",
+  site: "https://getmash.io",
   // GitHub Pages serves files only, so a retired page stays as a small HTML
-  // page that sends the reader on: "Why Ragabond" (/compare/) is now the landing
+  // page that sends the reader on: "Why Mash" (/compare/) is now the landing
   // page, and the translated guides are paused until the docs settle
   // (docs/internal/documentation-site.md), so each language's home leads to
   // the English one.
   redirects: {
     "/compare": "/",
-    "/mashy": "/bondito",
+    "/bondito": "/mashy",
     ...Object.fromEntries(["es", "fr", "zh-cn", "ja"].map((language) => [`/${language}`, "/"])),
   },
   integrations: [
     // Adds the review toolbar in `astro dev` only (`just site-review`).
     agentationReview(),
     starlight({
-      title: "Ragabond",
+      title: "Mash",
       favicon: "/favicon.svg",
       // Safari, iOS home screens and older browsers ignore SVG icons, so the
       // same logo also ships as PNG and ICO (rendered from favicon.svg).
@@ -71,7 +71,7 @@ export default defineConfig({
               // The directory of every guide, named as its page is. The English
               // index is the landing page, which leaves the docs, so the
               // sidebar points here instead.
-              label: "Ragabond documentation",
+              label: "Mash documentation",
               slug: "guides",
             },
             {
@@ -83,7 +83,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  label: "Install Ragabond",
+                  label: "Install Mash",
                   slug: "installation",
                 },
                 {
@@ -95,7 +95,7 @@ export default defineConfig({
                   slug: "install-methods",
                 },
                 {
-                  label: "Ragabond service",
+                  label: "Mash service",
                   slug: "local-search",
                 },
               ],
@@ -109,7 +109,7 @@ export default defineConfig({
               slug: "search",
             },
             {
-              label: "Use Ragabond with your agent",
+              label: "Use Mash with your agent",
               slug: "agents",
             },
             {
@@ -126,7 +126,7 @@ export default defineConfig({
           label: "Dashboard",
           items: [
             "dashboard-settings",
-            "bondito",
+            "mashy",
             { label: "Insights", items: ["insights", "themes"] },
             "dashboard-access",
             "services",
@@ -170,11 +170,11 @@ export default defineConfig({
               slug: "custom-agents",
             },
             {
-              label: "Ragabond plugin",
+              label: "Mash plugin",
               slug: "plugin",
             },
             {
-              label: "Use Ragabond memory",
+              label: "Use Mash memory",
               slug: "records",
             },
           ],
@@ -187,11 +187,11 @@ export default defineConfig({
               slug: "backup",
             },
             {
-              label: "Upgrade Ragabond",
+              label: "Upgrade Mash",
               slug: "upgrades",
             },
             {
-              label: "Uninstall Ragabond",
+              label: "Uninstall Mash",
               slug: "uninstall",
             },
           ],

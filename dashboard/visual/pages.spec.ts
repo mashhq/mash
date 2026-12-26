@@ -199,7 +199,7 @@ const shots: readonly Shot[] = [
     route: "#/quick",
     shows: "Suggestions",
     prepare: async (page) => {
-      await page.getByPlaceholder("Search Ragabond").fill("checkout");
+      await page.getByPlaceholder("Search Mash").fill("checkout");
       await expect(page.getByText("Fix the flaky checkout test").first()).toBeVisible();
     },
   },
@@ -214,7 +214,7 @@ const shots: readonly Shot[] = [
     route: "#/",
     shows: "Home",
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Bondito" }).click();
+      await page.getByRole("button", { name: "Mashy" }).click();
       await expect(page.locator("#mashy")).toBeVisible();
     },
   },

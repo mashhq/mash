@@ -76,7 +76,7 @@ function run(): void {
     <ToggleGroup.Root type="single" value={mode} onValueChange={changeMode} aria-label="Query editor">
       <ToggleGroup.Item value="visual">Build a query</ToggleGroup.Item><ToggleGroup.Item value="sql">SQL</ToggleGroup.Item>
     </ToggleGroup.Root>
-    <a href="#/settings?section=assistant">Ask Bondito about your history</a>
+    <a href="#/settings?section=assistant">Ask Mashy about your history</a>
   </div>
   {#if mode === "visual"}
     <div class="builder">

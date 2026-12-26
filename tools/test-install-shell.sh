@@ -70,11 +70,11 @@ for libc in 'glibc 2.33' 'glibc 1.99' ''; do
     grep -q 'glibc 2.34 or newer' "$scratch/output"
 done
 TEST_INSTALL_LIBC='glibc 2.41' sh "$repository/install.sh" >/dev/null
-# An Intel Mac is told what Ragabond supports, before anything is downloaded.
+# An Intel Mac is told what Mash supports, before anything is downloaded.
 if TEST_INSTALL_SYSTEM=Darwin sh "$repository/install.sh" >"$scratch/output" 2>&1; then
     echo 'Installed on an Intel Mac.' >&2; exit 1
 fi
-grep -Fxq 'mash: Ragabond supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed.' "$scratch/output"
+grep -Fxq 'mash: Mash supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed.' "$scratch/output"
 # A missing companion must be detected before replacing either installed file.
 printf 'replacement\n' > "$scratch/archive/mash"
 package mash
@@ -131,11 +131,11 @@ grep -Fxq 'cli fixture' "$destination/mash"
 printf 'fixture consent\n' | script -eqc 'cat "$TEST_INSTALL_SCRIPT" | sh -s -- --setup' /dev/null >"$scratch/output"
 diff -u <(printf 'init\n') "$TEST_INSTALL_STEPS"
 grep -q 'Review the histories' "$scratch/output"
-tr -d '\r' <"$scratch/output" | grep -Fq 'It starts the Ragabond service first.'
+tr -d '\r' <"$scratch/output" | grep -Fq 'It starts the Mash service first.'
 : > "$TEST_INSTALL_STEPS"
 sh "$repository/install.sh" >"$scratch/output"
 [[ ! -s $TEST_INSTALL_STEPS ]]
-grep -Fxq 'Set Ragabond up with one command. It starts the Ragabond service, then asks which chats to index.' "$scratch/output"
+grep -Fxq 'Set Mash up with one command. It starts the Mash service, then asks which chats to index.' "$scratch/output"
 grep -Fxq "  $expected init" "$scratch/output"
 grep -Fxq "  $expected dash" "$scratch/output"
 if grep -Fq 'services start' "$scratch/output"; then
@@ -159,8 +159,8 @@ TEST_INSTALL_QDRANT_FAIL=1 script -eqc 'sh "$TEST_INSTALL_SCRIPT" --setup' /dev/
 [[ $setup_status == 7 ]]
 diff -u <(printf 'services start\n') "$TEST_INSTALL_STEPS"
 grep -q 'search service failure fixture' "$scratch/output"
-grep -Fq 'Ragabond is installed.' "$scratch/output"
-grep -Fq 'https://ragabond.ai/installation/#start-the-ragabond-service' "$scratch/output"
+grep -Fq 'Mash is installed.' "$scratch/output"
+grep -Fq 'https://getmash.io/installation/#start-the-mash-service' "$scratch/output"
 tr -d '\r' <"$scratch/output" | grep -Fxq "  $expected init"
 unset TEST_INSTALL_BEFORE_ONE_COMMAND
 

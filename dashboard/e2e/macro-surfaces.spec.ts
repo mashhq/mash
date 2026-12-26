@@ -166,7 +166,7 @@ test("chat-memory makes the saved memory available through its tab", async ({ pa
 
 test.describe("rendered name residue", () => {
   const names = readFileSync(
-    new URL("../../specs/features/ragabond-macro-v5/superseded-names.txt", import.meta.url),
+    new URL("../../specs/features/mash-macro-v5/superseded-names.txt", import.meta.url),
     "utf8",
   )
     .split(/\r?\n/)
@@ -180,7 +180,7 @@ test.describe("rendered name residue", () => {
       await expect(
         page.getByRole("main").getByRole("heading", { name: heading, exact: true }).first(),
       ).toBeAttached();
-      await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Mash home" })).toBeVisible();
       await expect(page.locator("body")).not.toContainText(residue, { useInnerText: true });
     });
   }
@@ -202,10 +202,10 @@ test.describe("rendered name residue", () => {
     await expect(palette).not.toContainText(residue, { useInnerText: true });
   });
 
-  test("checks the open Bondito band", async ({ page }) => {
+  test("checks the open Mashy band", async ({ page }) => {
     await page.goto(demo);
-    await page.getByRole("button", { name: "Bondito", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Bondito", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Mashy", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Mashy", exact: true })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(residue, { useInnerText: true });
   });
 });

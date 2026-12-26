@@ -52,7 +52,7 @@ async function join(): Promise<void> {
     await sendEdit({ revision, move: null, change: { action: "join", identifier, project } });
     open = false;
   } catch (error) {
-    failure = error instanceof ProjectRefused ? error.message : "Ragabond did not take the change.";
+    failure = error instanceof ProjectRefused ? error.message : "Mash did not take the change.";
   } finally {
     saving = false;
     await client.invalidateQueries({ queryKey: ["projects"] });

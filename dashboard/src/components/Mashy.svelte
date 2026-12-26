@@ -21,7 +21,7 @@ import MashyProgress from "./MashyProgress.svelte";
 import MashyUnset from "./MashyUnset.svelte";
 import MessageBody from "./MessageBody.svelte";
 
-// Bondito is always shown, so people know it exists. Without a model to ask,
+// Mashy is always shown, so people know it exists. Without a model to ask,
 // it says so up front, with where to set one up, rather than offering
 // questions it cannot answer.
 const status = createQuery(() => assistantOptions);
@@ -93,7 +93,7 @@ async function show(): Promise<void> {
 async function hide(): Promise<void> {
   mashy.toggle(false);
   await tick();
-  document.getElementById("bondito-toggle")?.focus();
+  document.getElementById("mashy-toggle")?.focus();
 }
 async function close(): Promise<void> {
   // Leaving the sheet's own history entry closes it, in `popstate` below.
@@ -118,7 +118,7 @@ $effect(() => {
   }
 });
 function settleBand(event: AnimationEvent): void {
-  if (event.target === event.currentTarget && event.animationName === "bondito-exit" && !mashy.open)
+  if (event.target === event.currentTarget && event.animationName === "mashy-exit" && !mashy.open)
     bandVisible = false;
 }
 async function submit(text: string): Promise<void> {
@@ -191,7 +191,7 @@ function dress(node: HTMLElement): void {
   }
   // A guide opens on the documentation site, beside the dashboard.
   for (const link of node.querySelectorAll<HTMLAnchorElement>(
-    "a[href^='https://ragabond.ai/'], a[href^='https://getmash.io/']",
+    "a[href^='https://getmash.io/'], a[href^='https://getmash.io/']",
   )) {
     if (link.dataset.chip) continue;
     link.dataset.chip = "1";
@@ -218,7 +218,7 @@ function dress(node: HTMLElement): void {
     quote.classList.add("mashy-quote");
     if (/—\s*You\b/.test(quote.textContent ?? "")) quote.classList.add("own");
   }
-  // A Ragabond command in the text can be copied.
+  // A Mash command in the text can be copied.
   for (const code of node.querySelectorAll<HTMLElement>("code")) {
     if (code.dataset.chip || code.closest("pre") || !/^mash\s/.test(code.textContent ?? ""))
       continue;
@@ -238,7 +238,7 @@ function dress(node: HTMLElement): void {
     code.after(copy);
   }
 }
-// Selecting text in a transcript offers to ask Bondito about it.
+// Selecting text in a transcript offers to ask Mashy about it.
 let picked = $state<{ text: string; left: number; top: number } | null>(null);
 function selected(): void {
   const selection = document.getSelection();
@@ -280,19 +280,19 @@ function followed(event: MouseEvent): void {
     else if (mashy.open && window.matchMedia(SHEET).matches) void hide();
   }}
   onkeydown={(event) => {
-    // Escape closes Bondito when nothing else took it, such as an open find bar.
+    // Escape closes Mashy when nothing else took it, such as an open find bar.
     if (event.key !== "Escape" || !mashy.open || event.defaultPrevented) return;
     const focused = document.activeElement;
-    if (!focused || focused === document.body || focused.closest("#mashy, #bondito-toggle")) void close();
+    if (!focused || focused === document.body || focused.closest("#mashy, #mashy-toggle")) void close();
   }}
 />
 {#if bandVisible}
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-  <section id="mashy" aria-label="Bondito" inert={!mashy.open} class:closing={!mashy.open} onclick={followed}>
+  <section id="mashy" aria-label="Mashy" inert={!mashy.open} class:closing={!mashy.open} onclick={followed}>
     <header onanimationend={settleBand}>
-      <h2>Bondito</h2>
+      <h2>Mashy</h2>
       {#if mashy.turns.length}<button type="button" aria-label="Start over" title="Start over" onclick={() => { mashy.clear(); input?.focus(); }}><Icon icon={TrashIcon} size={16} /></button>{/if}
-      <button type="button" aria-label="Close Bondito" title="Close" onclick={() => void close()}><span class="close-glyph" aria-hidden="true"></span></button>
+      <button type="button" aria-label="Close Mashy" title="Close" onclick={() => void close()}><span class="close-glyph" aria-hidden="true"></span></button>
     </header>
     <div class="mashy-log" bind:this={log} onscroll={scrolled} aria-live="polite" aria-busy={mashy.busy}>
       {#if questionChat}<span class="mashy-ctx"><i></i>About: {questionChat.title ?? `chat ${questionChat.id.slice(-8)}`}</span>{/if}
@@ -301,7 +301,7 @@ function followed(event: MouseEvent): void {
       {:else if empty}
         <div class="mashy-hello">
           <img src={asset("mashy.png")} alt="" />
-          <p>Hi, I’m Bondito. Ask me about anything in your past chats{openChat ? ", or about the chat you have open" : ""}.</p>
+          <p>Hi, I’m Mashy. Ask me about anything in your past chats{openChat ? ", or about the chat you have open" : ""}.</p>
           {#if !mashy.pendingPassage}<div class="mashy-sugg">
             {#each suggestions as suggestion (suggestion)}<button type="button" onclick={() => void submit(suggestion)}>{suggestion}</button>{/each}
           </div>{/if}
@@ -342,7 +342,7 @@ function followed(event: MouseEvent): void {
       <MashyPassage ask={(question) => void submit(question)} />
     </div>
     <form onsubmit={(event) => { event.preventDefault(); void submit(draft); }}>
-      <label class="sr-only" for="mashy-question">Ask Bondito about your past chats</label>
+      <label class="sr-only" for="mashy-question">Ask Mashy about your past chats</label>
       <textarea
         id="mashy-question"
         rows="1"
@@ -351,7 +351,7 @@ function followed(event: MouseEvent): void {
         spellcheck="false"
         {...uncorrected}
         disabled={unset}
-        placeholder={mashy.busy ? "Bondito is answering…" : "Ask Bondito"}
+        placeholder={mashy.busy ? "Mashy is answering…" : "Ask Mashy"}
         bind:this={input}
         bind:value={draft}
         oninput={resize}
@@ -372,9 +372,9 @@ function followed(event: MouseEvent): void {
 {/if}
 {#if picked}
   <button id="mashy-pick" type="button" style:left="{picked.left}px" style:top="{picked.top}px" onpointerdown={(event) => event.preventDefault()} onclick={() => void askAbout()}>
-    <img src={asset("mashy.png")} alt="" />Ask Bondito
+    <img src={asset("mashy.png")} alt="" />Ask Mashy
   </button>
 {/if}
 <style>
-  .close-glyph { width: 20px; height: 20px; background: currentColor; mask: url("../assets/ragabond/icons/sparkle.svg") center / contain no-repeat; }
+  .close-glyph { width: 20px; height: 20px; background: currentColor; mask: url("../assets/mash/icons/sparkle.svg") center / contain no-repeat; }
 </style>

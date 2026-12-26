@@ -196,18 +196,18 @@
   --icon-weight-on: fill;
   --icon-weight-strong: bold;
   /* The assistant panel uses a lavender accent. */
-  --bondito-pick-bg: #2c3350;
-  --bondito-pick-text: #f3efe6;
-  --bondito-dot: #8e9dd6;
-  --bondito-surface: #1f2333;
-  --bondito-surface-text: #f3efe6;
+  --mashy-pick-bg: #2c3350;
+  --mashy-pick-text: #f3efe6;
+  --mashy-dot: #8e9dd6;
+  --mashy-surface: #1f2333;
+  --mashy-surface-text: #f3efe6;
   /* The reader's own messages: a raised bubble with a hairline ring, as in the wireframes. */
   --you-bg: #23211d;
   --you-text: #f3efe6;
   --you-inset: #1b1a17;
   --you-rule: rgba(255, 250, 240, 0.12);
   --border-you: var(--stroke-outline) solid var(--line-outline);
-  /* The demo banner at the top of ragabond.ai/demo. */
+  /* The demo banner at the top of getmash.io/demo. */
   --banner-bg: #2a2824;
   --banner-text: #f3efe6;
   /* Section icons: the text colour. */

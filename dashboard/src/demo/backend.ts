@@ -38,7 +38,7 @@ const refuse = (status: number, message: string): Refusal => new Refusal(status,
 const notInDemo = (what: string): Refusal =>
   refuse(
     403,
-    `${what} is switched off in the demo. Install Ragabond to use it on your own history.`,
+    `${what} is switched off in the demo. Install Mash to use it on your own history.`,
   );
 
 function updatedAt(chat: DemoChat, now: number): number {
@@ -171,7 +171,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
     results,
     next_offset: null,
     notice:
-      "Demo search matches exact words and phrases. Installed Ragabond also supports prefixes, small typos, and optional search by meaning.",
+      "Demo search matches exact words and phrases. Installed Mash also supports prefixes, small typos, and optional search by meaning.",
   };
 }
 
@@ -220,7 +220,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   },
   "/api/insights/time-zone": () => ({ time_zone: demoTimeZone, source: "configured" }),
   "/api/insights/builder/catalog": () =>
-    refuse(403, "Builder catalog discovery is available in an installed Ragabond instance."),
+    refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
@@ -315,7 +315,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
                 state: "unverified" as const,
                 message:
                   "Codex hook trust record exists; only Codex can verify its hash against the effective hook definition.",
-                remediation: "Open /hooks in Codex, review and trust the current Ragabond hooks.",
+                remediation: "Open /hooks in Codex, review and trust the current Mash hooks.",
               },
             ]
           : []),
@@ -335,7 +335,7 @@ export function respond(url: string, method: string, now: number): Reply {
       ? notInDemo("Changing anything")
       : isRead(pathname)
         ? reads[pathname](searchParams, now)
-        : refuse(404, "This part of Ragabond is not in the demo.");
+        : refuse(404, "This part of Mash is not in the demo.");
   return answer instanceof Refusal
     ? { status: answer.status, body: { error: { message: answer.message } } }
     : { status: 200, body: answer };

@@ -1,5 +1,5 @@
 /**
- * Ragabond's tagline: the description of any page that gives none, and the
+ * Mash's tagline: the description of any page that gives none, and the
  * tagline in the landing page's title and link previews. astro.config.mjs
  * repeats it as Starlight's default description.
  */
@@ -11,7 +11,7 @@ export const tagline = "Supercharged context for your agents.";
  */
 export const headline = { first: "Your agents are", butter: "butter", rest: " together." } as const;
 
-/** Ragabond's repository, where the page asks for a star. */
+/** Mash's repository, where the page asks for a star. */
 export const githubLink = "https://github.com/ragabondhq/ragabond";
 
 /**

@@ -83,7 +83,7 @@ const actions = $derived.by((): Action[] => {
   const list: Action[] = [];
   if (row && chat) {
     list.push({
-      label: "Open in Ragabond",
+      label: "Open in Mash",
       group: "chat",
       href: rowTarget(row, desktop),
       shortcut: "↵",
@@ -114,7 +114,7 @@ const actions = $derived.by((): Action[] => {
     }
   }
   list.push({
-    label: "Open Ragabond",
+    label: "Open Mash",
     group: "app",
     href: pageTarget("#/", desktop),
     shortcut: keys.open,

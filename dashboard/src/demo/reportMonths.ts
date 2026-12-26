@@ -108,7 +108,7 @@ export function monthReportDemo(path: string, request: Record<string, unknown>, 
       body: {
         error: {
           message:
-            "The demo has no model service. Generate reports in your own Ragabond installation.",
+            "The demo has no model service. Generate reports in your own Mash installation.",
         },
       },
     };

@@ -49,7 +49,7 @@ const description = $derived(
     inline-size: 20px;
     block-size: 20px;
     background: currentColor;
-    mask: url("../assets/ragabond/icons/terminal-window.svg") center / contain no-repeat;
+    mask: url("../assets/mash/icons/terminal-window.svg") center / contain no-repeat;
   }
   .watcher-marker {
     position: absolute;

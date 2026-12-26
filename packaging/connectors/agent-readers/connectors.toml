@@ -1,4 +1,4 @@
-# Agent chat readers shipped with Ragabond.
+# Agent chat readers shipped with Mash.
 #
 # The agent connectors run the Python implementations from
 # connector-sdk, staged as the single self-contained executable

@@ -1,6 +1,6 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import logo from "../assets/ragabond/ragabond-mark-red.svg?url";
+import logo from "../assets/mash/mash-mark-red.svg?url";
 import { askForSearch } from "../lib/findField";
 import { catalogOptions } from "../lib/queries";
 import { router } from "../lib/route.svelte";
@@ -8,7 +8,7 @@ import RailFoot from "./RailFoot.svelte";
 
 let { open = false, close }: { open?: boolean; close?: () => void } = $props();
 
-const icons = import.meta.glob<string>("../assets/ragabond/icons/*.svg", {
+const icons = import.meta.glob<string>("../assets/mash/icons/*.svg", {
   query: "?url",
   import: "default",
   eager: true,
@@ -55,7 +55,7 @@ const active = $derived.by(() => {
 </script>
 
 {#snippet glyph(name: string)}
-  <span class="glyph" aria-hidden="true" style:--rail-glyph={'url("' + icons['../assets/ragabond/icons/' + name + '.svg'] + '")'}></span>
+  <span class="glyph" aria-hidden="true" style:--rail-glyph={'url("' + icons['../assets/mash/icons/' + name + '.svg'] + '")'}></span>
 {/snippet}
 {#snippet destination(item: (typeof destinations | typeof utilities)[number])}
   {@const [id, label, href, icon] = item}
@@ -69,7 +69,7 @@ const active = $derived.by(() => {
 
 <aside id="rail" class:open>
   <div class="rail-stack">
-    <a class="rail-brand" href="#/" aria-label="Ragabond home"><img src={logo} alt="" width="32" height="32" /></a>
+    <a class="rail-brand" href="#/" aria-label="Mash home"><img src={logo} alt="" width="32" height="32" /></a>
     <nav aria-label="Main">
       {#each destinations as item (item[0])}{@render destination(item)}{/each}
       <div class="rail-foot">

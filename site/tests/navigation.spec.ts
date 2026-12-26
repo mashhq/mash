@@ -21,7 +21,7 @@ test("the home page leads to troubleshooting and the right GitHub report forms",
   ).toHaveAttribute("href", "https://github.com/ragabondhq/ragabond/security/advisories/new");
 });
 
-test("visitors can check which histories Ragabond reads and which agents it connects", async ({
+test("visitors can check which histories Mash reads and which agents it connects", async ({
   page,
 }) => {
   await page.goto("/supported-agents/");
@@ -56,10 +56,10 @@ test("the quick start goes from setup to a first chat and links to package insta
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("#quick-start")).toBeAttached();
   await expect(guide.getByRole("heading", { level: 2 })).toHaveText([
-    "Start the Ragabond service",
+    "Start the Mash service",
     "Download the app",
     "Install it yourself",
-    "Choose what Ragabond reads",
+    "Choose what Mash reads",
     "Find your first chat",
     "Read it in context",
     "Let your agent remember",
@@ -69,7 +69,7 @@ test("the quick start goes from setup to a first chat and links to package insta
   ]);
   // Every step after installing shows the dashboard it describes.
   await expect(guide.locator('img[src^="/screenshots/"]')).toHaveCount(6);
-  await expect(guide.locator('a[href^="https://ragabond.ai/demo/"]')).toHaveCount(0);
+  await expect(guide.locator('a[href^="https://getmash.io/demo/"]')).toHaveCount(0);
   await expect(guide.locator("#try-it")).toBeAttached();
   await expect(guide.locator("pre").filter({ hasText: "sh -s -- --dashboard" })).toBeVisible();
   await expect(guide.locator('pre[data-language="powershell"]')).toContainText(/ -Dashboard$/);
@@ -83,12 +83,12 @@ test("the quick start goes from setup to a first chat and links to package insta
   await guide
     .getByRole("link", { name: "it starts the service and finishes setup", exact: true })
     .click();
-  await expect(page).toHaveURL("/installation/#start-the-ragabond-service");
+  await expect(page).toHaveURL("/installation/#start-the-mash-service");
   await expect(guide.getByRole("heading", { name: "Set up in a terminal" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the Quick start", exact: true }).click();
   await expect(page).toHaveURL("/quick-start/#quick-start");
   await page.goBack();
-  await guide.getByRole("link", { name: "Upgrade Ragabond", exact: true }).click();
+  await guide.getByRole("link", { name: "Upgrade Mash", exact: true }).click();
   await expect(page).toHaveURL("/upgrades/#upgrade-an-existing-installation");
   await expect(
     guide.getByRole("heading", { name: "Upgrade an existing installation" }),
@@ -98,18 +98,18 @@ test("the quick start goes from setup to a first chat and links to package insta
   await expect(page).toHaveURL("/install-methods/#install-with-a-package-manager");
   await expect(page.locator("#install-with-a-package-manager")).toBeAttached();
   await guide
-    .getByRole("link", { name: "starts the Ragabond service and finishes setup", exact: true })
+    .getByRole("link", { name: "starts the Mash service and finishes setup", exact: true })
     .click();
-  await expect(page).toHaveURL("/installation/#start-the-ragabond-service");
-  await expect(guide.getByRole("link", { name: "Run the Ragabond service" })).toBeVisible();
+  await expect(page).toHaveURL("/installation/#start-the-mash-service");
+  await expect(guide.getByRole("link", { name: "Run the Mash service" })).toBeVisible();
   await guide.locator('a[href="#set-up-in-your-browser"]').first().click();
   await expect(page).toHaveURL("/installation/#set-up-in-your-browser");
   await expect(guide.getByRole("heading", { name: "Set up in your browser" })).toBeVisible();
   await expect(guide.locator("pre").filter({ hasText: /^mash dash$/ })).toBeVisible();
   await guide.getByRole("link", { name: "See the dashboard setup steps" }).click();
-  await expect(page).toHaveURL("/dashboard/#set-up-ragabond-from-the-dashboard");
+  await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
   await expect(
-    guide.getByRole("heading", { name: "Set up Ragabond from the dashboard" }),
+    guide.getByRole("heading", { name: "Set up Mash from the dashboard" }),
   ).toBeVisible();
 });
 
@@ -181,7 +181,7 @@ test("an archive download leads from verification to browser setup", async ({ pa
   await expect(guide.locator("pre").filter({ hasText: "./mash dash" })).toBeVisible();
   await expect(guide.locator("pre").filter({ hasText: ".\\mash.exe dash" })).toBeVisible();
   await guide.getByRole("link", { name: "Follow the browser setup steps" }).click();
-  await expect(page).toHaveURL("/dashboard/#set-up-ragabond-from-the-dashboard");
+  await expect(page).toHaveURL("/dashboard/#set-up-mash-from-the-dashboard");
   await expect(guide.getByText("no agents", { exact: true })).toBeVisible();
 });
 
@@ -197,7 +197,7 @@ test("internal links and browser history keep the current document alive", async
   const sidebar = page.locator("nav.sidebar");
   await sidebar.locator("summary").getByText("Installation", { exact: true }).click();
   await sidebar.locator('a[href="/installation/"]').click();
-  await expect(page.locator("h1")).toHaveText("Install Ragabond");
+  await expect(page.locator("h1")).toHaveText("Install Mash");
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(origin);
   await page.goBack();
   await expect(page.locator("h1")).toHaveText("Quick start");
@@ -220,7 +220,7 @@ test("the mobile menu still works after navigation", async ({ page }) => {
   const sidebar = page.locator("nav.sidebar");
   await sidebar.locator("summary").getByText("Installation", { exact: true }).click();
   await sidebar.locator('a[href="/installation/"]').click();
-  await expect(page.locator("h1")).toHaveText("Install Ragabond");
+  await expect(page.locator("h1")).toHaveText("Install Mash");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await sidebar.locator('a[href="/synchronization/"]').click();
@@ -231,7 +231,7 @@ test("direct links remain usable without JavaScript", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/installation/");
-  await expect(page.locator("h1")).toHaveText("Install Ragabond");
+  await expect(page.locator("h1")).toHaveText("Install Mash");
   const sidebar = page.locator("nav.sidebar");
   await sidebar.locator('a[href="/synchronization/"]').click();
   await expect(page.locator("h1")).toHaveText("Keep history up to date");
@@ -250,14 +250,14 @@ test("the guides page groups guides in two parts, and the sidebar lists each sec
   await expect(guide.locator(".mash-guide").first().getByRole("heading")).toHaveText("Start here");
   await expect(guide.getByRole("heading", { level: 2 })).toHaveText([
     "Start here",
-    "Using Ragabond",
+    "Using Mash",
   ]);
   await expect(guide.locator("#find-past-work")).toBeAttached();
   await expect(
     guide.getByRole("link", { name: "Search history across your machines" }),
   ).toHaveAttribute("href", "/search-across-machines/");
   await expect(
-    guide.getByRole("link", { name: "Connect machines to one Ragabond service" }),
+    guide.getByRole("link", { name: "Connect machines to one Mash service" }),
   ).toHaveAttribute("href", "/shared-index/");
   await expect(guide.getByRole("link", { name: "Español", exact: true })).toHaveCount(0);
 
@@ -315,9 +315,9 @@ test("dashboard task guides are in the Dashboard group and preserve old bookmark
     "aria-current",
     "page",
   );
-  await dashboard.locator('a[href="/bondito/"]').click();
-  await expect(page).toHaveURL("/bondito/");
-  await expect(dashboard.locator('a[href="/bondito/"]')).toHaveAttribute("aria-current", "page");
+  await dashboard.locator('a[href="/mashy/"]').click();
+  await expect(page).toHaveURL("/mashy/");
+  await expect(dashboard.locator('a[href="/mashy/"]')).toHaveAttribute("aria-current", "page");
   await dashboard.locator('a[href="/dashboard-access/"]').click();
   await expect(page).toHaveURL("/dashboard-access/");
   await expect(
@@ -328,7 +328,7 @@ test("dashboard task guides are in the Dashboard group and preserve old bookmark
   ).toBeVisible();
 
   for (const [anchor, destination] of [
-    ["ask-bondito", "/bondito/"],
+    ["ask-mashy", "/mashy/"],
     ["open-it-from-your-phone-or-another-computer", "/dashboard-access/"],
     ["set-it-up-by-hand", "/dashboard-access/#set-it-up-by-hand"],
     ["keep-access-private", "/dashboard-access/#keep-access-private"],

@@ -93,7 +93,7 @@
   },
   "specs": {
     "annotations.spec.ts": ["chat"],
-    "bondito-band.spec.ts": ["overview", "assistant"],
+    "mashy-band.spec.ts": ["overview", "assistant"],
     "macro-surfaces.spec.ts": ["overview", "search", "chat", "graph", "assistant"],
     "attachments.spec.ts": ["chat"],
     "consistency.spec.ts": [

@@ -41,7 +41,7 @@ export default defineConfig({
             url: baseURL,
             reuseExistingServer: false,
           },
-          // The demo specs (macro-surfaces, bondito-band) drive the demo
+          // The demo specs (macro-surfaces, mashy-band) drive the demo
           // build at its fixed address; start it with the suite so the
           // specs run from a clean checkout too.
           {
