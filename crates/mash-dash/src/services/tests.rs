@@ -33,7 +33,7 @@ pub(super) async fn app_signed(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let state = Arc::new(super::super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths: Paths {
             config: Some(node_config),
             ..Paths::default()

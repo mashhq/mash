@@ -84,7 +84,7 @@ async fn serve(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = crate::router(std::sync::Arc::new(crate::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: crate::allowed_hosts(address),
         loopback: true,

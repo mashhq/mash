@@ -30,13 +30,14 @@ pub(super) fn dash(
             access_token_env,
             services_config,
         } => runtime.block_on(crate::dash::run(
-            paths,
+            paths.clone(),
             crate::dash::Reach {
                 listen,
                 hosts: allow_host,
                 access_token_env,
             },
             services_config,
+            std::sync::Arc::new(crate::mcp::console::Console::new(paths)),
         )),
         _ => Err(AppError::internal("not a dashboard command")),
     }

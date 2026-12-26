@@ -1,11 +1,15 @@
 //! The dashboard's console: the MCP tools as an agent sees them, over an
 //! in-process connection, limited to the ones that only read.
+//!
+//! This is the implementation of the `mash_app::console::Console` contract:
+//! the dashboard holds the trait, this crate supplies the server behind it.
 use super::Mash;
 use crate::AppError;
 use crate::core::Paths;
 use futures_util::{FutureExt, future::BoxFuture};
+use mash_app::console::{Answer, Catalogue};
 use rmcp::ServiceExt;
-use rmcp::model::{CallToolRequestParams, Tool};
+use rmcp::model::CallToolRequestParams;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -16,43 +20,12 @@ pub struct Console {
     server: Mash,
 }
 
-/// What the server publishes about itself: the same listing an agent reads.
-#[derive(serde::Serialize, schemars::JsonSchema)]
-pub struct Catalogue {
-    build_revision: &'static str,
-    contract_fingerprint: String,
-    tools: Vec<Tool>,
-}
-
-/// A tool's answer as an agent receives it: the structured reply and the text
-/// beside it. `failed` covers tool errors and rejected arguments alike.
-#[derive(serde::Serialize, schemars::JsonSchema)]
-pub struct Answer {
-    failed: bool,
-    reply: Option<serde_json::Value>,
-    text: String,
-}
-
-impl Answer {
-    /// Whether the tool failed or turned its arguments down.
-    pub fn failed(&self) -> bool {
-        self.failed
-    }
-
-    /// The structured reply, when the tool gave one.
-    pub fn reply(&self) -> Option<&serde_json::Value> {
-        self.reply.as_ref()
-    }
-}
-
 fn rejected(kind: &str, message: &str) -> Answer {
-    Answer {
-        failed: true,
-        reply: Some(
-            serde_json::json!({"error": {"kind": kind, "message": message, "retryable": false}}),
-        ),
-        text: message.to_owned(),
-    }
+    Answer::new(
+        true,
+        Some(serde_json::json!({"error": {"kind": kind, "message": message, "retryable": false}})),
+        message.to_owned(),
+    )
 }
 
 impl Console {
@@ -66,30 +39,6 @@ impl Console {
                 runtime: None,
             },
         }
-    }
-
-    pub fn catalogue() -> Result<Catalogue, AppError> {
-        let mut tools = Mash::tools().list_all();
-        tools.sort_by(|left, right| left.name.cmp(&right.name));
-        Ok(Catalogue {
-            build_revision: crate::build_revision(),
-            contract_fingerprint: super::guidance::fingerprint()
-                .map_err(|_| AppError::internal("fingerprint the tool contract"))?,
-            tools,
-        })
-    }
-
-    /// Calls one tool exactly as a connected agent would. Tools not marked
-    /// read-only are refused here, whatever the caller sends.
-    ///
-    /// Boxed so that the in-process server is compiled here and not again in
-    /// the dashboard, which is where this future is polled.
-    pub fn call<'a>(
-        &'a self,
-        name: &'a str,
-        arguments: serde_json::Map<String, serde_json::Value>,
-    ) -> BoxFuture<'a, Result<Answer, AppError>> {
-        self.answer(name, arguments).boxed()
     }
 
     async fn answer(
@@ -151,20 +100,38 @@ impl Console {
                     // A refusal that carries only prose, such as arguments the
                     // tool's schema rejects, is given the same error shape.
                     None if failed => rejected("rejected", &text),
-                    reply => Answer {
-                        failed,
-                        reply,
-                        text,
-                    },
+                    reply => Answer::new(failed, reply, text),
                 }
             }
         })
     }
 }
 
+impl mash_app::console::Console for Console {
+    fn catalogue(&self) -> Result<Catalogue, AppError> {
+        let mut tools = Mash::tools().list_all();
+        tools.sort_by(|left, right| left.name.cmp(&right.name));
+        Ok(Catalogue::new(
+            crate::build_revision(),
+            super::guidance::fingerprint()
+                .map_err(|_| AppError::internal("fingerprint the tool contract"))?,
+            tools,
+        ))
+    }
+
+    fn call<'a>(
+        &'a self,
+        name: &'a str,
+        arguments: serde_json::Map<String, serde_json::Value>,
+    ) -> BoxFuture<'a, Result<Answer, AppError>> {
+        self.answer(name, arguments).boxed()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mash_app::console::Console as _;
 
     fn console(directory: &std::path::Path) -> Console {
         let config = directory.join("config.toml");
@@ -177,10 +144,11 @@ mod tests {
 
     #[test]
     fn console_catalogue_is_the_agent_tool_listing_with_its_read_only_marks() {
-        let catalogue = Console::catalogue().unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let catalogue = console(directory.path()).catalogue().unwrap();
         let read_only = |name: &str| {
             catalogue
-                .tools
+                .tools()
                 .iter()
                 .find(|tool| tool.name == name)
                 .and_then(|tool| tool.annotations.as_ref())
@@ -188,8 +156,8 @@ mod tests {
         };
         assert_eq!(read_only("search"), Some(true));
         assert_eq!(read_only("index"), Some(false));
-        assert_eq!(catalogue.contract_fingerprint.len(), 64);
-        let names: Vec<_> = catalogue.tools.iter().map(|tool| &tool.name).collect();
+        assert_eq!(catalogue.contract_fingerprint().len(), 64);
+        let names: Vec<_> = catalogue.tools().iter().map(|tool| &tool.name).collect();
         assert!(names.is_sorted());
     }
 

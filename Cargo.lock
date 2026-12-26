@@ -2502,7 +2502,6 @@ dependencies = [
  "jiff 1.0.1",
  "mash-app",
  "mash-ingest",
- "mash-mcp",
  "mash-model",
  "regex",
  "reqwest",

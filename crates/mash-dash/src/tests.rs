@@ -20,7 +20,7 @@ async fn only_a_signed_in_caller_mints_a_code_that_signs_another_browser_in() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: false,
@@ -73,7 +73,7 @@ async fn a_reachable_dashboard_serves_history_only_after_sign_in() {
     let mut hosts = allowed_hosts(address);
     hosts.push("mash.example.ts.net".into());
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts,
         loopback: false,
@@ -171,7 +171,7 @@ async fn dashboard_chat_source_identity_reaches_the_service() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
@@ -221,7 +221,7 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
@@ -325,7 +325,7 @@ async fn dashboard_reports_status_read_only_and_compresses_responses() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
@@ -409,7 +409,7 @@ async fn dashboard_http_guards_host_methods_and_serves_real_catalogue() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: address.ip().is_loopback(),
@@ -576,7 +576,7 @@ async fn setup_runs_only_where_the_dashboard_is_private_and_against_the_file_it_
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let app = super::router(std::sync::Arc::new(super::Dash {
-            console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+            console: std::sync::Arc::new(crate::console::StubConsole::new()),
             paths: paths.clone(),
             hosts: allowed_hosts(address),
             loopback,
@@ -691,7 +691,7 @@ async fn settings_are_changed_only_where_the_dashboard_is_private() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let app = super::router(std::sync::Arc::new(super::Dash {
-            console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+            console: std::sync::Arc::new(crate::console::StubConsole::new()),
             paths: paths.clone(),
             hosts: allowed_hosts(address),
             loopback,
@@ -788,7 +788,7 @@ async fn project_choices_are_kept_beside_configuration_and_changed_only_where_pr
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let app = super::router(std::sync::Arc::new(super::Dash {
-            console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+            console: std::sync::Arc::new(crate::console::StubConsole::new()),
             paths: paths.clone(),
             hosts: allowed_hosts(address),
             loopback,
@@ -874,7 +874,7 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::router(std::sync::Arc::new(super::Dash {
-        console: crate::mcp::console::Console::new(crate::core::Paths::default()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: allowed_hosts(address),
         loopback: false,

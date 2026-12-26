@@ -61,7 +61,7 @@ async fn fixture(enabled: bool) -> Fixture {
         models_dir: None,
     };
     let state = Dash {
-        console: crate::mcp::console::Console::new(paths.clone()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: crate::allowed_hosts(address),
         loopback: true,

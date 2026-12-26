@@ -11,7 +11,7 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
     let address = listener.local_addr().unwrap();
     let paths = crate::core::Paths::default();
     let state = Arc::new(crate::Dash {
-        console: crate::mcp::console::Console::new(paths.clone()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: super::allowed_hosts(address),
         loopback: false,

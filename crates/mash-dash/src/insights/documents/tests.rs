@@ -27,7 +27,7 @@ async fn fixture() -> Fixture {
         .with_state(requests.clone());
     let paths = crate::tests::service::serve(directory.path(), service).await;
     let dash = Arc::new(Dash {
-        console: crate::mcp::console::Console::new(paths.clone()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: crate::allowed_hosts("127.0.0.1:0".parse().unwrap()),
         loopback: true,

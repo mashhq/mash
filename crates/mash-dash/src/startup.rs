@@ -25,14 +25,16 @@ pub fn run(
     paths: Paths,
     reach: Reach,
     services_config: Option<std::path::PathBuf>,
+    console: Arc<dyn crate::console::Console>,
 ) -> BoxFuture<'static, Result<(), AppError>> {
-    serve(paths, reach, services_config).boxed()
+    serve(paths, reach, services_config, console).boxed()
 }
 
 async fn serve(
     paths: Paths,
     reach: Reach,
     services_config: Option<std::path::PathBuf>,
+    console: Arc<dyn crate::console::Console>,
 ) -> Result<(), AppError> {
     let Reach {
         listen,
@@ -69,7 +71,7 @@ async fn serve(
         .and_then(Result::ok)
         .and_then(|config| config.shared);
     let state = Arc::new(Dash {
-        console: crate::mcp::console::Console::new(paths.clone()),
+        console,
         live: live::Live::new(upstream),
         questions: Arc::new(tokio::sync::Semaphore::new(assistant::MAX_QUESTIONS)),
         paths,

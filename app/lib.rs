@@ -25,6 +25,7 @@ pub use mash_model::output::{BROKEN_PIPE, write_json};
 use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
 pub use mash_search::{blocking, config};
+pub mod console;
 pub mod core;
 pub use mash_llm as model;
 /// Tracing and retrieval measurements.

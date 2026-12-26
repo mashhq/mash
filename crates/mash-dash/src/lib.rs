@@ -13,10 +13,9 @@ use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use mash_app::core::{self, Operation, Paths, Request};
 use mash_app::{
-    build_revision, chat_catalog, config, observability, openapi, projects, records, runtime,
-    search_filter, search_results, shared, views, watch, write_json,
+    build_revision, chat_catalog, config, console, observability, openapi, projects, records,
+    runtime, search_filter, search_results, shared, views, watch, write_json,
 };
-use mash_mcp as mcp;
 use mash_model::{AppError, ErrorBody, ErrorKind, progress, provider, redaction};
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -59,7 +58,7 @@ struct Dash {
     /// Bounds model work across dashboard requests.
     model_work: std::sync::Arc<tokio::sync::Semaphore>,
     services: services::Services,
-    console: crate::mcp::console::Console,
+    console: Arc<dyn console::Console>,
     live: live::Live,
     /// Questions the assistant may be answering at once.
     questions: Arc<tokio::sync::Semaphore>,

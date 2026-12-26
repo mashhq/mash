@@ -14,7 +14,7 @@ Development-only dependencies are omitted.
 | [`mash`](../../Cargo.toml) | Multi-Agent Search History for local agent conversations | `mash-cli`, `mash-model`, `mash-server` |
 | [`mash-app`](../../app/Cargo.toml) | Mash's application library for history ingestion, search, MCP and the dashboard | `mash-host`, `mash-ingest`, `mash-llm`, `mash-model`, `mash-protocol`, `mash-search`, `mash-storage` |
 | [`mash-cli`](../../cli/Cargo.toml) | The mash command line: argument parsing and output over the application library | `mash-app`, `mash-dash`, `mash-mcp`, `mash-model` |
-| [`mash-dash`](../../crates/mash-dash/Cargo.toml) | The local web dashboard served by `mash dash` | `mash-app`, `mash-ingest`, `mash-mcp`, `mash-model` |
+| [`mash-dash`](../../crates/mash-dash/Cargo.toml) | The local web dashboard served by `mash dash` | `mash-app`, `mash-ingest`, `mash-model` |
 | [`mash-fleet`](../../crates/mash-fleet/Cargo.toml) | Developer fleet orchestration through tools/fleet.sh | — |
 | [`mash-history`](../../crates/mash-history/Cargo.toml) | The Mash service's PostgreSQL history: schema, migrations, the store that commits history and publishes search views, and analytical execution | `mash-ingest`, `mash-model`, `mash-protocol`, `mash-search`, `mash-storage` |
 | [`mash-host`](../../crates/mash-host/Cargo.toml) | Local Mash service lifecycle: the native service owner, Compose launcher and user service registration | `mash-model`, `mash-protocol`, `mash-search` |
@@ -64,7 +64,6 @@ flowchart LR
     crate2 --> crate11
     crate3 --> crate1
     crate3 --> crate7
-    crate3 --> crate10
     crate3 --> crate11
     crate5 --> crate7
     crate5 --> crate11

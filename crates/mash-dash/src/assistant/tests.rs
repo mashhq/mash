@@ -72,7 +72,7 @@ async fn fixture(enabled: bool, access: Option<&str>) -> Fixture {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let app = super::super::router(Arc::new(Dash {
-        console: crate::mcp::console::Console::new(paths.clone()),
+        console: std::sync::Arc::new(crate::console::StubConsole::new()),
         paths,
         hosts: super::super::allowed_hosts(address),
         loopback: access.is_none(),

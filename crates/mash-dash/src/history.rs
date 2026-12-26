@@ -83,7 +83,7 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
         "/api/console/tools",
         get_with(
             console_tools,
-            reads::<crate::mcp::console::Catalogue>(
+            reads::<crate::console::Catalogue>(
                 "/api/console/tools",
                 "The tools the MCP server offers, as an agent sees them.",
             ),
@@ -93,7 +93,7 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
         "/api/console/call",
         get_with(
             console_call,
-            reads::<crate::mcp::console::Answer>("/api/console/call", "Run one read-only tool."),
+            reads::<crate::console::Answer>("/api/console/call", "Run one read-only tool."),
         ),
     )
 }
@@ -347,8 +347,8 @@ async fn chapters(
     )
 }
 
-async fn console_tools() -> Response {
-    match crate::mcp::console::Console::catalogue() {
+async fn console_tools(State(state): State<Arc<Dash>>) -> Response {
+    match state.console.catalogue() {
         Ok(catalogue) => axum::Json(catalogue).into_response(),
         Err(error) => (StatusCode::INTERNAL_SERVER_ERROR, axum::Json(error)).into_response(),
     }
