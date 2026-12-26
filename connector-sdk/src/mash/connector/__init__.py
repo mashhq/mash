@@ -17,7 +17,16 @@ from .foundation import (
     stamp_file,
     walk_roots,
 )
-from .models import Chat, InvalidChat, Message, ToolCall, ToolResult, derive_id
+from .models import (
+    Chat,
+    ChatStart,
+    InvalidChat,
+    Message,
+    SubagentInfo,
+    ToolCall,
+    ToolResult,
+    derive_id,
+)
 from .provenance import ChatOrigin, Participant
 
 __all__ = [
@@ -25,6 +34,7 @@ __all__ = [
     "Chat",
     "ChatInventory",
     "ChatOrigin",
+    "ChatStart",
     "Discovery",
     "FileStamp",
     "InvalidChat",
@@ -33,6 +43,7 @@ __all__ = [
     "ReadDiagnostics",
     "Source",
     "SourceProblem",
+    "SubagentInfo",
     "ToolCall",
     "ToolResult",
     "connector_source_key",

@@ -24,6 +24,10 @@ from .validation import (
 
 type JSON = JsonValue
 type Role = Literal["user", "assistant", "system", "developer"]
+type MessageOrigin = Literal[
+    "person", "harness", "notification", "agent", "program", "schedule"
+]
+type StartMode = Literal["interactive", "headless", "unknown"]
 
 
 def derive_id(chat: str, source_key: str) -> str:
@@ -60,6 +64,9 @@ class Message:
     at: Timestamp | None = None
     parent: Identifier | Literal[""] | None = None
     model: ModelName | None = None
+    model_requested: ModelName | None = None
+    dialogue_text: Text | None = None
+    origin: MessageOrigin | None = None
     attachments: Annotated[list[Attachment], Field(max_length=32)] = field(
         default_factory=list
     )
@@ -69,8 +76,13 @@ class Message:
     def records(self) -> list[dict[str, JSON]]:
         message = validated(MESSAGE, self)
         tools: dict[str, JSON] = {}
-        if message.model is not None:
-            tools["model"] = {"observed": message.model}
+        if message.model is not None or message.model_requested is not None:
+            attribution: dict[str, JSON] = {}
+            if message.model is not None:
+                attribution["observed"] = message.model
+            if message.model_requested is not None:
+                attribution["requested"] = message.model_requested
+            tools["model"] = attribution
         record = _record(
             message.id,
             message.parent,
@@ -79,6 +91,10 @@ class Message:
             message.at,
             tools,
         )
+        if message.dialogue_text is not None:
+            record["dialogue_text"] = message.dialogue_text
+        if message.origin is not None and message.origin != "person":
+            record["origin"] = message.origin
         if message.attachments:
             record["attachments"] = ATTACHMENTS.dump_python(
                 message.attachments, mode="json", exclude_none=True
@@ -245,6 +261,58 @@ def _record(
     }
 
 
+@dataclass(frozen=True, kw_only=True)
+class SubagentInfo:
+    """What the agent recorded about a chat it started for part of a task."""
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    parent: Identifier | None = None
+    label: Label | None = None
+    role: Label | None = None
+    depth: Annotated[int | None, Field(ge=0, lt=2**32)] = None
+    finished: bool | None = None
+    spawn_call_id: Identifier | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        info = validated(SUBAGENT_INFO, self)
+        record: dict[str, JSON] = {}
+        if info.parent is not None:
+            record["parent_chat_id"] = info.parent
+        if info.label is not None:
+            record["label"] = info.label
+        if info.role is not None:
+            record["role"] = info.role
+        if info.depth is not None:
+            record["depth"] = info.depth
+        if info.finished is not None:
+            record["finished"] = info.finished
+        if info.spawn_call_id is not None:
+            record["spawn_call_id"] = info.spawn_call_id
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChatStart:
+    """How the chat began, in the provider's own vocabulary where recorded."""
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    mode: StartMode = "unknown"
+    via: Label | None = None
+
+    @property
+    def is_unknown(self) -> bool:
+        return self.mode == "unknown" and self.via is None
+
+    def wire(self) -> dict[str, JSON]:
+        start = validated(CHAT_START, self)
+        record: dict[str, JSON] = {"mode": start.mode}
+        if start.via is not None:
+            record["via"] = start.via
+        return record
+
+
 @dataclass(kw_only=True)
 class ChatInfo:
     """Metadata validated without traversing a chat's full message list."""
@@ -263,6 +331,11 @@ class ChatInfo:
         None
     )
     parent: Identifier | None = None
+    source_session: Identifier | None = None
+    main_project: Label | None = None
+    ssh_copy: bool = False
+    subagent: SubagentInfo | None = None
+    started: ChatStart | None = None
 
     @model_validator(mode="after")
     def parent_is_another_chat(self) -> Self:
@@ -275,14 +348,35 @@ class ChatInfo:
     def metadata(self) -> dict[str, JSON]:
         info = validated(CHAT_INFO, self)
         record: dict[str, JSON] = CHAT_INFO.dump_python(
-            info, mode="json", by_alias=True, exclude={"parent", "origin"}
+            info,
+            mode="json",
+            by_alias=True,
+            exclude={
+                "parent",
+                "origin",
+                "source_session",
+                "main_project",
+                "ssh_copy",
+                "subagent",
+                "started",
+            },
         )
         if info.origin is not None:
             record["origin"] = CHAT_ORIGIN.dump_python(
                 info.origin, mode="json", exclude_none=True
             )
-        if info.parent is not None:
+        if info.subagent is not None:
+            record["subagent"] = info.subagent.wire()
+        elif info.parent is not None:
             record["subagent"] = {"parent_chat_id": info.parent}
+        if info.source_session is not None:
+            record["source_session"] = info.source_session
+        if info.main_project is not None:
+            record["main_project"] = info.main_project
+        if info.ssh_copy:
+            record["ssh_copy"] = True
+        if info.started is not None and not info.started.is_unknown:
+            record["started"] = info.started.wire()
         return record
 
 
@@ -309,4 +403,6 @@ CHAT_ORIGIN = TypeAdapter(ChatOrigin)
 PARTICIPANT = TypeAdapter(Participant)
 TOOL_CALL = TypeAdapter(ToolCall)
 TOOL_RESULT = TypeAdapter(ToolResult)
+SUBAGENT_INFO = TypeAdapter(SubagentInfo)
+CHAT_START = TypeAdapter(ChatStart)
 CHAT_INFO = TypeAdapter(ChatInfo)
