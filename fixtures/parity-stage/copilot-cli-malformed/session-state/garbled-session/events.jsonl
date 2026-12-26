@@ -1,0 +1,6 @@
+{"data":{"context":{"cwd":"/work/cbioportal","gitRoot":"/work/cbioportal","repository":"team/cbioportal"},"copilotVersion":"1.0.89","producer":"copilot-agent","sessionId":"copilot-session","startTime":"2026-09-30T10:00:00Z","version":1},"id":"start","parentId":null,"timestamp":"2026-09-30T10:00:01Z","type":"session.start"}
+{"data":{"attachments":[],"content":"Fix the cBioPortal importer","source":"user","transformedContent":"privatetransformedmarker"},"id":"request","parentId":"previous-event","timestamp":"2026-09-30T10:00:01Z","type":"user.message"}
+{"data":{"deltaContent":"deltaduplicatemarker","messageId":"answer"},"id":"delta","parentId":"previous-event","timestamp":"2026-09-30T10:00:01Z","type":"assistant.message_delta"}
+this is not json {
+{"data":{"content":"Validate mutation metadata before importing.","messageId":"answer","reasoningText":"privatereasoningmarker","toolRequests":[{"arguments":{"path":"privatetoolmarker"},"name":"read_file","toolCallId":"call"}]},"id":"answer","parentId":"previous-event","timestamp":"2026-09-30T10:00:01Z","type":"assistant.message"}
+{"data":{"arguments":{"path":"privatetoolmarker"},"toolCallId":"call","toolName":"read_file"},"id":"execution","parentId":"previous-event","timestamp":"2026-09-30T10:00:01Z","type":"tool.execution_start"}

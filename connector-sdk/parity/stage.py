@@ -15,9 +15,12 @@ staging only places them under roots shaped like the real ones.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
+
+DEFAULT_STAGE_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "parity-stage"
 
 FILE_FIXTURES: tuple[dict, ...] = (
     {
@@ -71,11 +74,20 @@ FILE_FIXTURES: tuple[dict, ...] = (
 )
 
 
+def parity_stage_dir() -> Path:
+    """Return the checked-in stage or the caller's fixture override."""
+    return Path(os.environ.get("MASH_PARITY_STAGE", DEFAULT_STAGE_DIR))
+
+
 def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
     """(Re)build the whole Tier A stage and return the merged manifest."""
 
-    import os
     import tempfile
+
+    target_dir = stage_dir.resolve()
+    fixture_dir = DEFAULT_STAGE_DIR.resolve()
+    if target_dir.is_relative_to(fixture_dir) or fixture_dir.is_relative_to(target_dir):
+        raise ValueError(f"restaging would modify the checked-in stage: {stage_dir}")
 
     # The Rust staging test was retired with the Rust readers. Preserve any
     # previously staged DB stores before the wipe so the frozen baseline

@@ -7,27 +7,27 @@ ways that do not need the staged stores, and one that does:
 * every registered connector has a row covering exactly the ten features,
   and every ``supported-unexercised`` claim names an evidence token that
   really occurs in that family's reader modules;
-* when the preserved Tier A stage is available (``MASH_PARITY_STAGE`` or
-  ``/tmp/parity-stage``), each family's Python reader is run over a
+* each family's Python reader is run over a
   private copy of its staged stores (combined readers over the union of
   their constituents' roots) and the emitted chats' field population must
   match the matrix exactly: ``always`` on every chat, ``sometimes`` on
   some but not all, ``never`` / ``supported-unexercised`` on none.
 
-The stage is copied before use and never mutated; ``stage_all`` is not
-run. Without a stage the reader-run tests skip, the data tests still run.
+The stage comes from ``fixtures/parity-stage`` or ``MASH_PARITY_STAGE``.
+The tests copy it before running any reader to preserve the fixture bytes.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
 
 from parity.driver import run_reader
+from parity.stage import parity_stage_dir
 
 SDK = Path(__file__).resolve().parents[1]
 MATRIX = json.loads((SDK / "parity_matrix.json").read_text())
@@ -105,16 +105,10 @@ def _present(feature: str, chat: dict, rows: list[dict]) -> bool:
     raise AssertionError(feature)
 
 
-def _stage() -> Path | None:
-    stage = Path(os.environ.get("MASH_PARITY_STAGE", "/tmp/parity-stage"))
-    return stage if (stage / "manifest.json").is_file() else None
-
-
 @pytest.fixture(scope="module")
 def copied_stage(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    stage = _stage()
-    if stage is None:
-        pytest.skip("no preserved Tier A stage at /tmp/parity-stage")
+    stage = parity_stage_dir()
+    assert (stage / "manifest.json").is_file(), f"no Tier A stage manifest in {stage}"
     private = tmp_path_factory.mktemp("parity-stage") / "stage"
     shutil.copytree(stage, private)
     return private
@@ -123,8 +117,7 @@ def copied_stage(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def _chats(stage: Path, name: str) -> list[tuple[dict, list[dict]]]:
     specs = _specs()
     entries = json.loads((stage / "manifest.json").read_text())
-    python = str(SDK / ".venv" / "bin" / "python")
-    argv = [python, "-m", specs[name].module]
+    argv = [sys.executable, "-m", specs[name].module]
     chats: list[tuple[dict, list[dict]]] = []
     if name in CONSTITUENTS:
         roots = [
