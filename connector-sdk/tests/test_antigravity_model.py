@@ -13,9 +13,7 @@ from mash.connectors.antigravity_parts import _model
 from mash.connectors.antigravity_steps import _StepMetadata
 
 
-def _metadata(
-    chat: str | None, name: str | None, generator: int
-) -> _StepMetadata:
+def _metadata(chat: str | None, name: str | None, generator: int) -> _StepMetadata:
     return cast(
         "_StepMetadata",
         SimpleNamespace(
