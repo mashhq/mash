@@ -31,6 +31,8 @@ mod reconciliation_tests;
 mod rejection;
 mod scans;
 #[cfg(test)]
+mod scoped_tests;
+#[cfg(test)]
 mod search_tests;
 mod sources;
 #[cfg(test)]

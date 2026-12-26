@@ -280,6 +280,16 @@ async fn run() -> Result<(), AppError> {
     )
     .await?;
     // DELTA END
+    pass.run(
+        "re-send whole, unchanged",
+        &store,
+        &pool,
+        &identity,
+        total + 6,
+        0,
+        None,
+    )
+    .await?;
     store.retire(&identity).await?;
     Ok(())
 }
