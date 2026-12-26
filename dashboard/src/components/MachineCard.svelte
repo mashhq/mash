@@ -56,7 +56,7 @@ const line = $derived(
     background: var(--surface-hover);
   }
   .mc.warn {
-    border-color: var(--status-warn-dot);
+    border-color: var(--status-needs-you);
   }
   .mc.quiet {
     background: var(--surface-rail);
@@ -102,13 +102,13 @@ const line = $derived(
     color: var(--text-muted);
   }
   .mc-s.tone-ok {
-    color: var(--status-ok-text);
+    color: var(--text-strong);
   }
   .mc-s.tone-warn {
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .mc-s.tone-bad {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
   .mc-os {
     align-self: flex-start;
@@ -121,7 +121,7 @@ const line = $derived(
     color: var(--text-muted);
   }
   .warn .mc-l {
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .mc-f {
     display: grid;

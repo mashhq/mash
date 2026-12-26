@@ -58,8 +58,8 @@ function connected(): void {
 
 {#snippet serverCard(data: ServerView)}
   {@const admin = data.admin_key && data.may_change}
-  <section class="card ss" aria-label="Mash server">
-    <h2 class="ss-h"><Icon icon={HardDrivesIcon} size={16} />Mash server</h2>
+  <section class="card ss" aria-label="Ragabond server">
+    <h2 class="ss-h"><Icon icon={HardDrivesIcon} size={16} />Ragabond server</h2>
     <dl class="kvs ss-kv">
       <dt>Address</dt><dd><code class="i">{data.server}</code></dd>
       <dt>Group</dt><dd>{data.group_id}</dd>
@@ -90,7 +90,7 @@ function connected(): void {
         <form class="ss-key" aria-label="Add an admin key" onsubmit={(event) => { event.preventDefault(); void saveKey(); }}>
           <label class="set-l" for="admin-key">Admin key</label>
           <input id="admin-key" class="field" type="password" autocomplete="off" spellcheck="false" bind:value={key} />
-          <p class="meta">An admin key starts with <code class="i">mash-admin.</code>. Make one on the server machine with <code class="i">mash-server --server-config … --add-admin NAME</code>. Mash checks it with the server before saving it, readable only by you.</p>
+          <p class="meta">An admin key starts with <code class="i">mash-admin.</code>. Make one on the server machine with <code class="i">mash-server --server-config … --add-admin NAME</code>. Ragabond checks it with the server before saving it, readable only by you.</p>
           <div class="ss-acts">
             <button class="btn p" type="submit" disabled={!key.trim() || savingKey}><Icon icon={KeyIcon} size={14} state="strong" />{savingKey ? "Checking…" : "Save admin key"}</button>
             <button class="btn" type="button" onclick={() => { adding = false; key = ""; keyFailure = ""; }}>Cancel</button>
@@ -101,7 +101,7 @@ function connected(): void {
         <button class="btn" type="button" onclick={() => (adding = true)}><Icon icon={KeyIcon} size={15} />Manage this server</button>
       {/if}
     {:else}
-      <p class="meta">Machines are managed from Mash on the machine itself, or from a dashboard that every visitor signs in to.</p>
+      <p class="meta">Machines are managed from Ragabond on the machine itself, or from a dashboard that every visitor signs in to.</p>
     {/if}
   </section>
 {/snippet}
@@ -140,7 +140,7 @@ function connected(): void {
         {@render connectForm()}
       </details>
     {:else}
-      <h2 class="ss-h">Connect to a Mash server</h2>
+      <h2 class="ss-h">Connect to a Ragabond server</h2>
       {@render connectForm()}
     {/if}
   {/if}

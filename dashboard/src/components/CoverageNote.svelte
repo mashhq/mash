@@ -11,7 +11,7 @@ const note = $derived(coverageNote(coverage));
   <details class="coverage">
     <summary>{note.line}</summary>
     <ul>{#each note.details as detail (detail)}<li>{detail}</li>{/each}</ul>
-    {#if note.derived}<p>Mash derives these for each chat as it is written and catches up older chats in the background.</p>{/if}
+    {#if note.derived}<p>Ragabond derives these for each chat as it is written and catches up older chats in the background.</p>{/if}
   </details>
 {/if}
 

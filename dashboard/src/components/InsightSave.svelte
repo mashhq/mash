@@ -92,7 +92,7 @@ async function save(): Promise<void> {
       AbortSignal.timeout(30_000),
     );
     const saved = reports[0];
-    if (!saved) throw new Error("Mash did not return the saved chart.");
+    if (!saved) throw new Error("Ragabond did not return the saved chart.");
     onsaved(saved);
   } catch (error) {
     failure = error instanceof Error ? error.message : "Could not save this chart.";

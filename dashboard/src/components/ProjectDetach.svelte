@@ -42,7 +42,7 @@ async function detach(): Promise<void> {
     await sendEdit({ revision, move: null, change: { action: "detach", identifier: picked } });
     open = false;
   } catch (error) {
-    failure = error instanceof ProjectRefused ? error.message : "Mash did not take the change.";
+    failure = error instanceof ProjectRefused ? error.message : "Ragabond did not take the change.";
   } finally {
     saving = false;
     await client.invalidateQueries({ queryKey: ["projects"] });
@@ -85,7 +85,7 @@ async function detach(): Promise<void> {
   }
   .dt-f {
     margin: 12px 0 0;
-    color: var(--status-bad-text);
+    color: var(--text-strong);
     font-size: 13px;
   }
   .dt-a {

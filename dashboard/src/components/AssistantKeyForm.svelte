@@ -8,10 +8,10 @@ import { agentInfo, agents } from "../lib/agents";
 import { assistantOptions } from "../lib/assistant";
 import { assistantServices, type Settings, settingsOptions, setUpAssistant } from "../lib/settings";
 
-// Sets Mashy up from a pasted API key: choose a model service (or keep the
+// Sets Bondito up from a pasted API key: choose a model service (or keep the
 // configured one) and save the key on the computer running the dashboard,
 // where it is readable only by its user and never shown again. Settings and
-// Mashy's own panel both use it, so the two always ask the same way.
+// Bondito's own panel both use it, so the two always ask the same way.
 let {
   settings,
   withService,
@@ -42,7 +42,7 @@ const ready = $derived(
   !!apiKey.trim() &&
     (!withService || ((!!chosen || !!otherUrl.trim()) && (!asksModel || !!model.trim()))),
 );
-// Each service's mark: the providers' own logos where Mash has them.
+// Each service's mark: the providers' own logos where Ragabond has them.
 const marks: Record<string, string> = {
   anthropic: agentInfo("claude-code").logo,
   openai: agents.codex.logo,
@@ -63,7 +63,7 @@ async function save(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: assistantOptions.queryKey });
     onsaved?.();
   } catch (error) {
-    failure = error instanceof Error ? error.message : "Mashy was not set up.";
+    failure = error instanceof Error ? error.message : "Bondito was not set up.";
   } finally {
     saving = false;
   }
@@ -99,7 +99,7 @@ async function save(): Promise<void> {
   <input id="{id}-key" class="field" type="password" autocomplete="off" spellcheck="false" bind:value={apiKey} />
   {#if failure}<p class="meta warn" role="alert">{failure}</p>{/if}
   <span class="keyacts">
-    <button class="btn p" type="submit" disabled={saving || !ready}><Icon icon={FloppyDiskIcon} size={14} state="strong" />{saving ? "Saving…" : withService ? "Turn on Mashy" : "Save key"}</button>
+    <button class="btn p" type="submit" disabled={saving || !ready}><Icon icon={FloppyDiskIcon} size={14} state="strong" />{saving ? "Saving…" : withService ? "Turn on Bondito" : "Save key"}</button>
     {#if oncancel}<button class="btn" type="button" onclick={() => { apiKey = ""; failure = ""; oncancel(); }}>Cancel</button>{/if}
   </span>
 </form>

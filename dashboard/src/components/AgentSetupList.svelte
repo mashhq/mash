@@ -22,7 +22,7 @@ let {
   machineId,
   enabled,
   title = "Agent setup",
-  note = "Mash reads settings and files for this; it does not start the agents.",
+  note = "Ragabond reads settings and files for this; it does not start the agents.",
   action,
   details,
   detailsOpen = false,
@@ -57,7 +57,7 @@ const reminder = $derived(
 <section class="sec as" aria-label={title}>
   <div class="hd"><h2 class="h2"><Icon icon={RobotIcon} size={15} />{title}</h2>{#if action}{@render action()}{/if}</div>
   {#if setup.isPending && enabled}<p class="meta" role="status">Checking agent setup on {machineId}…</p>{/if}
-  {#if setup.error}<p class="meta"><span class="warn" role="alert">Agent setup on {machineId} is unavailable.</span> A machine running an older Mash cannot report its setup; update it, then check again.</p>{/if}
+  {#if setup.error}<p class="meta"><span class="warn" role="alert">Agent setup on {machineId} is unavailable.</span> A machine running an older Ragabond cannot report its setup; update it, then check again.</p>{/if}
   {#each issues as issue (issue.id)}
     <IssueCard {issue} {plugin} />
   {/each}
@@ -71,7 +71,7 @@ const reminder = $derived(
       {/each}
     </ul>
   {:else if setup.data && !issues.length}
-    <p class="meta" role="status">No agents are set up on {machineId} yet, so Mash reads no chat history there.</p>
+    <p class="meta" role="status">No agents are set up on {machineId} yet, so Ragabond reads no chat history there.</p>
   {/if}
   {#if older}<p class="meta as-note"><ToneIcon tone="idle" size={13} />{older}</p>{/if}
   {#if setup.data || details}

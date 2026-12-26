@@ -183,7 +183,7 @@ function takeBack(exclusion: Exclusion): void {
     margin: 0;
   }
   .bg.warn .meta {
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .bg-q,
   .bg-e {
@@ -240,7 +240,7 @@ function takeBack(exclusion: Exclusion): void {
   }
   .bg-f {
     margin: 12px 0 0;
-    color: var(--status-bad-text);
+    color: var(--text-strong);
     font-size: 13px;
   }
   .bg-a {

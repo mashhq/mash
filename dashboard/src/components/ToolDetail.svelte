@@ -179,7 +179,7 @@ $effect(() => () => controller?.abort());
             {#if summary.heading}<p class="op-e" role="alert">{summary.heading}</p>{/if}
             {#if outcome.answer.reply !== null}<div class="json"><JsonView value={outcome.answer.reply} /></div>
             {:else if outcome.answer.text}<div class="json"><pre>{outcome.answer.text}</pre></div>{/if}
-            {#if summary.state === "busy"}<p class="meta">Another Mash operation is using the index. It usually clears within a minute; run it again.</p>{/if}
+            {#if summary.state === "busy"}<p class="meta">Another Ragabond operation is using the index. It usually clears within a minute; run it again.</p>{/if}
           </section>
         {/if}
         {#if notice}<p class="meta" role="status">{notice}</p>{/if}

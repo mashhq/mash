@@ -32,7 +32,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
 <section class="panel" aria-labelledby="memory-asked">
   <header>
     <h3 id="memory-asked">What agents asked for</h3>
-    <p>Times an agent asked Mash for memory and got the record back, by agent.</p>
+    <p>Times an agent asked Ragabond for memory and got the record back, by agent.</p>
   </header>
   {#if chart.top.length}
     <ChartView
@@ -52,7 +52,7 @@ const plural = (count: number, one: string, many = `${one}s`) =>
   {:else}
     <p class="quiet">No agent has asked for a record yet.</p>
   {/if}
-  {#if chart.shownTotal}<p class="note">Mash's plugin also showed records to agents unasked {plural(chart.shownTotal, "time")}, at the start of a session or beside a file. That is not counted as asking.</p>{/if}
+  {#if chart.shownTotal}<p class="note">Ragabond's plugin also showed records to agents unasked {plural(chart.shownTotal, "time")}, at the start of a session or beside a file. That is not counted as asking.</p>{/if}
   {#if chart.never.length}
     <button class="never" type="button" aria-expanded={chosen === "never"} onclick={() => (chosen = chosen === "never" ? null : "never")}>
       <span><b>Never asked for</b><span>Records in use that no agent has asked for</span></span>

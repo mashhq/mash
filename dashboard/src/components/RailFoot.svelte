@@ -1,44 +1,71 @@
 <script lang="ts">
-// The rail's foot: which machine this dashboard runs on and whether Mash is
-// keeping its index up to date, with the dashboard's one "Check for updates"
-// control beside it.
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+import type { Snippet } from "svelte";
 import { catalogOptions } from "../lib/queries";
 import { statusOptions } from "../lib/status";
-import type { Tone } from "../lib/tone";
 import { updates } from "../lib/updates.svelte";
 import CheckUpdates from "./CheckUpdates.svelte";
-import MachineIcon from "./MachineIcon.svelte";
-import StatusBadge from "./StatusBadge.svelte";
+import MashyButton from "./MashyButton.svelte";
 
-let { unavailable }: { unavailable: boolean } = $props();
+let { unavailable, children }: { unavailable: boolean; children?: Snippet } = $props();
 const client = useQueryClient();
 const catalogue = createQuery(() => catalogOptions);
 const status = createQuery(() => statusOptions);
 const machine = $derived(catalogue.data?.localNode ?? "");
-// Only what the status says: a watcher running for this machine's index.
 const watching = $derived(status.data?.watching);
-// The state reads at a glance: a green check while watching, a dashed ring
-// when not (not a fault: indexing can be run by hand), amber when history
-// cannot be read at all.
-const state = $derived.by((): { tone: Tone; words: string } | undefined => {
-  if (unavailable) return { tone: "warn", words: "history unavailable" };
+const state = $derived.by(() => {
+  if (unavailable) return { marker: "needs-you", words: "History unavailable" };
   if (watching === undefined) return undefined;
-  return watching ? { tone: "ok", words: "watching" } : { tone: "idle", words: "not watching" };
+  return watching
+    ? { marker: "working", words: "Watching" }
+    : { marker: "quiet", words: "Not watching" };
 });
+const description = $derived([state?.words, unavailable ? "" : machine].filter(Boolean).join(" · "));
 </script>
 
 <div class="status">
-  <span class="status-t">{#if machine && !unavailable}<span class="rf-m" title="This machine: {machine}"><MachineIcon {machine} size={12} />{machine}</span>{/if}{#if state}<StatusBadge tone={state.tone} words={state.words} size={12} />{/if}</span>
+  <MashyButton />
+  {@render children?.()}
+  <span class="watcher" role="img" aria-label="Machine watcher" title={description || undefined}>
+    <span class="watcher-icon" aria-hidden="true"></span>
+    {#if state}<span class="watcher-marker {state.marker}" aria-hidden="true"></span>{/if}
+  </span>
   <CheckUpdates compact checking={updates.checking} check={() => updates.check(client)} />
 </div>
 
 <style>
-  .rf-m {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+  .status { display: contents; }
+  .watcher {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    inline-size: 40px;
+    block-size: 40px;
     color: var(--text-muted);
-    font-weight: var(--weight-label);
+  }
+  .watcher-icon {
+    inline-size: 20px;
+    block-size: 20px;
+    background: currentColor;
+    mask: url("../assets/ragabond/icons/terminal-window.svg") center / contain no-repeat;
+  }
+  .watcher-marker {
+    position: absolute;
+    inset-inline-end: 9px;
+    inset-block-end: 11px;
+    inline-size: 8px;
+    block-size: 8px;
+  }
+  .needs-you {
+    background: var(--status-needs-you);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  }
+  .working {
+    border-radius: var(--radius-round);
+    background: var(--status-working);
+  }
+  .quiet {
+    border-radius: var(--radius-round);
+    border: 1.5px solid var(--status-quiet);
   }
 </style>

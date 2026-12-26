@@ -221,7 +221,7 @@ async function approve(code: string, replace: boolean): Promise<void> {
   .adm-warn {
     display: flex;
     gap: 9px;
-    color: var(--status-warn-text);
+    color: var(--text-strong);
   }
   .adm-warn :global(svg) {
     flex: none;

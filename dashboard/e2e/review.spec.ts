@@ -142,8 +142,8 @@ test("what waits is counted on Memory, grouped by why, and copied as a prompt fo
   const documents = documentLoads(page);
   await page.goto("/");
   await followRail(page, "Memory");
-  // The rail marks Memory without renaming its link.
-  await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toContainText("3");
+  // The Memory count lives on the page and its rail link is icon-only.
+  await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toHaveText("");
   const main = page.getByRole("main");
   await expect(main.getByText("3 need you")).toBeVisible();
   await main.getByRole("link", { name: "Review" }).click();
@@ -215,7 +215,9 @@ test("a review is one request for the memory as shown, and takes its item out", 
     related: null,
     queue_revision: "fixture-rec_a3-rec_c1-rec_d4",
   });
-  await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toContainText("2");
+  await expect(
+    page.getByRole("main").getByRole("article", { name: /Conflict|Source changed/ }),
+  ).toHaveCount(2);
 
   // Withdrawing asks first, and cancelling sends nothing.
   const changed = page.getByRole("article", { name: "Source changed" });
@@ -260,7 +262,7 @@ test("a memory that needs nothing says so in one line and marks nothing", async 
   await page.goto("/#/records");
   await expect(page.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   await expect(page.getByText(/need you|needs you/)).toHaveCount(0);
-  await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toHaveText("Memory");
+  await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toHaveText("");
   await page.goto("/#/records/review");
   await expect(page.getByText("Memory needs nothing from you.")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(0);

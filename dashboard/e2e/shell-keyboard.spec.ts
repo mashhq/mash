@@ -1,18 +1,13 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import baseline from "./search-parity.baseline.json" with { type: "json" };
 import { mockShell, rail } from "./shell";
-
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const active = document.activeElement;
-    return active ? (active.getAttribute("aria-label") ?? active.textContent?.trim() ?? "") : "";
-  });
 
 test("a skip link is the first stop and lands on the page's content", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto("/#/projects");
   // Tab only once the page is drawn, or the key lands before the link exists.
-  await expect(rail(page).getByRole("link", { name: "Projects", exact: true })).toBeVisible();
+  await expect(rail(page).getByRole("link", { name: "Chats", exact: true })).toBeVisible();
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Skip to content" });
   await expect(skip).toBeFocused();
@@ -27,57 +22,29 @@ test("a skip link is the first stop and lands on the page's content", async ({ p
   ).toBe(true);
 });
 
-test("each rail row is one tab stop, and arrows open and close its pages", async ({ page }) => {
+test("each rail destination occupies one tab stop", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto("/#/settings");
-  const chevron = rail(page).getByRole("button", { name: /^(Expand|Collapse) Chats$/ });
-  await expect(chevron).toHaveAttribute("tabindex", "-1");
   const chats = rail(page).getByRole("link", { name: "Chats", exact: true });
   await chats.focus();
   await page.keyboard.press("Tab");
   await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toBeFocused();
-  await chats.focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(chevron).toHaveAttribute("aria-expanded", "true");
-  await expect(rail(page).getByRole("link", { name: "Viewing history" })).toBeVisible();
-  await page.keyboard.press("ArrowLeft");
-  await expect(chevron).toHaveAttribute("aria-expanded", "false");
-  await expect(chats).toBeFocused();
 });
 
-test("the phone drawer holds focus while open and returns it to the menu button", async ({
-  page,
-}) => {
+test("the palette holds focus and returns it to Search on Escape", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockShell(page);
   await page.goto("/");
-  const burger = page.getByRole("button", { name: "Open navigation" });
-  await burger.focus();
+  const search = rail(page).getByRole("button", { name: "Search", exact: true });
+  await search.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Close navigation" })).toBeFocused();
-  await expect(page.locator("#col")).toHaveAttribute("inert", "");
-  const inDrawer = () =>
-    page.evaluate(() => document.getElementById("rail")?.contains(document.activeElement));
-  for (let step = 0; step < 25; step++) {
-    await page.keyboard.press("Tab");
-    expect(await inDrawer(), `after ${step + 1} tabs focus is on ${await focused(page)}`).toBe(
-      true,
-    );
-  }
-  for (let step = 0; step < 4; step++) {
-    await page.keyboard.press("Shift+Tab");
-    expect(await inDrawer()).toBe(true);
-  }
+  await expect(page.locator("#q")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".search-palette").locator(":focus")).toHaveCount(1);
   await page.keyboard.press("Escape");
-  await expect(burger).toBeFocused();
-  await expect(page.locator("#col")).not.toHaveAttribute("inert", "");
-
-  // Closing it with its own button returns focus too.
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Close navigation" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(burger).toBeFocused();
+  await expect(page.getByRole("dialog", { name: "Search" })).toHaveCount(0);
+  await expect(search).toBeFocused();
 });
 
 test("Escape closes a filter menu and returns focus to its chip", async ({ page }) => {
@@ -102,9 +69,10 @@ test("the search box shows a focus ring", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto("/");
-  const box = page.locator("form.box");
-  await expect(box).toHaveCSS("outline-style", "none");
-  await page.locator("#q").focus();
+  await expect(rail(page).getByRole("button", { name: "Search", exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const box = page.locator(".search-palette form.box");
+  await expect(page.locator("#q")).toBeFocused();
   await expect(box).toHaveCSS("outline-style", "solid");
   await expect(box).toHaveCSS("outline-width", "2px");
 });
@@ -113,11 +81,9 @@ test("the rail marks recent chats without a query and Search with one", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto("/#/search");
-  const recent = rail(page).getByRole("link", { name: "Recent chats" });
   const chats = rail(page).getByRole("link", { name: "Chats", exact: true });
-  const search = rail(page).getByRole("button", { name: "Search every chat" });
-  await expect(recent).toHaveAttribute("aria-current", "page");
-  await expect(chats).not.toHaveAttribute("aria-current", "page");
+  const search = rail(page).getByRole("button", { name: "Search" });
+  await expect(chats).toHaveAttribute("aria-current", "page");
   await expect(search).not.toHaveAttribute("aria-current", "page");
   await page.goto("/#/search?q=deploy");
   await expect(search).toHaveAttribute("aria-current", "page");
@@ -128,24 +94,46 @@ test("the rail's Search row focuses the search field", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockShell(page);
   await page.goto("/#/settings");
-  await rail(page).getByRole("button", { name: "Search every chat" }).click();
+  await rail(page).getByRole("button", { name: "Search" }).click();
   await expect(page.locator("#q")).toBeFocused();
   await expect(page).toHaveURL(/#\/settings$/);
 });
 
-test("on a short screen the rail's footer stays in view while its rows scroll", async ({
+test("the scoped token query preserves the demo search route and result order", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("http://127.0.0.1:8000/#/");
+  const search = rail(page).getByRole("button", { name: "Search", exact: true });
+  await expect(search).toBeVisible();
+  const field = page.locator(".search-palette #q");
+  await expect(field).toBeHidden();
+  for (const shortcut of ["Control+k", "Meta+k"]) {
+    await page.keyboard.press(shortcut);
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(field).toBeHidden();
+  }
+  await search.click();
+  await expect(field).toBeFocused();
+  await field.fill(baseline.query);
+  await field.press("Enter");
+
+  await expect.poll(() => new URL(page.url()).hash).toBe(baseline.route);
+  const rows = page.locator("#reslist [data-row]");
+  await expect(rows).toHaveCount(baseline.results.length);
+  await expect.poll(() => rows.evaluateAll((items) => items.map((row) => {
+    const hash = new URL((row as HTMLAnchorElement).href).hash;
+    const [path = ""] = hash.split("?", 1);
+    return decodeURIComponent(path.slice("#/chat/".length));
+  }))).toEqual(baseline.results);
+});
+
+test("on a short screen the rail can scroll to its last destination", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 560 });
   await mockShell(page);
   await page.goto("/#/agents");
-  const nav = rail(page);
-  await expect(nav).toHaveClass(/fade-below/);
-  const update = nav.getByRole("button", { name: "Check for updates" });
-  await expect(update).toBeInViewport({ ratio: 1 });
-  await nav.evaluate((element) => element.scrollTo(0, element.scrollHeight));
-  await expect(update).toBeInViewport({ ratio: 1 });
-  await expect(nav.getByRole("link", { name: "Settings", exact: true })).toBeInViewport({
-    ratio: 1,
-  });
+  const settings = rail(page).getByRole("link", { name: "Settings", exact: true });
+  await settings.focus();
+  await expect(settings).toBeInViewport({ ratio: 1 });
 });

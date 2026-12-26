@@ -47,7 +47,7 @@ function readLine(item: Asked): string {
       : "Not asked for",
   ];
   if (item.lastAskedAt !== null) parts.push(`last on ${dateLabel(item.lastAskedAt, timeZone)}`);
-  if (item.shown) parts.push(`shown by Mash's plugin ${times(item.shown)}`);
+  if (item.shown) parts.push(`shown by Ragabond's plugin ${times(item.shown)}`);
   return parts.join(" · ");
 }
 </script>

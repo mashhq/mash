@@ -1,6 +1,6 @@
 // The demo's monthly reflection, made up in the demo's own world: Sam's
 // storefront, billing service, mobile app and infrastructure. Every quote is
-// a message of the demo's history, word for word, as Mash requires.
+// a message of the demo's history, word for word, as Ragabond requires.
 //
 import { projectLabel } from "../lib/browse";
 import { periodChoices } from "../lib/reflectionPeriod";
@@ -211,7 +211,7 @@ export function demoActivity(): number[][] {
     .filter((row) => (row[2] ?? 0) > 0);
 }
 
-/** How the demo's writing of a period stands: Mashy is writing the month in progress. */
+/** How the demo's writing of a period stands: Bondito is writing the month in progress. */
 function writingDemo(
   period: DemoPeriod,
   now: number,
@@ -253,7 +253,7 @@ export function reflectionDemo(
   period: DemoPeriod,
   now: number,
 ): Answer<"/api/insights/reflection"> {
-  // Finished months are written; Mashy is writing the month in progress.
+  // Finished months are written; Bondito is writing the month in progress.
   const written = Date.parse(period.end) <= now;
   return {
     context: reflectionContext(period),

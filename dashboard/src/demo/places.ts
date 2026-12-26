@@ -24,7 +24,7 @@ export const places = {
     path: "/home/sam/code/infra",
     repository: "https://github.com/harbor-goods/infra.git",
   },
-  // The storefront before it moved to harbor-goods: Mash joined the address.
+  // The storefront before it moved to harbor-goods: Ragabond joined the address.
   storefrontEarlier: {
     path: "/home/sam/code/storefront",
     repository: "https://github.com/sam/storefront.git",

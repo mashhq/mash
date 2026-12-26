@@ -141,10 +141,10 @@ const formats = [
   },
   {
     value: "archive",
-    name: "Mash archive",
+    name: "Ragabond archive",
     icon: ArchiveIcon,
     tint: "var(--hue-export-archive)",
-    about: "A full backup of one machine, the only kind Mash can restore. Made on that machine.",
+    about: "A full backup of one machine, the only kind Ragabond can restore. Made on that machine.",
   },
 ] as const satisfies readonly { value: Format; [key: string]: unknown }[];
 
@@ -198,7 +198,7 @@ const onlyAgent = $derived(applied.agents.length === 1 ? applied.agents[0] : und
 const backup = "mash export ~/mash-backup";
 </script>
 
-<div><h1 class="h1">Export chats</h1><p class="meta" style:margin-top="6px">Copy many chats out of Mash at once.</p></div>
+<div><h1 class="h1">Export chats</h1><p class="meta" style:margin-top="6px">Copy many chats out of Ragabond at once.</p></div>
 
 <QueryError title="Couldn’t load chats" query={catalogue} />
 {#if catalogue.isPending}<div class="card pad0"><Skeleton rows={5} /></div>{/if}
@@ -234,7 +234,7 @@ const backup = "mash export ~/mash-backup";
   <div class="cols xcols">
   <div class="c-main">
   {#if format === "archive"}
-    <p class="card tight cream" role="status">A Mash archive is not made from this list: it holds every chat on the machine where you make it. To choose chats here, pick Markdown or JSON.</p>
+    <p class="card tight cream" role="status">A Ragabond archive is not made from this list: it holds every chat on the machine where you make it. To choose chats here, pick Markdown or JSON.</p>
   {:else}
   <p role="status" style:font-size="14px" style:margin-bottom="12px">
     <b>{count(chosen.length, "chat")}</b> will be exported{#if !filtered}, which is every chat this dashboard lists{/if}.
@@ -292,12 +292,12 @@ const backup = "mash export ~/mash-backup";
   {#if format === "archive"}
     <div class="card xcard">
       <b>Make a full backup on the machine itself</b>
-      <p style:font-size="13px">A Mash archive always holds one machine’s whole history. Run this there, with a folder that does not exist yet:</p>
+      <p style:font-size="13px">A Ragabond archive always holds one machine’s whole history. Run this there, with a folder that does not exist yet:</p>
       <CommandLine text={backup} />
       <p style:font-size="13px">Restoring one is covered in <a class="a" href="https://getmash.io/upgrades/" rel="noreferrer">backups and upgrades</a>.</p>
     </div>
   {:else}
-    <p style:display="flex" style:gap="10px" style:font-size="13px" style:color="var(--text-strong)"><ToneIcon tone="warn" size={16} /><span>The download holds these chats in full, including any passwords or private details said in them. {inDesktopApp() ? "Mash saves it in your Downloads folder" : "Your browser saves it"} as one .zip file; attachments are not included.</span></p>
+    <p style:display="flex" style:gap="10px" style:font-size="13px" style:color="var(--text-strong)"><ToneIcon tone="warn" size={16} /><span>The download holds these chats in full, including any passwords or private details said in them. {inDesktopApp() ? "Ragabond saves it in your Downloads folder" : "Your browser saves it"} as one .zip file; attachments are not included.</span></p>
   {/if}
   </section>
 

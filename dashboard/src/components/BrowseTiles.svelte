@@ -114,7 +114,7 @@ function plural(count: number, word: string): string {
   <header class="bt-h">
     <div>
       <h1 class="h1">Agents</h1>
-      <p class="meta">{plural(chats.length, "chat")} from {plural(groups.length, "agent")}{machineCount > 1 ? ` on ${plural(machineCount, "machine")}` : ""}. Mash reads the history each agent already keeps.</p>
+      <p class="meta">{plural(chats.length, "chat")} from {plural(groups.length, "agent")}{machineCount > 1 ? ` on ${plural(machineCount, "machine")}` : ""}. Ragabond reads the history each agent already keeps.</p>
     </div>
     <span class="bt-a">
       <button class="btn" type="button" disabled={checking} onclick={checkAgain}><Icon icon={ArrowsClockwiseIcon} size={15} />{checking ? "Checking…" : "Check again"}</button>
@@ -140,7 +140,7 @@ function plural(count: number, word: string): string {
   <ConnectorPackages />
   <ExporterReports />
   {#if own && reachable}
-    <AgentSetupList machineId={own} enabled title="Agent setup on {own}" note="Connection lets an agent search Mash; the plugin and skill teach it when to." />
+    <AgentSetupList machineId={own} enabled title="Agent setup on {own}" note="Connection lets an agent search Ragabond; the plugin and skill teach it when to." />
   {/if}
 {:else}
   {#snippet machineGrid()}

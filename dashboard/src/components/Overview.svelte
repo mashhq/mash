@@ -1,305 +1,125 @@
 <script lang="ts">
-// The overview: a greeting and what the history holds, one line per part of
-// Mash with a card for anything to do, the latest chat to pick up, a row of
-// counts, then recent chats beside what is waiting in memory and where the
-// history comes from. Every number is counted from what
-// the dashboard has read; nothing here is estimated.
-
 import { createQuery } from "@tanstack/svelte-query";
-import BrainIcon from "phosphor-svelte/lib/BrainIcon";
-import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
-import ChatIcon from "phosphor-svelte/lib/ChatIcon";
-import ClockIcon from "phosphor-svelte/lib/ClockIcon";
-import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
-import RobotIcon from "phosphor-svelte/lib/RobotIcon";
-import Icon from "$lib/components/Icon.svelte";
-import { agentInfo } from "../lib/agents";
-import { asset } from "../lib/asset";
-import { groupChats } from "../lib/browse";
+import { agentInfo, agents } from "../lib/agents";
+import { whenLabel } from "../lib/browse";
+import { chatMenu } from "../lib/chatMenu";
+import { contextMenu } from "../lib/contextMenu.svelte";
+import { plainTitle } from "../lib/markdown";
 import { onThisMachine } from "../lib/openIn";
 import { stableRead } from "../lib/queries";
-import {
-  decisionOptions,
-  decisionsByChat,
-  type RecordPage,
-  scopedRecordPage,
-} from "../lib/records";
-import { scope, scopeText } from "../lib/scope.svelte";
+import { scopedRecordPage } from "../lib/records";
+import { chatHref } from "../lib/route.svelte";
+import { scopeText } from "../lib/scope.svelte";
 import { createScoped } from "../lib/scoped.svelte";
-import { foldedNote } from "../lib/subagents";
-import HealthSummary from "./HealthSummary.svelte";
-import OverviewChats from "./OverviewChats.svelte";
+import type { ChatSummary, NativeAgent } from "../lib/types";
+import AgentMark from "./AgentMark.svelte";
+import MachineFilter from "./MachineFilter.svelte";
 import OverviewResume from "./OverviewResume.svelte";
-import OverviewSide from "./OverviewSide.svelte";
 import QueryError from "./QueryError.svelte";
-import ScopeNote from "./ScopeNote.svelte";
-import Skeleton from "./Skeleton.svelte";
 
-// Everything here follows the viewing scope chosen in the top bar.
 const catalogue = createScoped();
-// A catalogue failure still permits a memory request to the same server.
-const reading = $derived(
-  catalogue.data?.scope ?? (catalogue.isError ? scope.resolve() : undefined),
-);
-function memoryQuery(params: string) {
-  return () => ({
-    ...stableRead,
-    queryKey: ["records", `overview:${params}`, reading ? scopeText(reading) : ""],
-    enabled: reading !== undefined,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      reading
-        ? scopedRecordPage(params, reading, signal)
-        : Promise.reject(new Error("The viewing scope is not known yet.")),
-  });
-}
-const memories = createQuery(memoryQuery(""));
-// Memories agents saved that nobody has confirmed yet.
-const waiting = createQuery(memoryQuery("review=candidate"));
-// Both lists follow the index by themselves (see lib/live.ts).
 const chats = $derived(catalogue.data?.chats ?? []);
-const latest = $derived(chats[0]);
-const recent = $derived(chats.slice(0, 7));
-// Chats that produced decisions say how many; the memory page reads the same list.
-const decisions = createQuery(() => decisionOptions);
-const decided = $derived(decisionsByChat(decisions.data?.records ?? []));
-const machines = $derived(groupChats(chats, (chat) => chat.machine));
-const providers = $derived(groupChats(chats, (chat) => chat.agent));
-const localNode = $derived(catalogue.data?.localNode ?? "");
-
-/** A count read from one page of a longer list is a lower bound, and says so. */
-function counted(page: RecordPage): string {
-  const more = page.nextOffset !== null;
-  return `${page.records.length.toLocaleString()}${more ? "+" : ""}`;
-}
-// Only memories whose current revision still awaits a review count, whatever
-// the server's filter let through.
-const unconfirmed = $derived(
-  (waiting.data?.page.records ?? []).filter((record) => {
-    const revision = record.revisions.find((item) => item.revision === record.currentRevision);
-    return revision?.review === "candidate";
-  }),
-);
-const waitingCount = $derived(
-  waiting.data ? counted({ ...waiting.data.page, records: unconfirmed }) : "",
-);
-const plural = (count: number, word: string) =>
-  `${count.toLocaleString()} ${word}${count === 1 ? "" : "s"}`;
-
-// The greeting follows the reader's own clock.
-const hour = new Date().getHours();
-const greeting =
-  hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon";
-const summary = $derived.by(() => {
-  if (!catalogue.data) return "";
-  const held = `${plural(chats.length, "chat")} from ${plural(providers.length, "agent")} on ${plural(machines.length, "machine")}${foldedNote(catalogue.data.folded)}.`;
-  if (!unconfirmed.length) return held;
-  const one = waitingCount === "1";
-  return `${held} ${waitingCount} ${one ? "memory is" : "memories are"} waiting for you.`;
+const local = $derived(catalogue.data?.localNode);
+const waiting = createQuery(() => {
+  const reading = catalogue.data?.scope;
+  return {
+    ...stableRead,
+    queryKey: ["records", "overview:review=candidate", reading && scopeText(reading)],
+    enabled: reading !== undefined,
+    queryFn: ({ signal }: { signal: AbortSignal }) => {
+      if (!reading) throw new Error("The viewing scope is not known yet.");
+      return scopedRecordPage("review=candidate", reading, signal);
+    },
+  };
 });
-
-// Each tile's line under the number is drawn only from what was read.
-const weekAgo = Date.now() - 7 * 86_400_000;
-const activeThisWeek = $derived(chats.filter((chat) => (chat.updatedMs ?? 0) >= weekAgo).length);
-const mostUsed = $derived(
-  [...providers].sort((a, b) => b.chats.length - a.chats.length)[0]?.chats[0]?.agent,
-);
-const tiles = $derived([
-  {
-    label: "Chats",
-    icon: ChatIcon,
-    value: chats.length.toLocaleString(),
-    sub: activeThisWeek ? `${activeThisWeek.toLocaleString()} active this week` : "",
-    href: "#/search",
-  },
-  {
-    label: "Memories",
-    icon: BrainIcon,
-    value: memories.data ? counted(memories.data.page) : "",
-    sub: unconfirmed.length ? `${waitingCount} waiting for you` : "",
-    href: "#/records?",
-  },
-  {
-    label: "Machines",
-    icon: LaptopIcon,
-    value: machines.length.toLocaleString(),
-    sub: "",
-    href: "#/machines",
-  },
-  {
-    label: "Agents",
-    icon: RobotIcon,
-    value: providers.length.toLocaleString(),
-    sub: providers.length > 1 && mostUsed ? `${agentInfo(mostUsed).name} most used` : "",
-    href: "#/agents",
-  },
-]);
+const needsReview = $derived(new Set(
+  (waiting.data?.page.records ?? []).flatMap((record) => {
+    const current = record.revisions.find((revision) => revision.revision === record.currentRevision);
+    return current?.review === "candidate" ? current.evidence.map((source) => source.chatId) : [];
+  }),
+));
+const statuses = ["Needs you", "Working", "Quiet"] as const;
+const markers = { "Needs you": "needs-you", Working: "working", Quiet: "quiet" } as const;
+function status(chat: ChatSummary): (typeof statuses)[number] {
+  if (needsReview.has(chat.id)) return "Needs you";
+  return chat.subagent?.finished === false ? "Working" : "Quiet";
+}
+const groups = $derived(statuses.map((label) => ({
+  label,
+  rows: chats.filter((chat) => status(chat) === label),
+})));
+const nativeAgents = Object.keys(agents) as NativeAgent[];
+const now = Date.now();
+const key = (chat: ChatSummary) => JSON.stringify([chat.machine, chat.id]);
+let selected = $state("");
+const current = $derived(chats.find((chat) => key(chat) === selected) ??
+  groups.find((group) => group.rows.length)?.rows[0]);
+function menu(event: MouseEvent, chat: ChatSummary): void {
+  contextMenu.show(event, chatMenu(chat, chatHref(chat.id, chat.machine), onThisMachine(chat, local)));
+}
 </script>
 
-<div class="ov-head">
-  <h1 class="h1 ov-h1">{greeting}</h1>
-  <p class="ov-sum">{summary}<ScopeNote scoped={catalogue.data} /></p>
-</div>
-<HealthSummary />
-<QueryError title="Couldn’t load chats" query={catalogue} />
-{#if latest && catalogue.data}
-  <OverviewResume chat={latest} local={onThisMachine(latest, localNode)} />
-{/if}
-{#if catalogue.data && chats.length}
-  <div class="ov-tiles">
-    {#each tiles as tile (tile.label)}
-      <a class="ov-tile" href={tile.href}><span class="ov-tile-l"><Icon icon={tile.icon} size={15} />{tile.label}</span><b>{tile.value || "–"}</b>{#if tile.sub}<span class="ov-tile-s">{tile.sub}</span>{/if}</a>
-    {/each}
-  </div>
-{/if}
-<div class="ov-cols">
-  <section class="ov-main" aria-labelledby="ov-recent">
-    <div class="ov-h">
-      <h2 id="ov-recent"><Icon icon={ClockIcon} size={15} />Recent chats</h2>
-      {#if chats.length}<a href="#/search">All chats<Icon icon={CaretRightIcon} size={13} /></a>{/if}
-    </div>
-    {#if catalogue.isPending}<div class="card pad0"><Skeleton rows={7} /></div>{/if}
-    {#if recent.length}<OverviewChats chats={recent} {decided} />{/if}
-    {#if catalogue.data && !chats.length}
-      <div class="card empty">
-        <img src={asset("mashy.png")} alt="" />
-        <p>No indexed chats yet. <a class="a" href="https://getmash.io/synchronization/#refresh-now">Update your chat history</a>.</p>
+<div class="home-bands">
+  <section class="home-context" aria-labelledby="home-title">
+    <header>
+      <h1 id="home-title">Home</h1>
+      <div class="agent-status">
+        {#each nativeAgents as agent (agent)}
+          {@const state = statuses.find((label) => groups.find((group) => group.label === label)?.rows.some((chat) => chat.agent === agent))}
+          <span class="agent-state" role="img" aria-label={state ? agentInfo(agent).name + " · " + state : agentInfo(agent).name}>
+            <AgentMark {agent} size="sm" />
+            {#if state}<span class="state-marker {markers[state]}" aria-hidden="true"></span>{/if}
+          </span>
+        {/each}
       </div>
-    {/if}
+    </header>
+    {#if !catalogue.error}<MachineFilter place="bar" />{/if}
+    <QueryError title="Couldn’t load chats" query={catalogue} />
+    <div aria-label="Chats">
+      {#each groups as group (group.label)}
+        <section class="home-group">
+          <h2>{group.label}</h2>
+          {#each group.rows as chat (key(chat))}
+            <button type="button" class="home-row" aria-pressed={current === chat} onclick={() => (selected = key(chat))} oncontextmenu={(event) => menu(event, chat)}>
+              <AgentMark agent={chat.agent} size="sm" />
+              <span class="row-title">{plainTitle(chat.title)}</span>
+              {#if chat.updatedMs !== undefined}<time>{whenLabel(chat.updatedMs, now)}</time>{/if}
+            </button>
+          {/each}
+        </section>
+      {/each}
+    </div>
     {#each catalogue.data?.warnings ?? [] as warning (warning)}<p class="meta" role="status">{warning}</p>{/each}
   </section>
-  <div class="ov-side">
-    <OverviewSide {unconfirmed} recent={memories.data?.page.records} memoriesPending={memories.isPending && reading !== undefined} {machines} {providers} {localNode} />
-    <QueryError title="Couldn’t load memory" query={memories} />
+  <div class="home-detail">
+    {#if current}
+      <OverviewResume chat={current} local={onThisMachine(current, local)} />
+    {:else if catalogue.data && !catalogue.isFetching}
+      <p class="home-empty">No indexed chats yet. <a class="a" href="https://getmash.io/synchronization/#refresh-now">Update your chat history</a>.</p>
+    {/if}
   </div>
 </div>
 
 <style>
-  .ov-head {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .ov-h1 {
-    font-size: 24px;
-    font-weight: var(--weight-strong);
-    letter-spacing: -0.03em;
-  }
-  .ov-sum {
-    margin: 0;
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-  .ov-tiles {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-  }
-  .ov-tile {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-    padding: 14px 16px;
-    border-radius: var(--radius-7);
-    background: var(--surface-raised);
-    box-shadow: var(--shadow-pick);
-    color: var(--text-strong);
-  }
-  .ov-tile:hover {
-    color: var(--text-strong);
-    background: var(--surface-hover);
-  }
-  .ov-tile-l {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--text-faint);
-  }
-  .ov-tile b {
-    font-size: 22px;
-    font-weight: var(--weight-strong);
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
-  .ov-tile-s {
-    font-size: 12px;
-    color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ov-cols {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 24px;
-  }
-  .ov-main {
-    flex: 2 1 440px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .ov-side {
-    flex: 1 1 300px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .ov-h {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .ov-h h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 14px;
-    font-weight: var(--weight-strong);
-    color: var(--text-strong);
-  }
-  .ov-h a {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    font-size: 13px;
-    color: var(--text-muted);
-  }
-  .ov-h a:hover {
-    color: var(--text-strong);
-  }
-  /* The section's icon shows only on a phone, as the phone wireframe draws it. */
-  .ov-h h2 :global(svg) {
-    display: none;
-    color: var(--text-muted);
-  }
-  @media (max-width: 640px) {
-    .ov-h h2 :global(svg) {
-      display: block;
-    }
-  }
-  /* A phone has the summary's counts in the first line already, and needs
-     the room for the health lines and recent chats on one screen. */
-  @media (max-width: 640px) {
-    .ov-tiles {
-      display: none;
-    }
-  }
-  @media (max-width: 800px) {
-    .ov-tiles {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .ov-h1 {
-      font-size: 26px;
-    }
-    .ov-sum {
-      font-size: 15px;
-    }
-  }
+  :global(#app #main:has(> .home-bands)) { max-width: none; padding-block-start: 0; padding-inline: 0; gap: 0; }
+  .home-bands { display: flex; flex: 1; min-height: 100dvh; }
+  .home-context { width: var(--band-context); flex: 0 0 var(--band-context); min-width: 0; padding: var(--space-24) var(--space-16); border-inline-end: 1px solid var(--graph-divider); }
+  .home-detail { flex: 1; min-width: 0; }
+  .home-empty { padding: var(--space-48) var(--space-64); font: var(--type-body); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+  h1 { font: var(--type-title); }
+  h2 { font: var(--type-group); color: var(--text-faint); margin: var(--space-16) var(--space-4) var(--space-4); }
+  .agent-status { display: flex; gap: var(--space-8); }
+  .agent-state { display: inline-flex; position: relative; }
+  .agent-state :global(.mark.sm) { width: 14px; height: 14px; }
+  .state-marker { position: absolute; width: 10px; height: 10px; inset: auto -3px -3px auto; }
+  .needs-you { background: var(--status-needs-you); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+  .working { background: var(--status-working); border-radius: var(--radius-full); }
+  .quiet { border: 1.5px solid var(--status-quiet); border-radius: var(--radius-full); }
+  .home-row { position: relative; display: flex; align-items: center; width: 100%; height: 36px; gap: var(--space-8); padding-inline: var(--space-8); border-radius: var(--radius-control); color: var(--text-body); font: var(--type-list); }
+  .home-row[aria-pressed="true"], .home-row:hover { background: var(--bg-selected); color: var(--text-strong); }
+  .home-row[aria-pressed="true"]::before { content: ""; position: absolute; inset: var(--space-8) auto auto 0; width: 2px; height: 20px; background: var(--brand-red); }
+  .home-row :global(.mark.sm) { width: 20px; height: 20px; flex: 0 0 20px; }
+  .row-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
+  time { flex: none; color: var(--text-faint); font: var(--type-list-sm); }
 </style>

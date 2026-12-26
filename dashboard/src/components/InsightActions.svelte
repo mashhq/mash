@@ -44,7 +44,7 @@ function download(): void {
 <div class="actions"><button class="btn sm" type="button" disabled={!evidence.length} onclick={() => prepare("memory")}>Prepare memory handoff</button><button class="btn sm" type="button" disabled={!evidence.length} onclick={() => prepare("skill")}>Draft skill</button></div>
 <Dialog.Root bind:open><Dialog.Content class="h-fit w-[min(760px,96vw)] max-h-[92vh] overflow-auto p-5" aria-describedby={undefined}>
   <header><Dialog.Title>{mode === "skill" ? "Draft a reusable skill" : "Prepare memory handoff"}</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close draft"><Icon icon={XIcon} size={16} /></Dialog.Close></header>
-  <p>{mode === "skill" ? "Edit the guidance and describe when it applies before adding it to your agent’s skills." : "Paste this into an agent with Mash’s save-memory skill. The agent can review the evidence and ask for your confirmation before saving."}</p>
+  <p>{mode === "skill" ? "Edit the guidance and describe when it applies before adding it to your agent’s skills." : "Paste this into an agent with Ragabond’s save-memory skill. The agent can review the evidence and ask for your confirmation before saving."}</p>
   <label for="insight-action-draft">{mode === "skill" ? "SKILL.md draft" : "Memory handoff"}</label>
   <textarea id="insight-action-draft" bind:value={draft} rows="16" spellcheck="false"></textarea>
   <p>The draft includes selected conversation excerpts and their evidence IDs.</p>

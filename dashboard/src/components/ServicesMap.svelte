@@ -269,7 +269,7 @@ const verbText = (edge: Edge) =>
     stroke-width: 1;
   }
   .edge.broken {
-    stroke: var(--status-bad);
+    stroke: var(--status-needs-you);
     stroke-dasharray: 5 4;
   }
   .edge.unconfirmed {
@@ -284,7 +284,7 @@ const verbText = (edge: Edge) =>
     fill: var(--text-faint);
   }
   .edge-l.broken {
-    fill: var(--status-bad-text);
+    fill: var(--status-needs-you);
   }
   .spot {
     position: absolute;
@@ -331,8 +331,8 @@ const verbText = (edge: Edge) =>
     color: var(--text-muted);
   }
   .link.broken {
-    border-left: 2px dashed var(--status-bad);
-    color: var(--status-bad-text);
+    border-left: 2px dashed var(--status-needs-you);
+    color: var(--text-strong);
   }
   .link.unconfirmed {
     border-left-style: dashed;

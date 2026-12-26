@@ -7,7 +7,7 @@ import Icon from "$lib/components/Icon.svelte";
 import { type UpdateOffer, updateView } from "../lib/appUpdate.svelte";
 import ToneIcon from "./ToneIcon.svelte";
 
-// The strip across the top of the desktop app's window when a newer Mash
+// The strip across the top of the desktop app's window when a newer Ragabond
 // exists: which version, one button that gets it the way this copy can
 // (install and restart, the downloads page, or the apt command) and Later.
 // While the app downloads or installs it shows that instead, and a failure
@@ -30,7 +30,7 @@ async function copy(text: string): Promise<void> {
 }
 </script>
 
-<aside class="upd" class:warn={view.tone === "warn"} aria-label="Mash update">
+<aside class="upd" class:warn={view.tone === "warn"} aria-label="Ragabond update">
   <ToneIcon tone={view.tone} size={16} />
   <div class="upd-t" role="status">
     <b>{view.title}</b>
@@ -64,14 +64,14 @@ async function copy(text: string): Promise<void> {
     gap: 8px 12px;
     padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
     border-bottom: var(--border-divider);
-    background: var(--status-info-bg);
+    background: var(--bg-selected);
     color: var(--text-strong);
     font-family: var(--type-sans);
     font-size: 13.5px;
     line-height: 1.45;
   }
   .upd.warn {
-    background: var(--status-warn-bg);
+    background: var(--bg-selected);
   }
   .upd-t {
     flex: 1 1 240px;

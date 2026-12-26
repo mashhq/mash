@@ -1,4 +1,4 @@
-// The conversation with Mashy. It belongs to this tab: it survives moving
+// The conversation with Bondito. It belongs to this tab: it survives moving
 // between pages, is never saved, and is not part of the indexed history.
 import { type AssistantEvent, answer, ask, type OpenChat, type Turn } from "./assistant";
 import { settingsHref } from "./route.svelte";
@@ -17,7 +17,7 @@ const titles: Record<string, string> = {
   unreachable: "Couldn’t reach the model",
   refused: "The model’s service refused the key",
   limited: "The model’s service is busy",
-  failed: "Mashy couldn’t answer",
+  failed: "Bondito couldn’t answer",
 };
 
 /** A turn as the panel shows it: a question keeps the passage it was about. */
@@ -25,7 +25,7 @@ interface ShownTurn extends Turn {
   readonly passage?: string;
 }
 
-/** What to ask Mashy about a passage the reader selected. */
+/** What to ask Bondito about a passage the reader selected. */
 export const PASSAGE_QUESTIONS = [
   "Explain this in plain words",
   "Where else did this come up?",
@@ -88,7 +88,7 @@ class Conversation {
   }
 
   /**
-   * Answers a question on a dashboard without a model: Mashy is shown
+   * Answers a question on a dashboard without a model: Bondito is shown
    * everywhere so people know it exists, and says how to set it up.
    */
   unavailable(question: string): void {
@@ -97,8 +97,8 @@ class Conversation {
     this.turns = [...this.turns, { role: "user", content: text }];
     this.note = {
       kind: "error",
-      title: "Mashy isn’t set up yet",
-      text: "Mashy answers from your history using a model service you choose, with your own API key. Add one in Settings.",
+      title: "Bondito isn’t set up yet",
+      text: "Bondito answers from your history using a model service you choose, with your own API key. Add one in Settings.",
       retry: false,
       link: { href: settingsHref("assistant"), label: "Open Settings" },
     };
@@ -145,14 +145,14 @@ class Conversation {
         finished = true;
         this.note = {
           kind: "error",
-          title: titles[event.reason] ?? "Mashy couldn’t answer",
+          title: titles[event.reason] ?? "Bondito couldn’t answer",
           text: event.message,
           retry: event.reason !== "refused",
         };
       }
     };
     try {
-      // Mashy's suggested next questions are for the reader, not for Mashy.
+      // Bondito's suggested next questions are for the reader, not for Bondito.
       const said = this.turns.map((turn) => ({
         role: turn.role,
         content: turn.role === "assistant" ? answer(turn.content).body : turn.content,
@@ -162,7 +162,7 @@ class Conversation {
         this.note = {
           kind: "error",
           title: "The answer was cut short",
-          text: "The connection to Mash closed before Mashy finished.",
+          text: "The connection to Ragabond closed before Bondito finished.",
           retry: true,
         };
     } catch (error) {
@@ -172,7 +172,7 @@ class Conversation {
       else
         this.note = {
           kind: "error",
-          title: "Mashy couldn’t answer",
+          title: "Bondito couldn’t answer",
           // A browser's own words for a lost connection say nothing useful.
           text:
             error instanceof TypeError || !(error instanceof Error)
@@ -210,7 +210,7 @@ class Conversation {
     this.passageChat = undefined;
   }
 
-  /** Opens Mashy on a passage the reader selected. */
+  /** Opens Bondito on a passage the reader selected. */
   about(passage: string, openChat?: OpenChat): void {
     this.passage = passage.trim();
     this.passageChat = openChat;

@@ -111,7 +111,7 @@ function literal(value: string): boolean {
 
 <style>
   figure { margin: 0; min-width: 0; overflow: hidden; }
-  svg { display: block; max-width: 100%; font-family: var(--type-sans); font-weight: 500; }
+  svg { display: block; max-width: 100%; font-family: var(--type-sans); font-weight: var(--weight-regular); }
   .cloud_notice { font-size: 11px; font-weight: 400; }
   .selectable { cursor: pointer; }
   details { margin-top: 16px; font-size: 12px; color: var(--text-muted); }

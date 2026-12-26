@@ -8,6 +8,7 @@ import { chatMenu } from "../lib/chatMenu";
 import { contextMenu } from "../lib/contextMenu.svelte";
 import { plainTitle } from "../lib/markdown";
 import { current } from "../lib/memorySearch";
+import { navigate } from "../lib/navigation";
 import { onThisMachine } from "../lib/openIn";
 import { catalogOptions } from "../lib/queries";
 import { kindIcons } from "../lib/recordIcons";
@@ -39,6 +40,8 @@ let {
   saved = [],
   parentTitle,
   selected = false,
+  selectionKind = "true",
+  compact = false,
   onselect,
 }: {
   chat: ChatSummary;
@@ -54,6 +57,8 @@ let {
   saved?: readonly NativeRecord[];
   parentTitle?: string | undefined;
   selected?: boolean;
+  selectionKind?: "true" | "page";
+  compact?: boolean;
   /** The reader moved to this row, with the pointer or the keyboard. */
   onselect?: () => void;
 } = $props();
@@ -65,12 +70,35 @@ const memoryHref = $derived(recordsHref(new URLSearchParams({ chat: chat.id })))
 const catalogue = createQuery(() => catalogOptions);
 function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
   const local = onThisMachine(chat, catalogue.data?.localNode);
-  contextMenu.show(event, chatMenu(chat, href, local));
+  const entries = chatMenu(chat, href, local);
+  if (compact && saved.length) {
+    entries.push("separator");
+    for (const record of saved.slice(0, savedShown)) {
+      const revision = current(record);
+      if (revision) {
+        entries.push({
+          title: `Saved as ${kindWithArticle(revision.details.kind)}`,
+          run: () => navigate(recordHref(record.id, record.node, memoryHref)),
+        });
+      }
+    }
+    if (saved.length > savedShown) {
+      entries.push({ title: `and ${saved.length - savedShown} more`, run: () => navigate(memoryHref) });
+    }
+  }
+  contextMenu.show(event, entries);
 }
 </script>
 
+{#if compact}
+<a class="sr sr-compact chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? selectionKind : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
+  <AgentMark agent={chat.agent} size="sm" />
+  <span class="sr-title"><Highlight text={plainTitle(chat.title)} {query} /></span>
+  {#if chat.updatedMs !== undefined}<span class="sr-when">{whenLabel(chat.updatedMs, now)}</span>{/if}
+</a>
+{:else}
 <div class="sr-w">
-<a class="sr chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? "true" : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
+<a class="sr chatrow" class:on={selected} {href} oncontextmenu={(event) => menu(event, chat, href)} aria-current={selected ? selectionKind : undefined} data-row onmouseenter={onselect} onfocus={onselect}>
   <span class="sr-t">
     <AgentMark agent={chat.agent} size="sm" />
     <b><Highlight text={plainTitle(chat.title)} {query} /></b>
@@ -92,6 +120,8 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
   </p>
 {/if}
 </div>
+
+{/if}
 
 <style>
   .sr-w {
@@ -188,4 +218,33 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .sr-compact {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    gap: var(--space-8);
+    padding: 0 var(--space-8);
+    border-radius: var(--radius-control);
+    color: var(--text-body);
+    font: var(--type-list);
+  }
+  .sr-compact:hover, .sr-compact.on { background: var(--bg-selected); color: var(--text-strong); }
+  .sr-compact.on::before {
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: var(--space-8);
+    inline-size: 2px;
+    block-size: 20px;
+    background: var(--brand-red);
+    content: "";
+  }
+  .sr-compact :global(.mark.sm) { flex: 0 0 20px; width: 20px; height: 20px; }
+  .sr-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sr-compact .sr-when { flex: none; color: var(--text-faint); font: var(--type-list-sm); }
+  .sr-compact :global(mark) { background: transparent; box-shadow: none; color: inherit; }
 </style>

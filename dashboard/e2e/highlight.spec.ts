@@ -135,7 +135,8 @@ test("find in chat matches text that colouring split into pieces", async ({ page
   const fence = page.locator('main pre[data-highlight="rust"]:has(> code)');
   await expect(fence.locator("code span").first()).toBeVisible();
   // "u32 = 40" crosses several coloured tokens.
-  await page.getByRole("button", { name: /Find in chat/ }).click();
+  await page.getByRole("button", { name: "Chat actions" }).click();
+  await page.getByRole("menuitem", { name: "Find in chat" }).click();
   await page.getByLabel("Find in this chat").fill("u32 = 40");
   await expect(page.locator(".findn")).toHaveText(/^1 (of 1|match)/);
   await page.getByLabel("Find in this chat").press("Enter");

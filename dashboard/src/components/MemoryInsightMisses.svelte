@@ -40,7 +40,7 @@ const when = (at: number) =>
   <section class="panel" aria-labelledby="memory-misses">
     <header>
       <h3 id="memory-misses">Recalls that came back empty</h3>
-      <p>{chart.total.toLocaleString()} {chart.total === 1 ? "time" : "times"} an agent, or Mash's plugin for it, looked for memory and nothing applied, by the project it looked in. Mash keeps no search words.</p>
+      <p>{chart.total.toLocaleString()} {chart.total === 1 ? "time" : "times"} an agent, or Ragabond's plugin for it, looked for memory and nothing applied, by the project it looked in. Ragabond keeps no search words.</p>
     </header>
     <ChartView
       kind="stacked_bar"

@@ -70,7 +70,7 @@ async function step(confirm?: string): Promise<void> {
     if (confirm) done = answer.moved ?? null;
     else preview = answer.moved ?? null;
   } catch (error) {
-    failure = error instanceof ProjectRefused ? error.message : "Mash did not take the change.";
+    failure = error instanceof ProjectRefused ? error.message : "Ragabond did not take the change.";
     preview = null;
   } finally {
     busy = false;
@@ -151,7 +151,7 @@ async function step(confirm?: string): Promise<void> {
   }
   .mv-f {
     margin: 12px 0 0;
-    color: var(--status-bad-text);
+    color: var(--text-strong);
     font-size: 13px;
   }
   .mv-a {
