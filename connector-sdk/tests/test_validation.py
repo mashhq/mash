@@ -15,7 +15,7 @@ from mash.connector.connector import _batches
         ("id", 1),
         ("id", "é" * 129),
         ("id", "line\nbreak"),
-        ("role", "tool"),
+        ("role", "admin"),
         ("text", b"not text"),
         ("text", "\ud800"),
         ("at", True),

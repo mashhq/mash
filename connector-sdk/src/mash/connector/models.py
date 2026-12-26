@@ -23,7 +23,11 @@ from .validation import (
 )
 
 type JSON = JsonValue
-type Role = Literal["user", "assistant", "system", "developer"]
+type Role = Literal["user", "assistant", "system", "developer", "tool"]
+type MessageOrigin = Literal[
+    "person", "harness", "notification", "agent", "program", "schedule"
+]
+type StartMode = Literal["interactive", "headless", "unknown"]
 
 
 def derive_id(chat: str, source_key: str) -> str:
@@ -40,6 +44,122 @@ def derive_id(chat: str, source_key: str) -> str:
         digest.update(len(encoded).to_bytes(8, "big"))
         digest.update(encoded)
     return digest.hexdigest()
+
+
+type DurationSource = Literal["provider", "execution_boundaries", "message_boundaries"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Execution:
+    """A provider's execution measurement for one tool invocation.
+
+    Mirrors ``mash_model::tools::Execution``: every field is optional and
+    omitted from the wire record when unset. A duration and its source are
+    recorded together or not at all, and a duration claimed to come from
+    execution boundaries must agree with them — the same invariants the
+    Rust type validates.
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    status: str | None = None
+    duration_ms: ExecutionTime | None = None
+    started_at: ExecutionTime | None = None
+    completed_at: ExecutionTime | None = None
+    duration_source: DurationSource | None = None
+
+    @model_validator(mode="after")
+    def duration_matches_source(self) -> Self:
+        if (self.duration_ms is None) != (self.duration_source is None):
+            raise ValueError("a duration and its source are recorded together")
+        if self.duration_source == "message_boundaries":
+            raise ValueError("message-boundary durations are derived, never recorded")
+        if (
+            self.duration_source == "execution_boundaries"
+            and self.started_at is not None
+            and self.completed_at is not None
+            and self.duration_ms != self.completed_at - self.started_at
+        ):
+            raise ValueError(
+                "execution-boundary duration disagrees with its boundaries"
+            )
+        return self
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.status is not None:
+            record["status"] = self.status
+        if self.duration_ms is not None:
+            record["duration_ms"] = self.duration_ms
+        if self.started_at is not None:
+            record["started_at_ms"] = self.started_at
+        if self.completed_at is not None:
+            record["completed_at_ms"] = self.completed_at
+        if self.duration_source is not None:
+            record["duration_source"] = self.duration_source
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolCallActivity:
+    """One structured tool call carried on a message, in the native shape.
+
+    The built-in readers record a call on the message that made it, with
+    the call's text in the message content; this is that record, as
+    ``mash_model::tools::ToolCall`` serialises. (The SDK's own
+    :class:`ToolCall` is the custom-connector form, which the host folds
+    into this shape on ingestion.)
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    name: str | None = None
+    call_id: str | None = None
+    input: JSON = None
+    # A provider can record an explicit JSON null input, which the Rust
+    # `ToolCall` keeps distinct from no input at all (its `opaque`
+    # deserialiser makes a present null `Some(Value::Null)`, serialised
+    # back out as `"input": null`). `input=None` alone cannot say that,
+    # so presence is carried separately.
+    input_present: bool = False
+    execution: Execution | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.execution is not None:
+            record["execution"] = self.execution.wire()
+        if self.name is not None:
+            record["name"] = self.name
+        if self.call_id is not None:
+            record["call_id"] = self.call_id
+        if self.input is not None or self.input_present:
+            record["input"] = self.input
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolResultActivity:
+    """One structured tool result carried on a message, in the native shape.
+
+    Mirrors ``mash_model::tools::ToolResult``; the result's output text
+    stays in the carrying message's content.
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    call_id: str | None = None
+    is_error: bool | None = None
+    execution: Execution | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.execution is not None:
+            record["execution"] = self.execution.wire()
+        if self.call_id is not None:
+            record["call_id"] = self.call_id
+        if self.is_error is not None:
+            record["is_error"] = self.is_error
+        return record
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -60,17 +180,35 @@ class Message:
     at: Timestamp | None = None
     parent: Identifier | Literal[""] | None = None
     model: ModelName | None = None
+    model_requested: ModelName | None = None
+    dialogue_text: Text | None = None
+    origin: MessageOrigin | None = None
     attachments: Annotated[list[Attachment], Field(max_length=32)] = field(
         default_factory=list
     )
     participant: Participant | None = None
     source_message_id: Identifier | None = None
+    tool_calls: Annotated[list[ToolCallActivity], Field(max_length=1024)] = field(
+        default_factory=list
+    )
+    tool_results: Annotated[list[ToolResultActivity], Field(max_length=1024)] = field(
+        default_factory=list
+    )
 
     def records(self) -> list[dict[str, JSON]]:
         message = validated(MESSAGE, self)
         tools: dict[str, JSON] = {}
-        if message.model is not None:
-            tools["model"] = {"observed": message.model}
+        if message.model is not None or message.model_requested is not None:
+            attribution: dict[str, JSON] = {}
+            if message.model is not None:
+                attribution["observed"] = message.model
+            if message.model_requested is not None:
+                attribution["requested"] = message.model_requested
+            tools["model"] = attribution
+        if message.tool_calls:
+            tools["tool_calls"] = [call.wire() for call in message.tool_calls]
+        if message.tool_results:
+            tools["tool_results"] = [result.wire() for result in message.tool_results]
         record = _record(
             message.id,
             message.parent,
@@ -79,6 +217,10 @@ class Message:
             message.at,
             tools,
         )
+        if message.dialogue_text is not None:
+            record["dialogue_text"] = message.dialogue_text
+        if message.origin is not None and message.origin != "person":
+            record["origin"] = message.origin
         if message.attachments:
             record["attachments"] = ATTACHMENTS.dump_python(
                 message.attachments, mode="json", exclude_none=True
@@ -245,6 +387,58 @@ def _record(
     }
 
 
+@dataclass(frozen=True, kw_only=True)
+class SubagentInfo:
+    """What the agent recorded about a chat it started for part of a task."""
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    parent: Identifier | None = None
+    label: Label | None = None
+    role: Label | None = None
+    depth: Annotated[int | None, Field(ge=0, lt=2**32)] = None
+    finished: bool | None = None
+    spawn_call_id: Identifier | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        info = validated(SUBAGENT_INFO, self)
+        record: dict[str, JSON] = {}
+        if info.parent is not None:
+            record["parent_chat_id"] = info.parent
+        if info.label is not None:
+            record["label"] = info.label
+        if info.role is not None:
+            record["role"] = info.role
+        if info.depth is not None:
+            record["depth"] = info.depth
+        if info.finished is not None:
+            record["finished"] = info.finished
+        if info.spawn_call_id is not None:
+            record["spawn_call_id"] = info.spawn_call_id
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChatStart:
+    """How the chat began, in the provider's own vocabulary where recorded."""
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    mode: StartMode = "unknown"
+    via: Label | None = None
+
+    @property
+    def is_unknown(self) -> bool:
+        return self.mode == "unknown" and self.via is None
+
+    def wire(self) -> dict[str, JSON]:
+        start = validated(CHAT_START, self)
+        record: dict[str, JSON] = {"mode": start.mode}
+        if start.via is not None:
+            record["via"] = start.via
+        return record
+
+
 @dataclass(kw_only=True)
 class ChatInfo:
     """Metadata validated without traversing a chat's full message list."""
@@ -263,6 +457,11 @@ class ChatInfo:
         None
     )
     parent: Identifier | None = None
+    source_session: Identifier | None = None
+    main_project: Label | None = None
+    ssh_copy: bool = False
+    subagent: SubagentInfo | None = None
+    started: ChatStart | None = None
 
     @model_validator(mode="after")
     def parent_is_another_chat(self) -> Self:
@@ -275,14 +474,35 @@ class ChatInfo:
     def metadata(self) -> dict[str, JSON]:
         info = validated(CHAT_INFO, self)
         record: dict[str, JSON] = CHAT_INFO.dump_python(
-            info, mode="json", by_alias=True, exclude={"parent", "origin"}
+            info,
+            mode="json",
+            by_alias=True,
+            exclude={
+                "parent",
+                "origin",
+                "source_session",
+                "main_project",
+                "ssh_copy",
+                "subagent",
+                "started",
+            },
         )
         if info.origin is not None:
             record["origin"] = CHAT_ORIGIN.dump_python(
                 info.origin, mode="json", exclude_none=True
             )
-        if info.parent is not None:
+        if info.subagent is not None:
+            record["subagent"] = info.subagent.wire()
+        elif info.parent is not None:
             record["subagent"] = {"parent_chat_id": info.parent}
+        if info.source_session is not None:
+            record["source_session"] = info.source_session
+        if info.main_project is not None:
+            record["main_project"] = info.main_project
+        if info.ssh_copy:
+            record["ssh_copy"] = True
+        if info.started is not None and not info.started.is_unknown:
+            record["started"] = info.started.wire()
         return record
 
 
@@ -309,4 +529,6 @@ CHAT_ORIGIN = TypeAdapter(ChatOrigin)
 PARTICIPANT = TypeAdapter(Participant)
 TOOL_CALL = TypeAdapter(ToolCall)
 TOOL_RESULT = TypeAdapter(ToolResult)
+SUBAGENT_INFO = TypeAdapter(SubagentInfo)
+CHAT_START = TypeAdapter(ChatStart)
 CHAT_INFO = TypeAdapter(ChatInfo)
