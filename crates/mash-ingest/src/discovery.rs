@@ -195,41 +195,28 @@ pub fn discover_history_files(
     if provider == Provider::Custom {
         return super::inbox::discover(roots, authoritative);
     }
+    let def = crate::registry::for_provider(provider);
     let mut discovery = discover_physical_sources(provider, roots, authoritative)?;
-    if provider == Provider::Codex {
-        discovery.sources = super::codex_store::sources(discovery.sources)?;
+    if let Some(transform) = def.transform {
+        discovery.sources = transform(discovery.sources)?;
         return Ok(discovery);
     }
-    if provider == Provider::Copilot {
-        discovery.sources = super::copilot::sources(discovery.sources)?;
+    if let Some(decorate) = def.decorate {
+        for source in &mut discovery.sources {
+            decorate(source);
+        }
         return Ok(discovery);
     }
-    let sessions = match provider {
-        Provider::Opencode => super::opencode::discover,
-        Provider::Cursor => super::cursor::discover,
-        Provider::Antigravity => super::antigravity::discover,
-        Provider::ClaudeCode => {
-            // A subagent transcript's metadata (its task, and whether it
-            // finished) changes without the transcript changing.
-            for source in &mut discovery.sources {
-                if let Some(meta) = super::subagent::claude_meta_candidate(&source.identity.path) {
-                    source.dependencies.push(Dependency::Optional(meta));
-                }
-            }
-            return Ok(discovery);
-        }
-        Provider::Codex | Provider::Copilot | Provider::Custom => {
-            return Ok(discovery);
-        }
-    };
-    discovery.sources = discovery
-        .sources
-        .into_iter()
-        .map(|source| sessions(&source.identity.path))
-        .collect::<Result<Vec<_>, _>>()?
-        .into_iter()
-        .flatten()
-        .collect();
+    if let Some(expand) = def.expand {
+        discovery.sources = discovery
+            .sources
+            .into_iter()
+            .map(|source| expand(&source.identity.path))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect();
+    }
     Ok(discovery)
 }
 
@@ -258,33 +245,9 @@ fn discover_physical_sources(
     roots: &[PathBuf],
     authoritative: bool,
 ) -> Result<Discovery, AppError> {
-    discover_files(roots, authoritative, |path, explicit| match provider {
-        Provider::Custom => matches!(
-            path.extension().and_then(|value| value.to_str()),
-            Some("json" | "jsonl")
-        ),
-        Provider::Antigravity => path.extension().is_some_and(|e| e == "db"),
-        Provider::Cursor => {
-            path.file_name()
-                .is_some_and(|n| n == "store.db" || n == "state.vscdb")
-                || (explicit && path.extension().is_some_and(|e| e == "db"))
-        }
-        Provider::ClaudeCode => is_jsonl(path),
-        Provider::Codex => {
-            is_jsonl(path)
-                || path
-                    .file_name()
-                    .is_some_and(|n| n == "thread_history_1.sqlite")
-        }
-        Provider::Copilot => {
-            path.file_name().is_some_and(|name| name == "events.jsonl")
-                || path.file_name().is_some_and(|name| name == "state.vscdb")
-                || (explicit && is_jsonl(path))
-        }
-        Provider::Opencode => {
-            path.file_name().is_some_and(|name| name == "opencode.db")
-                || (explicit && path.extension().is_some_and(|e| e == "db"))
-        }
+    let def = crate::registry::for_provider(provider);
+    discover_files(roots, authoritative, |path, explicit| {
+        (def.accepts)(path, explicit)
     })
 }
 
@@ -381,7 +344,7 @@ pub fn cutoff_modified_ns(
 }
 
 // Shared routing reuses discovery and concrete parsers without opening the local index.
-fn is_jsonl(path: &Path) -> bool {
+pub(crate) fn is_jsonl(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"))
