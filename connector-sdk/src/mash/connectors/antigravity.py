@@ -46,6 +46,7 @@ from mash.connector.foundation import (
 )
 from mash.connectors import dialogue
 from mash.connectors.common import (
+    FingerprintMemo,
     Located,
     discover_from,
     read_stable,
@@ -223,25 +224,31 @@ def _accept(path: Path, explicit: bool) -> bool:
     return path.suffix == ".db"
 
 
+_CASCADE_FACTS: FingerprintMemo[str] = FingerprintMemo()
+
+
 def _enumerate_store(path: Path) -> Located:
     stamp = stamp_session_store(path)
-    try:
-        store = _Store.open(path)
-    except _Unsupported:
-        stem = path.stem
-        if not stem.strip():
-            raise _invalid(
-                "native database filename is not a cascade identity"
-            ) from None
-        session = stem
-    else:
+    session = _CASCADE_FACTS.get(path, stamp)
+    if session is None:
         try:
-            root = store.root()
-        finally:
-            store.close()
-        if path.stem != root.cascade:
-            raise _invalid("filename and cascade identity disagree")
-        session = root.cascade
+            store = _Store.open(path)
+        except _Unsupported:
+            stem = path.stem
+            if not stem.strip():
+                raise _invalid(
+                    "native database filename is not a cascade identity"
+                ) from None
+            session = stem
+        else:
+            try:
+                root = store.root()
+            finally:
+                store.close()
+            if path.stem != root.cascade:
+                raise _invalid("filename and cascade identity disagree")
+            session = root.cascade
+        _CASCADE_FACTS.put(path, stamp, session)
     return Located(
         source=stamp.source(connector_source_key(path, session)),
         path=path,

@@ -128,6 +128,37 @@ def stamp_session_store(path: Path) -> WireStamp:
     )
 
 
+class FingerprintMemo[T]:
+    """Store-derived enumeration facts, cached by stamp fingerprint.
+
+    ``read_stable`` re-enumerates for every read (locate, then verify),
+    and enumerating a store family opens each database to learn its
+    session identities, so reading N sources from one root cost N
+    enumerations of N stores. The stamp fingerprint is the stability
+    token the protocol already trusts: while it is unchanged, the
+    facts an earlier enumeration read from the store are the facts a
+    fresh open would read, so they are served from this cache instead.
+    A changed store fingerprints differently and is opened again.
+    Bounded: the cache clears itself rather than grow past the limit.
+    """
+
+    def __init__(self, limit: int = 1024) -> None:
+        self._limit = limit
+        self._facts: dict[tuple[str, str], T] = {}
+
+    def get(self, path: Path, stamp: WireStamp) -> T | None:
+        if not stamp.fingerprint:
+            return None
+        return self._facts.get((str(path), stamp.fingerprint))
+
+    def put(self, path: Path, stamp: WireStamp, fact: T) -> None:
+        if not stamp.fingerprint:
+            return
+        if len(self._facts) >= self._limit:
+            self._facts.clear()
+        self._facts[(str(path), stamp.fingerprint)] = fact
+
+
 def fold_dependencies(
     stamp: WireStamp, dependencies: tuple[Dependency, ...]
 ) -> WireStamp:
