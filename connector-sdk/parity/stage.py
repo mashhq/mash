@@ -18,7 +18,7 @@ import os
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -82,7 +82,7 @@ def parity_stage_dir() -> Path:
 
 
 @contextmanager
-def stage_for_reading(stage_dir: Path) -> Iterator[Path]:
+def stage_for_reading(stage_dir: Path) -> Generator[Path, None, None]:
     """Keep SQLite sidecar writes out of the checked-in stage."""
     if stage_dir.resolve() != DEFAULT_STAGE_DIR:
         yield stage_dir
