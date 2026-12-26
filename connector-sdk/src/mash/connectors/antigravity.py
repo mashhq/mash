@@ -60,6 +60,7 @@ from mash.connectors.common import (
     sqlite_read_only,
     stamp_session_store,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "antigravity"
 MAX_BLOB_BYTES = 8 * 1024 * 1024
@@ -1188,6 +1189,13 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         messages=messages,
     )
     return chat, ReadDiagnostics()
+
+
+register(
+    "antigravity",
+    module="mash.connectors.antigravity",
+    rust_provider="antigravity",
+)
 
 
 if __name__ == "__main__":

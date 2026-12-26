@@ -59,6 +59,7 @@ from mash.connectors.common import (
     stamp_session_store,
     with_activity,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "copilot"
 _CATALOG_KEY = "chat.ChatSessionStore.index"
@@ -1444,6 +1445,13 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         messages=messages,
     )
     return chat, diagnostics
+
+
+register(
+    "copilot-chat",
+    module="mash.connectors.copilot_chat",
+    rust_provider="copilot",
+)
 
 
 if __name__ == "__main__":

@@ -56,6 +56,7 @@ from mash.connectors.common import (
     serde_json_error,
     stamp_plain_file,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "codex"
 MAX_TOOL_OUTPUT_CHARS = 128 * 1024
@@ -903,6 +904,13 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         messages=messages,
     )
     return chat, diagnostics
+
+
+register(
+    "codex-rollouts",
+    module="mash.connectors.codex",
+    rust_provider="codex",
+)
 
 
 if __name__ == "__main__":

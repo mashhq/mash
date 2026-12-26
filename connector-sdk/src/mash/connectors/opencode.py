@@ -62,6 +62,7 @@ from mash.connectors.common import (
     stamp_session_store,
     with_activity,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "opencode"
 MAX_INPUT_BYTES = 64 * 1024 * 1024
@@ -883,6 +884,13 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         messages=messages,
     )
     return chat, ReadDiagnostics()
+
+
+register(
+    "opencode",
+    module="mash.connectors.opencode",
+    rust_provider="opencode",
+)
 
 
 if __name__ == "__main__":

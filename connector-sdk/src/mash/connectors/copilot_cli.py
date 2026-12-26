@@ -40,6 +40,7 @@ from mash.connectors.common import (
     serde_json_error,
     stamp_plain_file,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "copilot"
 MAX_PENDING_EXECUTIONS = 65_536
@@ -484,6 +485,13 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
         messages=messages,
     )
     return chat, ReadDiagnostics()
+
+
+register(
+    "copilot-cli",
+    module="mash.connectors.copilot_cli",
+    rust_provider="copilot",
+)
 
 
 if __name__ == "__main__":

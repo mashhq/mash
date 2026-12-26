@@ -69,6 +69,7 @@ from mash.connectors.common import (
     sqlite_read_only,
     stamp_session_store,
 )
+from mash.connectors.registry import register
 
 CURSOR = "cursor"
 GROK = "grok"
@@ -2157,6 +2158,18 @@ def read(
 
 def main() -> None:
     serve(discover, read, read_batch=True, read_current=True)
+
+
+register(
+    "grok",
+    module="mash.connectors.grok",
+    rust_provider="cursor",
+)
+register(
+    "grok-build",
+    module="mash.connectors.grok",
+    rust_provider="grok",
+)
 
 
 if __name__ == "__main__":

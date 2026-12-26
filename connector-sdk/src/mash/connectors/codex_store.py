@@ -63,6 +63,7 @@ from mash.connectors.common import (
     sqlite_read_only,
     stamp_session_store,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "codex"
 MAX_ITEM_BYTES = 64 * 1024 * 1024
@@ -849,6 +850,13 @@ def read(
 
 def main() -> None:
     serve(discover, read, read_batch=True, read_current=True)
+
+
+register(
+    "codex-store",
+    module="mash.connectors.codex_store",
+    rust_provider="codex",
+)
 
 
 if __name__ == "__main__":

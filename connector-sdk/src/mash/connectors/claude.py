@@ -67,6 +67,7 @@ from mash.connectors.common import (
     serde_json_error,
     stamp_plain_file,
 )
+from mash.connectors.registry import register
 
 PROVIDER = "claude-code"
 _ABSENT: Any = object()
@@ -1216,6 +1217,13 @@ def read(
 
 def main() -> None:
     serve(discover, read, read_batch=True, read_current=True)
+
+
+register(
+    "claude",
+    module="mash.connectors.claude",
+    rust_provider="claude-code",
+)
 
 
 if __name__ == "__main__":

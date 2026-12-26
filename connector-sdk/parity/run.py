@@ -18,21 +18,13 @@ import json
 import time
 from pathlib import Path
 
+from mash.connectors.registry import ConnectorSpec
+from mash.connectors.registry import load as load_connectors
+
 from .driver import run_reader
 from .record import build_record
 from .stage import stage_all
 from .verdict import judge
-
-CONNECTORS: dict[str, dict[str, str]] = {
-    "copilot-cli": {"python_module": "copilot_cli", "rust_provider": "copilot"},
-    "copilot-chat": {"python_module": "copilot_chat", "rust_provider": "copilot"},
-    "opencode": {"python_module": "opencode", "rust_provider": "opencode"},
-    "antigravity": {"python_module": "antigravity", "rust_provider": "antigravity"},
-    "grok": {"python_module": "grok", "rust_provider": "cursor"},
-    "codex-rollouts": {"python_module": "codex", "rust_provider": "codex"},
-    "codex-store": {"python_module": "codex_store", "rust_provider": "codex"},
-    "claude": {"python_module": "claude", "rust_provider": "claude-code"},
-}
 
 
 def _worktree() -> Path:
@@ -40,18 +32,24 @@ def _worktree() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def _argv(worktree: Path, connector: str, side: str, rust_provider: str) -> list[str]:
+def _argv(
+    worktree: Path,
+    spec: ConnectorSpec,
+    side: str,
+    rust_provider: str,
+    rust_bin: str | None,
+) -> list[str]:
     if side == "rust":
-        return [str(worktree / "target/debug/mash-agent-connector"), rust_provider]
-    module = CONNECTORS[connector]["python_module"]
+        binary = rust_bin or str(worktree / "target/debug/mash-agent-connector")
+        return [binary, rust_provider]
     python = worktree / "connector-sdk/.venv/bin/python"
-    return [str(python), "-m", f"mash.connectors.{module}"]
+    return [str(python), "-m", spec.module]
 
 
 def _run_store(
     worktree: Path,
     stage_dir: Path,
-    connector: str,
+    spec: ConnectorSpec,
     entry: dict,
 ) -> dict:
     root = stage_dir / entry["root"]
@@ -59,11 +57,13 @@ def _run_store(
     results: dict[str, object] = {"store": entry["name"], "root": entry["root"]}
     records: dict[str, dict] = {}
     for side in ("rust", "python"):
-        argv = _argv(worktree, connector, side, entry["rust_provider"])
+        argv = _argv(
+            worktree, spec, side, entry["rust_provider"], entry.get("rust_bin")
+        )
         first = run_reader(argv, [root])
         second = run_reader(argv, [root])
-        record = build_record(connector, entry["name"], first, stage_prefix)
-        repeat = build_record(connector, entry["name"], second, stage_prefix)
+        record = build_record(spec.name, entry["name"], first, stage_prefix)
+        repeat = build_record(spec.name, entry["name"], second, stage_prefix)
         records[side] = record
         results[f"{side}_seconds"] = round(first.wall_seconds, 3)
         results[f"{side}_idempotent"] = record == repeat
@@ -91,7 +91,8 @@ def _run_store(
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="parity")
-    parser.add_argument("--connector", required=True, choices=sorted(CONNECTORS))
+    specs = load_connectors()
+    parser.add_argument("--connector", required=True, choices=sorted(specs))
     parser.add_argument("--tier", default="A", choices=["A"])
     parser.add_argument("--stage-dir", type=Path, default=Path("/tmp/parity-stage"))
     parser.add_argument("--out", type=Path, default=None)
@@ -108,7 +109,7 @@ def main() -> int:
     stage_seconds = time.monotonic() - started
     selected = [entry for entry in entries if entry["connector"] == args.connector]
     stores = [
-        _run_store(worktree, args.stage_dir, args.connector, entry)
+        _run_store(worktree, args.stage_dir, specs[args.connector], entry)
         for entry in selected
     ]
     verdicts = [store["verdict"]["verdict"] for store in stores]
