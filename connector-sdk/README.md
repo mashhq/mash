@@ -18,6 +18,19 @@ connector packaging, configuration, stable IDs and tool activity. The
 [reference CSV connector](examples/reference.py) streams a CSV history
 directly from its configured path.
 
+## Built-in connector foundation
+
+`mash.connector.foundation` carries the framework pieces the built-in
+provider connectors share, so each connector implements only its own store
+format: Rust-compatible source identities and connector keys (BLAKE3,
+length-delimited), file/WAL-aware revision stamps, deterministic root
+walking with per-root problem isolation, per-store enumeration isolation (a
+malformed store loses only its own sources), `ReadDiagnostics` in the Rust
+`RecordIssue` wire shape, and chat inventories for Rust/Python parity checks.
+The wire-serving layer models every request the Rust host can send; requests
+for capabilities this SDK does not advertise are refused per request and
+never terminate the connector.
+
 The checkout's `connector-sdk` directory installs the `mash-connector-sdk` distribution.
 
 From the repository root, run `just connector-sdk-check`. Python tests check that
