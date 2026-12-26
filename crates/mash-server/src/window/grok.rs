@@ -171,7 +171,11 @@ mod tests {
         assert_eq!(current.examples.len(), count);
         fit_builder_catalog(Some(&client(7)), &mut catalog);
         assert_eq!(catalog.examples.len(), count - 1);
-        assert!(!serde_json::to_string(&catalog).unwrap().contains("\"grok\""));
+        assert!(
+            !serde_json::to_string(&catalog)
+                .unwrap()
+                .contains("\"grok\"")
+        );
     }
 
     #[test]
