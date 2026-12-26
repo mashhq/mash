@@ -166,7 +166,7 @@ test("chat-memory makes the saved memory available through its tab", async ({ pa
 
 test.describe("rendered name residue", () => {
   const names = readFileSync(
-    new URL("../../specs/features/mash-macro-v5/superseded-names.txt", import.meta.url),
+    new URL("./superseded-names.txt", import.meta.url),
     "utf8",
   )
     .split(/\r?\n/)
