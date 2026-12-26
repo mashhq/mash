@@ -1,9 +1,18 @@
+# Agent chat readers shipped with Ragabond.
+#
+# The agent connectors run the Python implementations from
+# connector-sdk, staged as the single self-contained executable
+# `mash-agent-connector-py` (see tools/build-connector-python.py); the
+# argument is the connector's registered Python name, which differs
+# from the manifest id where the Rust reader used another word. The
+# legacy inbox stays on the Rust executable: it has no Python reader.
+
 protocol = 1
 
 [[connectors]]
 id = "claude-code"
-executable = "mash-agent-connector"
-arguments = ["claude-code"]
+executable = "mash-agent-connector-py"
+arguments = ["claude"]
 history_roots = [
     { base = "environment", variable = "CLAUDE_CONFIG_DIR", path = "projects" },
     { base = "home", path = ".claude/projects" },
@@ -12,7 +21,7 @@ history_roots = [
 
 [[connectors]]
 id = "codex"
-executable = "mash-agent-connector"
+executable = "mash-agent-connector-py"
 arguments = ["codex"]
 history_roots = [
     { base = "environment", variable = "CODEX_HOME", path = "sessions" },
@@ -25,13 +34,13 @@ history_roots = [
 
 [[connectors]]
 id = "opencode"
-executable = "mash-agent-connector"
+executable = "mash-agent-connector-py"
 arguments = ["opencode"]
 history_roots = [{ base = "data", path = "opencode/opencode.db" }]
 
 [[connectors]]
 id = "copilot"
-executable = "mash-agent-connector"
+executable = "mash-agent-connector-py"
 arguments = ["copilot"]
 history_roots = [
     { base = "home", path = ".copilot/session-state" },
@@ -41,8 +50,8 @@ history_roots = [
 
 [[connectors]]
 id = "cursor"
-executable = "mash-agent-connector"
-arguments = ["cursor"]
+executable = "mash-agent-connector-py"
+arguments = ["grok"]
 history_roots = [
     { base = "environment", variable = "CURSOR_CONFIG_DIR", path = "chats" },
     { base = "config", path = "cursor/chats" },
@@ -53,13 +62,13 @@ history_roots = [
 
 [[connectors]]
 id = "grok"
-executable = "mash-agent-connector"
-arguments = ["grok"]
+executable = "mash-agent-connector-py"
+arguments = ["grok-build"]
 history_roots = [{ base = "home", path = ".grok/agent-host/sessions" }]
 
 [[connectors]]
 id = "antigravity"
-executable = "mash-agent-connector"
+executable = "mash-agent-connector-py"
 arguments = ["antigravity"]
 history_roots = [
     { base = "home", path = ".gemini/antigravity/conversations" },

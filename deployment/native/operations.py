@@ -159,10 +159,18 @@ def stage(mash: Path, server: Path, releases: Path, revision: str) -> Path:
             source_readers / "mash-agent-connector",
             True,
         )
+        files[readers / "mash-agent-connector-py"] = (
+            source_readers / "mash-agent-connector-py",
+            True,
+        )
         files[readers / "connectors.toml"] = (source_readers / "connectors.toml", False)
         layout[Path(".")].add("connectors")
         layout[readers.parent] = {"agent-readers"}
-        layout[readers] = {"mash-agent-connector", "connectors.toml"}
+        layout[readers] = {
+            "mash-agent-connector",
+            "mash-agent-connector-py",
+            "connectors.toml",
+        }
     hashes = {
         name: digest(source, executable=executable)
         for name, (source, executable) in files.items()

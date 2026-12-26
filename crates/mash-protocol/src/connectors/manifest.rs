@@ -191,15 +191,40 @@ mod tests {
             "mash-agent-connector"
         });
         fs::copy(std::env::current_exe().unwrap(), executable).unwrap();
+        let python_executable = readers.join(if cfg!(windows) {
+            "mash-agent-connector-py.exe"
+        } else {
+            "mash-agent-connector-py"
+        });
+        fs::copy(std::env::current_exe().unwrap(), python_executable).unwrap();
         let template =
             include_str!("../../../../packaging/connectors/agent-readers/connectors.toml");
         fs::write(readers.join("connectors.toml"), template).unwrap();
         let connectors = catalog::installed(&package.path().join(bin)).unwrap();
         assert_eq!(connectors.ids().count(), 7);
-        for id in connectors.ids() {
-            assert_eq!(
-                connectors.required(id).unwrap().arguments,
-                [OsString::from(id)]
+        // The agent connectors run the Python readers; the argument is
+        // the connector's registered Python name, which differs from
+        // the manifest id where the Rust reader used another word.
+        let python_names = [
+            ("antigravity", "antigravity"),
+            ("claude-code", "claude"),
+            ("codex", "codex"),
+            ("copilot", "copilot"),
+            ("cursor", "grok"),
+            ("grok", "grok-build"),
+            ("opencode", "opencode"),
+        ];
+        for (id, python_name) in python_names {
+            let connector = connectors.required(id).unwrap();
+            assert_eq!(connector.arguments, [OsString::from(python_name)]);
+            assert!(
+                connector
+                    .executable
+                    .file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("mash-agent-connector-py"),
+                "connector {id} must run the Python readers"
             );
         }
         let legacy = connectors.inbox(BTreeSet::new()).unwrap();

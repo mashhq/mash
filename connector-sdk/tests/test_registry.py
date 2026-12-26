@@ -7,8 +7,10 @@ from mash.connectors.registry import load, register
 EXPECTED = {
     "antigravity": ("mash.connectors.antigravity", "antigravity"),
     "claude": ("mash.connectors.claude", "claude-code"),
+    "codex": ("mash.connectors.codex_combined", "codex"),
     "codex-rollouts": ("mash.connectors.codex", "codex"),
     "codex-store": ("mash.connectors.codex_store", "codex"),
+    "copilot": ("mash.connectors.copilot_combined", "copilot"),
     "copilot-chat": ("mash.connectors.copilot_chat", "copilot"),
     "copilot-cli": ("mash.connectors.copilot_cli", "copilot"),
     "grok": ("mash.connectors.grok", "cursor"),

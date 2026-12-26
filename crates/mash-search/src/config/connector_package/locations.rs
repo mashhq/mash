@@ -143,12 +143,18 @@ mod tests {
         } else {
             "mash-agent-connector"
         };
+        let python_reader = if cfg!(windows) {
+            "mash-agent-connector-py.exe"
+        } else {
+            "mash-agent-connector-py"
+        };
         let source = if cfg!(unix) {
             PathBuf::from("/bin/sh")
         } else {
             std::env::current_exe().unwrap()
         };
-        fs::copy(source, directory.join(reader)).unwrap();
+        fs::copy(&source, directory.join(reader)).unwrap();
+        fs::copy(source, directory.join(python_reader)).unwrap();
         let home = directory.join("home");
         let custom = directory.join("external-codex");
         let antigravity = home.join(".gemini/antigravity/conversations");
@@ -191,6 +197,7 @@ history_roots = [{ base = "home", path = ".mash/inbox" }]
             ProviderRoots::from([(Provider::Custom, vec![inbox])])
         );
         fs::remove_file(directory.join(reader)).unwrap();
+        fs::remove_file(directory.join(python_reader)).unwrap();
         assert!(detect_in(package(), &home, |_| None).is_empty());
     }
 
