@@ -49,6 +49,7 @@ class ReleaseNotices(unittest.TestCase):
                     "connectors/agent-readers",
                     "connectors/agent-readers/connectors.toml",
                     "connectors/agent-readers/mash-agent-connector",
+                    "connectors/agent-readers/mash-agent-connector-py",
                 },
             )
             notice = packed.extractfile("THIRD_PARTY_NOTICES.txt")
@@ -57,6 +58,12 @@ class ReleaseNotices(unittest.TestCase):
             self.assertEqual(notice.read(), NOTICE.read_bytes())
             self.assertEqual(
                 packed.getmember("connectors/agent-readers/mash-agent-connector").mode,
+                0o755,
+            )
+            self.assertEqual(
+                packed.getmember(
+                    "connectors/agent-readers/mash-agent-connector-py"
+                ).mode,
                 0o755,
             )
 
