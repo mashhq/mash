@@ -250,7 +250,12 @@ def _batches(chat: Chat) -> Iterator[list[bytes]]:
 
 
 def _read_chat(
-    writer: BinaryIO, request: Read, roots: tuple[Path, ...], read: ReadChat
+    writer: BinaryIO,
+    request: Read,
+    roots: tuple[Path, ...],
+    read: ReadChat,
+    *,
+    current: bool = False,
 ) -> None:
     request_id = request.request_id
     try:
@@ -260,7 +265,10 @@ def _read_chat(
         else:
             actual, chat = result
             diagnostics = ReadDiagnostics()
-        if actual != request.source:
+        stale = (
+            actual.key != request.source.key if current else actual != request.source
+        )
+        if stale:
             _send(
                 writer,
                 {
@@ -317,6 +325,9 @@ def serve(
     *,
     reader: BinaryIO | None = None,
     writer: BinaryIO | None = None,
+    on_configure: Callable[[tuple[Path, ...], bool], None] | None = None,
+    read_batch: bool = False,
+    read_current: bool = False,
 ) -> None:
     """Serve scans and reads until Mash closes the pipe or asks the reader to stop.
 
@@ -325,6 +336,12 @@ def serve(
     A missing chat removes that source's contribution. Raise InvalidChat or
     OSError for incomplete history to retain its last published version.
     Mash keeps the durable checkpoint. Connector diagnostics go to stderr.
+
+    ``on_configure`` receives the configured roots and the host's
+    ``authoritative`` flag whenever configuration arrives. ``read_batch`` and
+    ``read_current`` opt into the host's batch and current-revision reads;
+    both are served in request order with per-read isolation, and are only
+    advertised in the hello when enabled.
     """
     reader = sys.stdin.buffer if reader is None else reader
     writer = sys.stdout.buffer if writer is None else writer
@@ -335,7 +352,12 @@ def serve(
         _send(writer, {"type": "failed", "reason": "incompatible_protocol"})
         writer.flush()
         return
-    _send(writer, {"type": "hello", "version": VERSION, "watch": False})
+    hello: dict[str, JSON] = {"type": "hello", "version": VERSION, "watch": False}
+    if read_batch:
+        hello["read_batch"] = True
+    if read_current:
+        hello["read_current"] = True
+    _send(writer, hello)
     writer.flush()
 
     roots: tuple[Path, ...] | None = None
@@ -349,9 +371,45 @@ def serve(
                 if request_id is not None:
                     failure["request_id"] = request_id
                 _send(writer, failure)
-            case Configure(roots=paths):
-                roots = tuple(Path(path) for path in paths)
+            case Configure(roots=paths, authoritative=authoritative):
+                configured = tuple(Path(path) for path in paths)
+                if on_configure is not None:
+                    try:
+                        on_configure(configured, authoritative)
+                    except Exception:  # noqa: BLE001 - refusal, not death.
+                        _send(
+                            writer,
+                            {"type": "failed", "reason": "invalid_configuration"},
+                        )
+                        writer.flush()
+                        continue
+                roots = configured
                 _send(writer, {"type": "configured"})
+            case ReadBatch(reads=reads) if roots is not None and read_batch:
+                for pending in reads:
+                    _read_chat(
+                        writer,
+                        Read(
+                            type="read",
+                            request_id=pending.request_id,
+                            source=pending.source,
+                        ),
+                        roots,
+                        read,
+                    )
+            case ReadCurrent(reads=reads) if roots is not None and read_current:
+                for pending in reads:
+                    _read_chat(
+                        writer,
+                        Read(
+                            type="read",
+                            request_id=pending.request_id,
+                            source=pending.source,
+                        ),
+                        roots,
+                        read,
+                        current=True,
+                    )
             case SetParseCache():
                 # The SDK does not yet participate in the host parse cache.
                 # Report that honestly instead of dying on the request.

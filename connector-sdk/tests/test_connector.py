@@ -1,6 +1,7 @@
 import json
 import struct
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 
@@ -246,3 +247,93 @@ def test_read_diagnostics_reach_read_finished():
     assert finished["outcome"] == "incomplete"
     assert finished["malformed_records"] == 1
     assert finished["first_record_issue"]["category"] == "data"
+
+
+def test_batch_reads_run_in_order_with_per_read_isolation():
+    first = Source(key="a", revision="rev-1")
+    second = Source(key="b", revision="rev-1")
+
+    def read(roots, accepted):
+        if accepted.key == "a":
+            raise RuntimeError("broken source")
+        return accepted, Chat(id="chat-b")
+
+    reader = input_frames(
+        {"type": "hello", "version": 1},
+        {"type": "configure", "roots": []},
+        {
+            "type": "read_batch",
+            "reads": [
+                {"request_id": 1, "source": first.model_dump()},
+                {"request_id": 2, "source": second.model_dump()},
+            ],
+        },
+        {"type": "stop"},
+    )
+    output = BytesIO()
+    serve(
+        lambda roots: ([first, second], True),
+        read,
+        reader=reader,
+        writer=output,
+        read_batch=True,
+    )
+    replies = list(events(output))
+    assert replies[0] == {
+        "type": "hello",
+        "version": 1,
+        "watch": False,
+        "read_batch": True,
+    }
+    finished = [reply for reply in replies if reply["type"] == "read_finished"]
+    assert [(reply["request_id"], reply["outcome"]) for reply in finished] == [
+        (1, "incomplete"),
+        (2, "complete"),
+    ]
+
+
+def test_current_read_accepts_a_newer_revision_of_the_same_source():
+    asked = Source(key="a", revision="rev-1")
+    newer = Source(key="a", revision="rev-2")
+    reader = input_frames(
+        {"type": "hello", "version": 1},
+        {"type": "configure", "roots": []},
+        {
+            "type": "read_current",
+            "reads": [{"request_id": 5, "source": asked.model_dump()}],
+        },
+        {"type": "stop"},
+    )
+    output = BytesIO()
+    serve(
+        lambda roots: ([asked], True),
+        lambda roots, accepted: (newer, Chat(id="chat-a")),
+        reader=reader,
+        writer=output,
+        read_current=True,
+    )
+    replies = list(events(output))
+    assert replies[0].get("read_current") is True
+    finished = replies[-1]
+    assert finished["type"] == "read_finished"
+    assert finished["outcome"] == "complete"
+    assert finished["source"]["revision"] == "rev-2"
+
+
+def test_on_configure_receives_the_authoritative_flag():
+    seen = []
+    reader = input_frames(
+        {"type": "hello", "version": 1},
+        {"type": "configure", "roots": ["history"], "authoritative": True},
+        {"type": "stop"},
+    )
+    output = BytesIO()
+    serve(
+        lambda roots: ([], True),
+        lambda roots, accepted: (accepted, None),
+        reader=reader,
+        writer=output,
+        on_configure=lambda roots, authoritative: seen.append((roots, authoritative)),
+    )
+    assert seen == [((Path("history"),), True)]
+    assert list(events(output))[1] == {"type": "configured"}
