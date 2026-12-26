@@ -127,7 +127,8 @@ fn grok_parse(source: &HistorySource) -> Result<ParsedFile, AppError> {
 
 fn grok_accepts(path: &Path, explicit: bool) -> bool {
     // `agent-host/sessions/<session>/session.sqlite`
-    path.file_name().is_some_and(|name| name == "session.sqlite")
+    path.file_name()
+        .is_some_and(|name| name == "session.sqlite")
         || (explicit && path.extension().is_some_and(|e| e == "sqlite"))
 }
 
