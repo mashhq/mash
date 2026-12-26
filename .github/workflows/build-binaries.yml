@@ -269,6 +269,10 @@ jobs:
         run: .github/scripts/windows-sign.ps1 target/release/mash.exe target/release/mash-server.exe target/release/mash-agent-connector.exe
       # The programs need the Visual C++ runtime, which Windows does not
       # include, so the archive carries it beside them (windows-runtime.py).
+      - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
+        with:
+          tool: uv@0.12.1
+          fallback: none
       - name: Package
         run: |
           mkdir packaged

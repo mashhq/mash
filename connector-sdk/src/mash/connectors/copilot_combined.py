@@ -20,6 +20,7 @@ from mash.connectors.common import Located, discover_from, read_stable
 from mash.connectors.registry import register
 
 from . import copilot_chat, copilot_cli
+from .enrichment import enrich
 
 
 def _enumerate(roots: tuple[Path, ...]) -> Iterator[Located | SourceProblem]:
@@ -44,7 +45,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "copilot"), read_batch=True, read_current=True)
 
 
 register(

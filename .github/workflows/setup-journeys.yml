@@ -48,6 +48,10 @@ jobs:
           Copy-Item "target/debug/mash$suffix" candidate
           Copy-Item "target/debug/mash-server$suffix" candidate
           Set-Content candidate/revision.txt $env:GITHUB_SHA
+      - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
+        with:
+          tool: uv@0.12.1
+          fallback: none
       - name: Stage history readers with the candidate
         shell: bash
         run: |

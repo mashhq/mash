@@ -70,6 +70,7 @@ from .copilot_chat_log import (
     _read_log,
 )
 from .copilot_chat_reply import _normalize
+from .enrichment import enrich
 
 _CATALOG_KEY = "chat.ChatSessionStore.index"
 
@@ -268,7 +269,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "copilot"), read_batch=True, read_current=True)
 
 
 # ---------------------------------------------------------------------------

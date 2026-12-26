@@ -81,6 +81,10 @@ jobs:
       # A debug build shares its dependencies with the test builds, which
       # nearly halves a cold run; release.yml builds the release binary on
       # Windows before publishing.
+      - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
+        with:
+          tool: uv@0.12.1
+          fallback: none
       - name: Build
         run: |
           cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
@@ -151,7 +155,7 @@ jobs:
           save-if: false
       - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
         with:
-          tool: nextest
+          tool: nextest,uv@0.12.1
       - name: Start disposable native Qdrant
         shell: pwsh
         run: ./.github/scripts/windows-qdrant.ps1 start
@@ -202,7 +206,7 @@ jobs:
           save-if: false
       - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
         with:
-          tool: nextest
+          tool: nextest,uv@0.12.1
       - name: Start disposable native Qdrant
         shell: pwsh
         run: ./.github/scripts/windows-qdrant.ps1 start
@@ -296,6 +300,10 @@ jobs:
       # Nothing is cached here: from nothing this build takes two minutes on
       # Linux, and restoring 450 MB of compiled dependencies saved half a
       # minute of that.
+      - uses: taiki-e/install-action@6c6fd71fe4fb72c3697d269963d0e15df8adedad # v2.85.10
+        with:
+          tool: uv@0.12.1
+          fallback: none
       - name: Build
         run: |
           cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector

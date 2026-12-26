@@ -40,6 +40,7 @@ from mash.connectors.common import (
     serde_json_error,
     stamp_plain_file,
 )
+from mash.connectors.enrichment import enrich
 from mash.connectors.registry import register
 
 PROVIDER = "copilot"
@@ -78,7 +79,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "copilot"), read_batch=True, read_current=True)
 
 
 # ---------------------------------------------------------------------------

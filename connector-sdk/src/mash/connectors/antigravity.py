@@ -77,6 +77,7 @@ from .antigravity_steps import (
     _Root,
     _wire_step,
 )
+from .enrichment import enrich
 
 MAX_BLOB_BYTES = 8 * 1024 * 1024
 READ_BUDGET_BYTES = 64 * 1024 * 1024
@@ -276,7 +277,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "antigravity"), read_batch=True, read_current=True)
 
 
 # ---------------------------------------------------------------------------

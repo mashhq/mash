@@ -54,6 +54,7 @@ from mash.connectors.common import (
 )
 from mash.connectors.registry import register
 
+from .enrichment import enrich
 from .grok_agent import (
     _Accumulator,
     _entries,
@@ -353,7 +354,7 @@ def read(
 
 
 def main() -> None:
-    serve(discover, read, read_batch=True, read_current=True)
+    serve(discover, enrich(read, "cursor"), read_batch=True, read_current=True)
 
 
 register(
