@@ -18,9 +18,7 @@ Node and server configuration is strict TOML only. Do not add JSON compatibility
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
 
-- Unsafe Rust is forbidden except for the single Win32 call that configures
-  Windows connector Job Objects in `mash-model`. Keep that call behind a safe
-  interface and document its safety invariants.
+- Unsafe Rust is forbidden.
 
 ## Find the applicable guide
 
