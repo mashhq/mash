@@ -12,7 +12,7 @@ Your agents keep their original history files.
 | Back up retained chats and memories | [Make a portable backup](backup.md#make-a-portable-backup) |
 | Remove a machine's retained history | [Retire the machine](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again) |
 
-<span id="remove-mash-and-its-local-copy"></span>
+<span id="remove-ragabond-and-its-local-copy"></span>
 
 ## Remove the Ragabond client
 

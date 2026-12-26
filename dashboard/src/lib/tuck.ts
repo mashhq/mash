@@ -34,31 +34,6 @@ export function goingDown(was: boolean, from: number, to: ScrollPlace): boolean 
   return moved > 0;
 }
 
-/** Reports scrolling down as `data-scrolling="down"` on `root` until stopped. */
-export function watchScrolling(root: HTMLElement = document.documentElement): () => void {
-  let last = window.scrollY;
-  let down = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const show = (next: boolean): void => {
-    down = next;
-    if (next) root.dataset.scrolling = "down";
-    else delete root.dataset.scrolling;
-  };
-  const scrolled = (): void => {
-    const place = { top: window.scrollY, viewport: window.innerHeight, height: root.scrollHeight };
-    show(goingDown(down, last, place));
-    last = place.top;
-    clearTimeout(timer);
-    if (down) timer = setTimeout(() => show(false), SETTLE_MS);
-  };
-  window.addEventListener("scroll", scrolled, { passive: true });
-  return () => {
-    window.removeEventListener("scroll", scrolled);
-    clearTimeout(timer);
-    show(false);
-  };
-}
-
 /** What the reader can press or type into. */
 const CONTROL = "a[href], button, input, select, textarea, summary, [role='button']";
 
@@ -97,73 +72,4 @@ export function hidden(control: Box, circle: Box): number {
     Math.max(control.top, circle.top);
   const area = control.width * control.height;
   return across > 0 && down > 0 && area > 0 ? (across * down) / area : 0;
-}
-
-/** Hiding more than this share of a control puts the circle in its way. */
-const IN_THE_WAY = 0.25;
-
-/** Whether the circle, where it rests, hides much of a control the reader can press. */
-function covering(circle: HTMLElement): boolean {
-  const style = getComputedStyle(circle);
-  const size = circle.offsetWidth;
-  // Where the circle rests, untucked: its offsets ignore translate and scale.
-  const left = window.innerWidth - Number.parseFloat(style.right) - size;
-  const top = window.innerHeight - Number.parseFloat(style.bottom) - size;
-  const resting = { left, top, width: size, height: size };
-  const controls = new Set<Element>();
-  for (const [x, y] of circlePoints(left, top, size))
-    for (const element of document.elementsFromPoint(x, y)) {
-      const control = circle.contains(element) ? null : element.closest(CONTROL);
-      if (control) controls.add(control);
-    }
-  return [...controls].some(
-    (control) =>
-      // A control drawn only on hover or focus, such as a message's copy
-      // link on a wide screen, is not in the way until it shows.
-      control.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
-      hidden(control.getBoundingClientRect(), resting) > IN_THE_WAY,
-  );
-}
-
-/**
- * Reports `data-covering` on `root` while the circle rests over a control,
- * hiding much of it, checked as the page scrolls, resizes or grows, and as
- * its fonts and pictures arrive, which move what lies under the circle.
- * `data-covering-checked` is on `root` while that answer is current, and off
- * from a change until the check that follows it has run, so a test can wait
- * for the decision before taking a picture.
- */
-export function watchCovering(
-  circle: HTMLElement,
-  root: HTMLElement = document.documentElement,
-): () => void {
-  let frame = 0;
-  const check = (): void => {
-    frame = 0;
-    if (covering(circle)) root.dataset.covering = "";
-    else delete root.dataset.covering;
-    root.dataset.coveringChecked = "";
-  };
-  const soon = (): void => {
-    delete root.dataset.coveringChecked;
-    if (!frame) frame = requestAnimationFrame(check);
-  };
-  const grown = new ResizeObserver(soon);
-  grown.observe(document.body);
-  window.addEventListener("scroll", soon, { passive: true });
-  window.addEventListener("resize", soon);
-  // A picture's load does not bubble; the capture phase still sees it.
-  document.addEventListener("load", soon, { capture: true, passive: true });
-  document.fonts.addEventListener("loadingdone", soon);
-  soon();
-  return () => {
-    grown.disconnect();
-    window.removeEventListener("scroll", soon);
-    window.removeEventListener("resize", soon);
-    document.removeEventListener("load", soon, { capture: true });
-    document.fonts.removeEventListener("loadingdone", soon);
-    cancelAnimationFrame(frame);
-    delete root.dataset.covering;
-    delete root.dataset.coveringChecked;
-  };
 }

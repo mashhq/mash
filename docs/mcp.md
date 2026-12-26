@@ -52,7 +52,7 @@ values in `parameters`. The `--lean` connection offers its smaller tool set.
 
 ## Ask Bondito from an MCP client
 
-Once the Ragabond service has an [assistant model configured](bondito.md#set-up-mashy),
+Once the Ragabond service has an [assistant model configured](bondito.md#set-up-bondito),
 set `MASH_MCP_ALLOW_MASHY=1` in your MCP client's environment for the Ragabond
 server and restart that connection. Ask your agent to use `ask_mashy` for a
 question like “Why did we choose port 8080?” Bondito runs on the Ragabond service
@@ -109,7 +109,7 @@ answer.
 
 ### Give Bondito a tool the caller can run
 
-Register a named tool set once in your [Ragabond configuration](configuration.md#register-mashy-tool-sets).
+Register a named tool set once in your [Ragabond configuration](configuration.md#register-bondito-tool-sets).
 Select it in `ask_mashy` with `"tool_set": "releases"`. You can also supply
 an inline `tools` list for a single question. Each definition names the
 tool, describes the read-only evidence it returns, and supplies an object

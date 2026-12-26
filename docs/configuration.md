@@ -164,7 +164,7 @@ never holds the key. The simplest way to set it up is from the dashboard’s
 `mash services start`, which configures the service on this computer from it.
 To set it up by hand, add the service to your Ragabond configuration, set the
 environment variable that holds your API key, and run `mash services start`.
-With a [shared server](../deployment/compose/README.md#mashy), its operator
+With a [shared server](../deployment/compose/README.md#bondito), its operator
 configures the model service instead, in the server's own `[assistant]` table.
 
 ```toml
@@ -302,7 +302,7 @@ from the configuration and restart to unregister it.
 
 Registration describes the tool. Install and authorize the actual lookup in
 the calling agent's environment, then name the set in
-[`ask_mashy`](mcp.md#give-mashy-a-tool-the-caller-can-run). Definitions contain
+[`ask_mashy`](mcp.md#give-bondito-a-tool-the-caller-can-run). Definitions contain
 names, descriptions and schemas. Keep credentials with the caller.
 
 ## Friction decisions

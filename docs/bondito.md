@@ -1,6 +1,6 @@
 # Ask Bondito
 
-Agents can also [ask Bondito through MCP](mcp.md#ask-mashy-from-an-mcp-client).
+Agents can also [ask Bondito through MCP](mcp.md#ask-bondito-from-an-mcp-client).
 
 Bondito is an optional assistant in the dashboard. Use it to find decisions
 in past chats, check where work stopped, or explain a passage you’re reading.
@@ -118,7 +118,7 @@ saved on that computer, readable only by you, and is never shown again; run
 every one of Bondito's requests with that key; the dashboard has no key of its
 own. Use **Replace the API key** there to change it. With a shared server, its
 operator configures `[assistant]` in the server's configuration instead
-([details](../deployment/compose/README.md#mashy)).
+([details](../deployment/compose/README.md#bondito)).
 
 Bondito works from the dashboard on that computer, or from a dashboard started
 with a services configuration. You can also set it up in the configuration

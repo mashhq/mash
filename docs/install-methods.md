@@ -11,7 +11,7 @@ If you're replacing a version you already use, follow the
 The packages below use Ragabond's prebuilt releases. They include the browser
 dashboard, terminal search, and the tools a connected agent can use. After
 installing a package, run `mash init`: it
-[starts the Ragabond service and finishes setup](installation.md#start-the-mash-service).
+[starts the Ragabond service and finishes setup](installation.md#start-the-ragabond-service).
 Before installing, you can [check the published release downloads](downloads.md)
 and [see which installers passed for each release](https://github.com/ragabondhq/ragabond/actions/workflows/release-check.yml).
 
@@ -44,7 +44,7 @@ The package is `mash-cli` because Debian and Ubuntu already have an unrelated
 package named `mash`; the command it installs is still `mash`. The two cannot
 be installed together, and apt offers to remove the other one.
 
-The [Ragabond service](installation.md#start-the-mash-service) runs without
+The [Ragabond service](installation.md#start-the-ragabond-service) runs without
 containers on Linux, so the package does not install Docker. It suggests
 Docker with Compose for a service you choose to run in containers, which apt
 leaves for you to install.
@@ -120,5 +120,5 @@ bash tools/stage-connector-readers.sh target/release
 ```
 
 Add the checkout’s `target/release` directory to your PATH, then run `mash init`, which
-[starts the Ragabond service](installation.md#start-the-mash-service), and follow
+[starts the Ragabond service](installation.md#start-the-ragabond-service), and follow
 the terminal setup steps.

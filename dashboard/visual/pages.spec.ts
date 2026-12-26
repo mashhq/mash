@@ -46,15 +46,14 @@ async function openAgentFilter(page: Page): Promise<void> {
   await expect(page.getByRole("menu", { name: "any agent" })).toBeVisible();
 }
 
-/** Opens the viewing switcher: in the top bar, or in a phone's navigation drawer. */
+/** Opens the viewing switcher in the rail, which stays on screen at phone width too. */
 async function openViewing(page: Page): Promise<void> {
-  if (narrow(page)) await page.getByRole("button", { name: "Open navigation" }).click();
   await page.locator(".vw-b").filter({ visible: true }).click();
   await expect(page.getByRole("menu", { name: "Show history from" })).toBeVisible();
 }
 
 const shots: readonly Shot[] = [
-  { name: "overview", route: "#/", shows: "Good evening" },
+  { name: "overview", route: "#/", shows: "Home" },
   { name: "your-month", route: "#/insights", shows: "Friction and fixes" },
   {
     name: "your-month-charts",
@@ -112,11 +111,11 @@ const shots: readonly Shot[] = [
     },
   },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },
-  { name: "chats", route: "#/search", shows: "Every chat Mash has indexed" },
+  { name: "chats", route: "#/search", shows: "Chats" },
   {
     name: "chats-filter-open",
     route: "#/search",
-    shows: "Every chat Mash has indexed",
+    shows: "Chats",
     prepare: openAgentFilter,
   },
   {
@@ -200,22 +199,22 @@ const shots: readonly Shot[] = [
     route: "#/quick",
     shows: "Suggestions",
     prepare: async (page) => {
-      await page.getByPlaceholder("Search Mash").fill("checkout");
+      await page.getByPlaceholder("Search Ragabond").fill("checkout");
       await expect(page.getByText("Fix the flaky checkout test").first()).toBeVisible();
     },
   },
   {
     name: "viewing-open",
     route: "#/",
-    shows: "Good evening",
+    shows: "Home",
     prepare: openViewing,
   },
   {
     name: "mashy-open",
     route: "#/",
-    shows: "Good evening",
+    shows: "Home",
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Open Mashy" }).click();
+      await page.getByRole("button", { name: "Bondito" }).click();
       await expect(page.locator("#mashy")).toBeVisible();
     },
   },
