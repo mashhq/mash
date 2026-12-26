@@ -1,12 +1,13 @@
 //! Discover histories, apply age horizons, and verify authoritative scans.
 use super::source::Dependency;
-use super::{HistorySource, IndexOptions, SourceIdentity};
+use super::{HistorySource, SourceIdentity};
 use crate::AppError;
+#[cfg(any(test, feature = "test-support"))]
 use crate::provider::Provider;
-use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(test, feature = "test-support"))]
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use walkdir::WalkDir;
 
 mod session;
 pub use session::Reach;
@@ -163,20 +164,6 @@ pub fn source_stamp_for(source: &SourceIdentity) -> Result<SourceStamp, AppError
     })
 }
 
-pub fn verify_authoritative_discovery(
-    provider: Provider,
-    roots: &[PathBuf],
-    observed_layout: &std::collections::BTreeMap<String, Vec<Dependency>>,
-) -> Result<(), AppError> {
-    let sources = discover_history_files(provider, roots, true)?.sources;
-    if source_layout(&sources) != *observed_layout {
-        return Err(AppError::configuration(
-            "configured provider roots changed while indexing",
-        ));
-    }
-    Ok(())
-}
-
 pub fn source_layout(
     sources: &[HistorySource],
 ) -> std::collections::BTreeMap<String, Vec<Dependency>> {
@@ -184,141 +171,6 @@ pub fn source_layout(
         .iter()
         .map(|s| (s.identity.key(), s.dependencies.clone()))
         .collect()
-}
-
-#[tracing::instrument(name = "discover_sources", skip_all, fields(provider = provider.as_str(), authoritative))]
-pub fn discover_history_files(
-    provider: Provider,
-    roots: &[PathBuf],
-    authoritative: bool,
-) -> Result<Discovery, AppError> {
-    if provider == Provider::Custom {
-        return super::inbox::discover(roots, authoritative);
-    }
-    let def = crate::registry::for_provider(provider);
-    let mut discovery = discover_physical_sources(provider, roots, authoritative)?;
-    if let Some(transform) = def.transform {
-        discovery.sources = transform(discovery.sources)?;
-        return Ok(discovery);
-    }
-    if let Some(decorate) = def.decorate {
-        for source in &mut discovery.sources {
-            decorate(source);
-        }
-        return Ok(discovery);
-    }
-    if let Some(expand) = def.expand {
-        discovery.sources = discovery
-            .sources
-            .into_iter()
-            .map(|source| expand(&source.identity.path))
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .flatten()
-            .collect();
-    }
-    Ok(discovery)
-}
-
-pub fn validate_output_path(database: &Path, options: &IndexOptions) -> Result<(), AppError> {
-    let output = match database.canonicalize() {
-        Ok(path) => path,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(AppError::io(error)),
-    };
-    for (&provider, roots) in &options.providers {
-        let discovery =
-            discover_physical_sources(provider, roots, options.roots_are_authoritative)?;
-        for source in discovery.sources {
-            if source.identity.path.canonicalize().map_err(AppError::io)? == output {
-                return Err(AppError::configuration(
-                    "the mash index database must not be a provider history source",
-                ));
-            }
-        }
-    }
-    Ok(())
-}
-
-fn discover_physical_sources(
-    provider: Provider,
-    roots: &[PathBuf],
-    authoritative: bool,
-) -> Result<Discovery, AppError> {
-    let def = crate::registry::for_provider(provider);
-    discover_files(roots, authoritative, |path, explicit| {
-        (def.accepts)(path, explicit)
-    })
-}
-
-fn discover_files(
-    roots: &[PathBuf],
-    authoritative: bool,
-    accept: impl Fn(&Path, bool) -> bool,
-) -> Result<Discovery, AppError> {
-    let mut files = BTreeSet::new();
-    let mut complete = true;
-    for root in roots {
-        let metadata = match root.metadata() {
-            Ok(metadata) => metadata,
-            Err(error) if authoritative => {
-                return Err(AppError::configuration(format!(
-                    "configured provider root is not accessible: {}: {error}",
-                    root.display()
-                )));
-            }
-            Err(_) => {
-                complete = false;
-                continue;
-            }
-        };
-        if metadata.is_file() {
-            if accept(root, true) {
-                files.insert(root.clone());
-            } else if authoritative {
-                return Err(AppError::configuration(format!(
-                    "configured provider file is not a supported history: {}",
-                    root.display()
-                )));
-            } else {
-                complete = false;
-            }
-            continue;
-        }
-        if !metadata.is_dir() {
-            if authoritative {
-                return Err(AppError::configuration(format!(
-                    "configured provider root is not a file or directory: {}",
-                    root.display()
-                )));
-            }
-            complete = false;
-            continue;
-        }
-        for entry in WalkDir::new(root).follow_links(false) {
-            let entry = match entry {
-                Ok(entry) => entry,
-                Err(error) if authoritative => {
-                    return Err(AppError::configuration(format!(
-                        "failed to inspect configured provider root {}: {error}",
-                        root.display()
-                    )));
-                }
-                Err(_) => {
-                    complete = false;
-                    continue;
-                }
-            };
-            let path = entry.path();
-            if entry.file_type().is_file() && accept(path, false) {
-                files.insert(path.to_path_buf());
-            }
-        }
-    }
-    Ok(Discovery {
-        sources: files.into_iter().map(HistorySource::file).collect(),
-        complete,
-    })
 }
 
 pub fn cutoff_modified_ns(
@@ -343,25 +195,93 @@ pub fn cutoff_modified_ns(
     Ok(Some(nanoseconds))
 }
 
-// Shared routing reuses discovery and concrete parsers without opening the local index.
-pub(crate) fn is_jsonl(path: &Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"))
-}
-
-/// Discover one provider's sources under authoritative roots, for tests.
-#[cfg(any(test, feature = "test-support"))]
-pub fn discovered_sources(provider: Provider, roots: &[PathBuf]) -> Vec<HistorySource> {
-    discover_history_files(provider, roots, true)
-        .expect("test discovery")
-        .sources
-}
-
-/// Parse one discovered source as indexing would, for tests.
+/// Parse one source as indexing would, for tests. Only the families
+/// whose parsers live in this crate can be served: the inbox and the
+/// two JSONL parsers the prefix machinery shares.
 #[cfg(any(test, feature = "test-support"))]
 pub fn parse_test_source(provider: Provider, source: &HistorySource) -> super::ParsedFile {
     let mut stamp = source.stamp().expect("test source stamp");
-    super::parse_stable_source(source, &mut stamp, super::Parser::Native(provider))
-        .expect("test parse")
+    let parser = match provider {
+        Provider::Custom => super::Parser::Inbox,
+        Provider::ClaudeCode => {
+            super::Parser::Custom(|source| crate::parsers::parse_claude(&source.identity.path))
+        }
+        Provider::Codex => {
+            super::Parser::Custom(|source| crate::parsers::parse_codex(&source.identity.path))
+        }
+        _ => panic!("provider {provider} is read by the Python connectors, not in-process"),
+    };
+    super::parse_stable_source(source, &mut stamp, parser).expect("test parse")
+}
+
+/// Test-only stand-in for the removed registry discovery: walk the roots
+/// and collect the JSONL files the in-process parsers read, attaching the
+/// Claude subagent metadata dependency exactly as the registry's decorate
+/// step did. Store-backed providers are not discovered here; their tests
+/// stage stores for the Python connectors instead.
+#[cfg(any(test, feature = "test-support"))]
+pub fn discover_history_files(
+    provider: Provider,
+    roots: &[PathBuf],
+    authoritative: bool,
+) -> Result<Discovery, AppError> {
+    if provider == Provider::Custom {
+        return super::inbox::discover(roots, authoritative);
+    }
+    let mut complete = true;
+    let mut paths = std::collections::BTreeSet::new();
+    for root in roots {
+        if root.is_file() {
+            paths.insert(root.clone());
+            continue;
+        }
+        if !root.exists() {
+            complete = false;
+            continue;
+        }
+        for entry in walkdir::WalkDir::new(root) {
+            match entry {
+                Ok(entry) if entry.file_type().is_file() => {
+                    paths.insert(entry.path().to_path_buf());
+                }
+                Ok(_) => {}
+                Err(_) => complete = false,
+            }
+        }
+    }
+    let mut sources = Vec::new();
+    for path in paths {
+        let accepted = match provider {
+            Provider::ClaudeCode => is_jsonl_path(&path),
+            Provider::Codex => {
+                is_jsonl_path(&path)
+                    || path
+                        .file_name()
+                        .is_some_and(|name| name == "thread_history_1.sqlite")
+            }
+            _ => is_jsonl_path(&path),
+        };
+        if !accepted {
+            continue;
+        }
+        let mut source = HistorySource::file(&path);
+        if provider == Provider::ClaudeCode
+            && let Some(meta) = crate::subagent::claude_meta_candidate(&path)
+        {
+            source.dependencies.push(Dependency::Optional(meta));
+        }
+        sources.push(source);
+    }
+    let _ = authoritative;
+    Ok(Discovery {
+        sources,
+        complete,
+    })
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn is_jsonl_path(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"))
 }

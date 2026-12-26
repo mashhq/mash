@@ -2,5 +2,4 @@
 mod antigravity;
 mod codex;
 mod copilot;
-mod cursor;
 mod opencode;

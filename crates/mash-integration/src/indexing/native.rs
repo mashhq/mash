@@ -11,7 +11,6 @@ mod claude;
 mod claude_replay;
 mod codex;
 mod copilot;
-mod cursor;
 mod custom;
 mod custom_window;
 mod opencode;

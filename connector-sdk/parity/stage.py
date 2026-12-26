@@ -1,11 +1,15 @@
 """Tier A staging: DB-shaped stores from the Rust builders, file fixtures
 copied into session-shaped roots, one merged manifest.
 
-The DB-shaped stores come from a `#[cfg(test)]` staging test inside
-`crates/mash-ingest` (``parity_staging.rs``) so both readers parse stores
-built by the very builders the Rust tests use. File-shaped fixtures are
-already files in ``fixtures/``; staging only places them under roots shaped
-like the real ones.
+The DB-shaped stores were built by a `#[cfg(test)]` staging test inside
+`crates/mash-ingest` (``parity_staging.rs``) so both readers parsed stores
+built by the very builders the Rust tests used. That staging test was
+retired with the Rust readers: when it is absent, staging preserves the
+previously staged DB stores byte-for-byte (they are the frozen baseline
+the Python readers are compared against) and restages only the
+file-shaped fixtures. Staging new DB-shaped stores is a Python-side
+follow-on. File-shaped fixtures are already files in ``fixtures/``;
+staging only places them under roots shaped like the real ones.
 """
 
 from __future__ import annotations
@@ -70,13 +74,34 @@ FILE_FIXTURES: tuple[dict, ...] = (
 def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
     """(Re)build the whole Tier A stage and return the merged manifest."""
 
+    import os
+    import tempfile
+
+    # The Rust staging test was retired with the Rust readers. Preserve any
+    # previously staged DB stores before the wipe so the frozen baseline
+    # survives restaging of the file fixtures.
+    preserved: list[dict] = []
+    hold: Path | None = None
+    old_manifest = stage_dir / "manifest.json"
+    if old_manifest.exists():
+        preserved = [
+            entry
+            for entry in json.loads(old_manifest.read_text())
+            if entry.get("staged_by") != "harness"
+        ]
+    if preserved:
+        hold = Path(tempfile.mkdtemp(prefix="parity-stage-hold-"))
+        for entry in preserved:
+            source = stage_dir / entry["root"]
+            target = hold / entry["root"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, target)
+
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True)
     environment = {"PARITY_STAGE_DIR": str(stage_dir)}
-    import os
-
-    subprocess.run(
+    staging = subprocess.run(
         [
             "cargo",
             "test",
@@ -88,11 +113,33 @@ def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
         ],
         cwd=worktree,
         env={**os.environ, **environment},
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
     )
-    entries: list[dict] = json.loads((stage_dir / "rust-manifest.json").read_text())
+    if staging.returncode == 0 and (stage_dir / "rust-manifest.json").exists():
+        entries: list[dict] = json.loads(
+            (stage_dir / "rust-manifest.json").read_text()
+        )
+    elif preserved and hold is not None:
+        print(
+            "note: Rust parity staging is retired; reusing the preserved "
+            "DB-shaped stores as the frozen baseline",
+            flush=True,
+        )
+        for entry in preserved:
+            source = hold / entry["root"]
+            target = stage_dir / entry["root"]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, target)
+        shutil.rmtree(hold)
+        entries = list(preserved)
+    else:
+        raise RuntimeError(
+            "Tier A DB-store staging is unavailable: the Rust staging test "
+            "was retired with the Rust readers and no preserved stage "
+            "exists. Stage the DB stores from the Python side first."
+        )
     fixtures = worktree / "fixtures"
     for spec in FILE_FIXTURES:
         for source_name, destination in spec["files"]:

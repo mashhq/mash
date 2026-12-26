@@ -32,7 +32,12 @@ fn read(
         let mut stamp = mash_ingest::source_stamp_for(&mash_ingest::SourceIdentity::file(path))?;
         mash_ingest::resume::parse(path, provider, &mut stamp, kept)?.0
     } else {
-        mash_ingest::Parser::Native(provider).parse(&mash_ingest::HistorySource::file(path))?
+        match provider {
+            mash_model::provider::Provider::ClaudeCode => {
+                mash_ingest::parsers::parse_claude(path)?
+            }
+            _ => mash_ingest::parsers::parse_codex(path)?,
+        }
     };
     parsed
         .chat

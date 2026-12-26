@@ -27,18 +27,14 @@ fn main() -> ExitCode {
         eprintln!("invalid history reader arguments");
         return ExitCode::FAILURE;
     };
-    let provider = if name == "legacy-inbox" {
-        Some(Provider::Custom)
-    } else {
-        Provider::ALL
-            .iter()
-            .copied()
-            .find(|provider| *provider != Provider::Custom && name == provider.as_str())
-    };
-    let Some(provider) = provider else {
+    // The Rust reader serves only the legacy inbox. Every agent store
+    // is read by the Python connectors (connector-sdk), which the
+    // packaged manifest names for the agent providers.
+    if name != "legacy-inbox" {
         eprintln!("unknown history reader");
         return ExitCode::FAILURE;
-    };
+    }
+    let provider = Provider::Custom;
     if let Err(error) = serve(provider, io::stdin().lock(), BufWriter::new(io::stdout())) {
         eprintln!("history connector stopped: {error}");
         return ExitCode::FAILURE;
@@ -173,12 +169,12 @@ fn serve_requests(
             Request::Watch { enabled } => {
                 push = None;
                 let roots = roots.as_ref().map(|(paths, _)| paths.as_slice());
-                configure_watch(provider, roots, enabled, &mut watcher, &mut reply)?;
+                configure_watch(roots, enabled, &mut watcher, &mut reply)?;
             }
             Request::WatchPush {} => {
                 watcher = None;
                 let roots = roots.as_ref().map(|(paths, _)| paths.as_slice());
-                configure_push(provider, roots, &mut push, &mut reply)?;
+                configure_push(roots, &mut push, &mut reply)?;
             }
             Request::WaitForChange {} => match watcher.as_mut() {
                 Some(subscription) => match subscription.wait() {
@@ -241,7 +237,6 @@ fn configure_inbox_request(
 }
 
 fn configure_watch(
-    provider: Provider,
     roots: Option<&[PathBuf]>,
     enabled: bool,
     watcher: &mut Option<watch::Subscription>,
@@ -249,7 +244,7 @@ fn configure_watch(
 ) -> io::Result<()> {
     if enabled {
         let Some(subscription) =
-            roots.and_then(|roots| watch::Subscription::start(provider, roots).ok())
+            roots.and_then(|roots| watch::Subscription::start(roots).ok())
         else {
             return reply.failed(None, Failure::InvalidConfiguration);
         };
@@ -261,7 +256,6 @@ fn configure_watch(
 }
 
 fn configure_push(
-    provider: Provider,
     roots: Option<&[PathBuf]>,
     push: &mut Option<watch::Push>,
     reply: &mut Reply<impl Write + Send + 'static>,
@@ -269,7 +263,7 @@ fn configure_push(
     if push.is_none()
         && let Some(roots) = roots
     {
-        *push = start_push(provider, roots, reply)?;
+        *push = start_push(roots, reply)?;
     }
     if push.is_some() {
         reply.send(&Event::Watching {})
@@ -307,7 +301,6 @@ impl<W: Write> Reply<W> {
 }
 
 fn start_push(
-    provider: Provider,
     roots: &[PathBuf],
     reply: &Reply<impl Write + Send + 'static>,
 ) -> io::Result<Option<watch::Push>> {
@@ -315,7 +308,7 @@ fn start_push(
         output: Arc::clone(&reply.output),
         buffer: Vec::new(),
     };
-    match watch::Subscription::start(provider, roots) {
+    match watch::Subscription::start(roots) {
         Ok(subscription) => watch::Push::start(subscription, move |changed| {
             changes.send(&if changed {
                 Event::Changed {}
@@ -338,11 +331,7 @@ fn scan(
     request_id: u64,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<BTreeMap<String, HistorySource>> {
-    let found = if provider == Provider::Custom {
-        mash_ingest::inbox::discover_except(roots, authoritative, retired)
-    } else {
-        discovery::discover_history_files(provider, roots, authoritative)
-    };
+    let found = mash_ingest::inbox::discover_except(roots, authoritative, retired);
     let discovery = match found {
         Ok(discovery) => discovery,
         Err(error) => {

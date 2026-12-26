@@ -235,14 +235,16 @@ fn discovered_subagent_transcripts_are_captured_whole_beside_their_metadata() {
         "x".repeat(4096)
     );
     fs::write(folder.join("agent-a1.meta.json"), meta).unwrap();
-    let sources =
-        crate::discovered_sources(Provider::ClaudeCode, &[directory.path().to_path_buf()]);
-    let source = sources
-        .iter()
-        .find(|s| s.identity.path == transcript)
-        .unwrap();
+    // Discovery's decorate step, inline: a subagent transcript carries
+    // its metadata file as a dependency.
+    let mut source = crate::HistorySource::file(&transcript);
+    if let Some(meta) = crate::subagent::claude_meta_candidate(&transcript) {
+        source
+            .dependencies
+            .push(crate::source::Dependency::Optional(meta));
+    }
     assert_eq!(source.dependencies.len(), 1);
-    let chat = crate::parse_test_source(Provider::ClaudeCode, source)
+    let chat = crate::parse_test_source(Provider::ClaudeCode, &source)
         .chat
         .unwrap();
     assert_eq!(chat.messages.len(), 2);

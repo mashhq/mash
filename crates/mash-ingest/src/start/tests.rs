@@ -66,17 +66,17 @@ fn codex_rollouts_start_as_their_session_meta_source_says() {
 
 #[test]
 fn codex_thread_store_sources_start_the_same_way() {
-    let origin = crate::codex_store::origin("thread", "exec");
+    let origin = crate::subagent::codex_origin("thread", "exec");
     assert_eq!(origin.started, start(StartMode::Headless, "exec"));
     assert!(origin.subagent.is_none());
-    let spawned = crate::codex_store::origin(
+    let spawned = crate::subagent::codex_origin(
         "thread",
         r#"{"subagent":{"thread_spawn":{"parent_thread_id":"parent"}}}"#,
     );
     assert_eq!(spawned.started, start(StartMode::Headless, "subagent"));
     assert!(spawned.subagent.is_some());
     assert_eq!(
-        crate::codex_store::origin("thread", "").started,
+        crate::subagent::codex_origin("thread", "").started,
         ChatStart::default()
     );
 }

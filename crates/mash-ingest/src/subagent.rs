@@ -254,3 +254,20 @@ pub fn claude(transcript: &Path, session: &str, agent: &str) -> Subagent {
 
 #[cfg(test)]
 mod tests;
+
+/// A thread's start and subagent marker, from the store's `source` column.
+#[cfg(test)]
+pub(crate) fn codex_origin(session: &str, column: &str) -> Origin {
+    let source = CodexSource::from_column(column);
+    let subagent = source
+        .as_ref()
+        .and_then(|source| source.subagent(session, &CodexNames::default()));
+    let mut observer = crate::start::Observer::default();
+    observer.codex(source.as_ref());
+    Origin {
+        delivery: None,
+        started: observer.finish(crate::provider::Provider::Codex, subagent.is_some()),
+        subagent,
+        ssh_copy: false,
+    }
+}

@@ -80,18 +80,25 @@ fn session_id(provider: Provider, source: &HistorySource) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::discovery::discover_history_files;
     use std::{fs, path::PathBuf};
 
     fn session_paths(provider: Provider, roots: &[PathBuf], session: &str) -> Vec<PathBuf> {
         let reach = Reach::Sessions([session.to_owned()].into());
-        discover_history_files(provider, roots, false)
-            .unwrap()
-            .sources
-            .into_iter()
-            .filter(|source| reach.reads(provider, source))
-            .map(|source| source.identity.path)
-            .collect()
+        let mut paths = Vec::new();
+        for root in roots {
+            for entry in walkdir::WalkDir::new(root)
+                .into_iter()
+                .filter_map(Result::ok)
+            {
+                if entry.file_type().is_file() {
+                    let source = crate::HistorySource::file(entry.path());
+                    if reach.reads(provider, &source) {
+                        paths.push(source.identity.path);
+                    }
+                }
+            }
+        }
+        paths
     }
 
     fn touch(path: &Path) {

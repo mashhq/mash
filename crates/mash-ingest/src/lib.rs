@@ -4,7 +4,6 @@
 //!
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
-use std::path::Path;
 use std::time::Duration;
 
 pub use mash_model::diagnostics;
@@ -22,8 +21,6 @@ pub mod certificate;
 pub mod claude;
 pub mod codex_store;
 pub mod connector;
-pub mod copilot;
-pub mod cursor;
 pub mod dialogue;
 pub mod discovery;
 pub mod enrichment;
@@ -34,13 +31,9 @@ pub mod json;
 pub mod messages;
 pub mod mirror;
 pub mod native;
-pub mod opencode;
-#[cfg(test)]
-mod parity_staging;
 pub mod parsers;
 pub mod prefix;
 pub mod records;
-pub mod registry;
 pub mod resume;
 pub mod revision;
 #[cfg(any(test, feature = "test-support"))]
@@ -59,10 +52,9 @@ mod metadata_tests;
 #[cfg(test)]
 mod native_tests;
 
-pub use discovery::validate_output_path;
 pub use discovery::{SessionContent, SourceStamp, source_stamp_for};
 #[cfg(any(test, feature = "test-support"))]
-pub use discovery::{discovered_sources, parse_test_source, source_stamp};
+pub use discovery::{parse_test_source, source_stamp};
 pub use source::{HistorySource, SourceIdentity};
 
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 128 * 1024;
@@ -70,19 +62,21 @@ pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
 pub enum Parser {
-    Native(Provider),
+    /// The legacy inbox: the one provider family the Rust reader
+    /// binary still serves. Every agent store is read by the Python
+    /// connectors (connector-sdk) through the packaged manifest.
+    Inbox,
     #[cfg(any(test, feature = "test-support"))]
     Custom(fn(&HistorySource) -> Result<ParsedFile, AppError>),
 }
 
 impl Parser {
     pub fn parse(self, source: &HistorySource) -> Result<ParsedFile, AppError> {
-        let provider = match self {
-            Self::Native(provider) => provider,
+        match self {
+            Self::Inbox => crate::inbox::parse(&source.identity.path),
             #[cfg(any(test, feature = "test-support"))]
-            Self::Custom(parse) => return parse(source),
-        };
-        (crate::registry::for_provider(provider).parse)(source)
+            Self::Custom(parse) => parse(source),
+        }
     }
 }
 
@@ -182,25 +176,6 @@ pub struct ParsedFile {
     pub first_record_issue: Option<diagnostics::RecordIssue>,
 }
 
-/// Parse one provider source as it is now, without writing canonical history.
-/// `None` means the snapshot ended in an incomplete record.
-pub fn read_transcript(
-    provider: Provider,
-    source: &HistorySource,
-) -> Result<Option<Chat>, AppError> {
-    let mut stamp = source.stamp()?;
-    Ok(parse_source_with_retries(source, &mut stamp, Parser::Native(provider))?.chat)
-}
-
-/// A Codex session's source from the thread store at `store`, as indexing
-/// selects it, so message identities match what indexing will retain.
-pub fn codex_session_source(
-    store: &Path,
-    session: &str,
-) -> Result<Option<HistorySource>, AppError> {
-    codex_store::session_source(store, session)
-}
-
 /// How many times one source is read before it is reported as still changing.
 pub const SOURCE_ATTEMPTS: u64 = 8;
 
@@ -239,26 +214,7 @@ pub fn parse_stable_source(
     parse: Parser,
 ) -> Result<ParsedFile, AppError> {
     stamp.verify(&source.identity)?;
-    let parsed = if let Parser::Native(provider @ (Provider::ClaudeCode | Provider::Codex)) = parse
-        && source.identity.session.is_none()
-        && (source.dependencies.is_empty() || provider == Provider::ClaudeCode)
-    {
-        // A Claude subagent's metadata file is read beside the captured
-        // transcript. Its stamp was taken before the read, so a change made
-        // while reading only makes the next pass read the source again. The
-        // capture covers the transcript alone, whose size the stamp's total
-        // (transcript and metadata) would overstate.
-        let transcript = if source.dependencies.is_empty() {
-            stamp.clone()
-        } else {
-            source_stamp_for(&source.identity)?
-        };
-        let (file, proof) = prefix::capture(&source.identity.path, &transcript)?;
-        stamp.prefix = Some(proof);
-        parsers::parse_captured(&source.identity.path, provider, file)
-    } else {
-        parse.parse(source)
-    };
+    let parsed = parse.parse(source);
     stamp.verify(&source.identity)?;
     parsed
 }
