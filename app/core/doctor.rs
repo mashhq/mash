@@ -13,6 +13,7 @@ use std::path::Path;
 mod annotation;
 mod copies;
 mod legacy;
+mod parity;
 mod projects;
 use copies::processes;
 mod retention;
@@ -42,6 +43,8 @@ pub enum Check {
     Projects,
     /// The service's background annotation, when it is on.
     Annotation,
+    /// Which history features each agent's chats carry (#332).
+    ParityMatrix,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -235,6 +238,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             .cause(error.error.message),
         ),
     }
+    findings.extend(parity::findings());
     let paths = super::Paths {
         config: Some(configuration.path.clone()),
         models_dir: Some(models.to_path_buf()),

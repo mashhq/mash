@@ -1,0 +1,511 @@
+{
+  "version": 1,
+  "issue": 332,
+  "notes": "Feature x agent parity matrix for the Python readers. Values: always = populated on every Tier A chat; sometimes = populated on some but not all Tier A chats; never = populated on no Tier A chat and the reader code has no path that populates it; supported-unexercised = the reader code populates it conditionally (see evidence token, which the enforcement test greps for in the family's modules) but no Tier A staged chat exercises it. started is the chat's ChatStart record (chat.started); every family populates the separate created_at timestamp on every Tier A chat. chapters and session-start memory have no carrier in the normalized wire schema today: chapters are derived by the host from chats, and no reader emits a session-start memory record, so both are never for every family until the schema grows a carrier.",
+  "features": [
+    {
+      "key": "origin",
+      "label": "origin",
+      "detector": "chat.origin is present"
+    },
+    {
+      "key": "started",
+      "label": "started",
+      "detector": "chat.started is present (ChatStart mode/via)"
+    },
+    {
+      "key": "parent_ids",
+      "label": "parent ids",
+      "detector": "chat.subagent.parent_chat_id is present, or chat.lineage is non-empty, or any message row has context.kind == parent"
+    },
+    {
+      "key": "worktree",
+      "label": "worktree detection",
+      "detector": "chat.repository is present (repository / worktree path or URL)"
+    },
+    {
+      "key": "calling_session_id",
+      "label": "calling-session id",
+      "detector": "chat.source_session is present"
+    },
+    {
+      "key": "mcp_connection",
+      "label": "MCP connection",
+      "detector": "any message row carries a tool call whose name contains 'mcp' (e.g. mcp__server__tool)"
+    },
+    {
+      "key": "session_start_memory",
+      "label": "session-start memory",
+      "detector": "chat.session_start_memory is present (no such carrier exists in the wire schema)"
+    },
+    {
+      "key": "file_hints",
+      "label": "file hints",
+      "detector": "any message row carries a non-empty attachments list"
+    },
+    {
+      "key": "chapters",
+      "label": "chapters",
+      "detector": "chat.chapters is present (no such carrier exists in the wire schema; chapters are host-derived)"
+    },
+    {
+      "key": "projects",
+      "label": "projects",
+      "detector": "chat.project is present"
+    }
+  ],
+  "connectors": {
+    "antigravity": {
+      "modules": [
+        "antigravity.py",
+        "antigravity_parts.py",
+        "antigravity_proto.py",
+        "antigravity_steps.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "supported-unexercised",
+          "evidence": "repository=_location"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "supported-unexercised",
+          "evidence": "project=_location"
+        }
+      }
+    },
+    "claude": {
+      "modules": [
+        "claude.py",
+        "claude_content.py",
+        "claude_identity.py",
+        "claude_records.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "always"
+        },
+        "worktree": {
+          "value": "supported-unexercised",
+          "evidence": "_repository_origin"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "always"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "codex": {
+      "modules": [
+        "codex_combined.py",
+        "codex.py",
+        "codex_store.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "sometimes"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "codex-rollouts": {
+      "modules": [
+        "codex.py",
+        "codex_content.py",
+        "codex_extract.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "supported-unexercised",
+          "evidence": "repository_url"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "codex-store": {
+      "modules": [
+        "codex_store.py",
+        "codex_store_fields.py",
+        "codex_store_normalize.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "always"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "copilot": {
+      "modules": [
+        "copilot_combined.py",
+        "copilot_chat.py",
+        "copilot_cli.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "sometimes"
+        },
+        "worktree": {
+          "value": "sometimes"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "copilot-chat": {
+      "modules": [
+        "copilot_chat.py",
+        "copilot_chat_decode.py",
+        "copilot_chat_fields.py",
+        "copilot_chat_log.py",
+        "copilot_chat_reply.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "sometimes"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "copilot-cli": {
+      "modules": [
+        "copilot_cli.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "always"
+        },
+        "worktree": {
+          "value": "always"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "grok": {
+      "modules": [
+        "grok.py",
+        "grok_agent.py",
+        "grok_decode.py",
+        "grok_ide.py",
+        "grok_ide_history.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "supported-unexercised",
+          "evidence": "SubagentInfo"
+        },
+        "worktree": {
+          "value": "sometimes"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "grok-build": {
+      "modules": [
+        "grok.py",
+        "grok_store.py",
+        "grok_recorded.py",
+        "grok_fields.py",
+        "grok_titles.py",
+        "grok_proto.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "never"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "ToolCall"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "never"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    },
+    "opencode": {
+      "modules": [
+        "opencode.py",
+        "opencode_pieces.py",
+        "opencode_read.py"
+      ],
+      "features": {
+        "origin": {
+          "value": "never"
+        },
+        "started": {
+          "value": "never"
+        },
+        "parent_ids": {
+          "value": "never"
+        },
+        "worktree": {
+          "value": "always"
+        },
+        "calling_session_id": {
+          "value": "never"
+        },
+        "mcp_connection": {
+          "value": "supported-unexercised",
+          "evidence": "tool_calls"
+        },
+        "session_start_memory": {
+          "value": "never"
+        },
+        "file_hints": {
+          "value": "supported-unexercised",
+          "evidence": "attachments.append"
+        },
+        "chapters": {
+          "value": "never"
+        },
+        "projects": {
+          "value": "always"
+        }
+      }
+    }
+  }
+}
