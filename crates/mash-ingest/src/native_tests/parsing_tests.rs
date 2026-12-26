@@ -62,6 +62,7 @@ fn both_parsers_keep_canonical_context_but_search_only_real_requests() {
                 crate::provider::Provider::Opencode
                 | crate::provider::Provider::Copilot
                 | crate::provider::Provider::Cursor
+                | crate::provider::Provider::Grok
                 | crate::provider::Provider::Antigravity
                 | crate::provider::Provider::Custom => {
                     unreachable!("this fixture covers the JSONL providers")
@@ -75,6 +76,7 @@ fn both_parsers_keep_canonical_context_but_search_only_real_requests() {
             crate::provider::Provider::Opencode
             | crate::provider::Provider::Copilot
             | crate::provider::Provider::Cursor
+            | crate::provider::Provider::Grok
             | crate::provider::Provider::Antigravity
             | crate::provider::Provider::Custom => {
                 unreachable!("this fixture covers the JSONL providers")

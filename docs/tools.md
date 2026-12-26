@@ -41,7 +41,7 @@ read tools against your own history.
 <div class="param"><span class="name"><code>node</code><small>list of text</small></span><span class="about">Machines to search; omitted or empty selects all.</span></div>
 <div class="param"><span class="name"><code>offset</code><small>whole number</small></span><span class="about">The <code>next_offset</code> of the previous page of the same search.</span></div>
 <div class="param"><span class="name"><code>project</code><small>list of text</small></span><span class="about">A project, by its repository address in any spelling (<code>github.com/owner/name</code> or <code>owner/name</code>), its name, or <code>machine:/folder</code> for one without a repository: its chats under every address and folder it is known by. An absolute folder selects chats recorded in exactly that working directory. Repeat for alternatives.</span></div>
-<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about">Provider alternatives; omitted or empty selects all providers.</span></div>
+<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>grok</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about">Provider alternatives; omitted or empty selects all providers.</span></div>
 <div class="param"><span class="name"><code>repository</code><small>list of text</small></span><span class="about">Exact Git origin URL; repeat for alternatives.</span></div>
 <div class="param"><span class="name"><code>role</code><small>list of text</small></span><span class="about">Who wrote the message, such as user or assistant; omitted or empty selects all.</span></div>
 <div class="param"><span class="name"><code>sort</code><small>one of <code>relevance</code>, <code>recent</code></small></span><span class="about">relevance (default) or recent: newest first within each page of relevant results. <small>Default <code>relevance</code>.</small></span></div>
@@ -75,7 +75,7 @@ read tools against your own history.
 <div class="param"><span class="name"><code>node</code><small>list of text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>offset</code><small>whole number</small></span><span class="about">Page offset, from 0 to 10000. <small>Default <code>0</code>.</small></span></div>
 <div class="param"><span class="name"><code>project</code><small>list of text</small></span><span class="about">Only chats of these projects: a repository address in any spelling (<code>owner/name</code>), a project's name, or <code>machine:/folder</code> for one without a repository, each with every address and folder it is known by; or an absolute folder for chats recorded in exactly that working directory.</span></div>
-<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>grok</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>reference_key</code><small>text</small></span><span class="about">GitHub owner/repo#number or URL; commit prefix (7–40 hex); or a whole file path suffix.</span></div>
 <div class="param"><span class="name"><code>reference_kind</code><small>one of <code>pull_request</code>, <code>issue</code>, <code>commit</code>, <code>file</code></small></span><span class="about">Identifier kind; supply together with <code>reference_key</code>.</span></div>
 <div class="param"><span class="name"><code>sort</code><small>one of <code>updated_at</code>, <code>created_at</code>, <code>title</code></small></span><span class="about"><small>Default <code>updated_at</code>.</small></span></div>
@@ -531,7 +531,7 @@ read tools against your own history.
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>agent</code><small>one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about">Records whose first supporting chat was with this agent.</span></div>
+<div class="param"><span class="name"><code>agent</code><small>one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>grok</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about">Records whose first supporting chat was with this agent.</span></div>
 <div class="param"><span class="name"><code>as_of</code><small>whole number</small></span><span class="about">Records that held at this time (Unix ms): those whose <code>valid_from</code> is at or before it and whose <code>valid_until</code> is after it or absent. Ones superseded or withdrawn since are included, as they read now; ones whose start is unknown are not.</span></div>
 <div class="param"><span class="name"><code>chat</code><small>text</small></span><span class="about">Records citing this chat in any retained revision, regardless of scope.</span></div>
 <div class="param"><span class="name"><code>chats</code><small>list of text</small></span><span class="about">Records citing any of these chats, at most 50, like <code>chat</code>.</span></div>
@@ -726,7 +726,7 @@ read tools against your own history.
 <div class="params">
 <div class="param"><span class="name"><code>all_history</code><small>true or false</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>full</code><small>true or false</small></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>grok</code>, <code>antigravity</code>, <code>custom</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>since_days</code><small>whole number</small></span><span class="about"></span></div>
 </div>
 </details>

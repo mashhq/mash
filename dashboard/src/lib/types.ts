@@ -5,7 +5,8 @@ export type NativeAgent =
   | "opencode"
   | "copilot"
   | "cursor"
-  | "antigravity";
+  | "antigravity"
+  | "grok";
 export type Agent = NativeAgent | "custom" | `custom:${string}`;
 
 export interface ChatSummary {

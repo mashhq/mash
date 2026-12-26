@@ -3932,6 +3932,9 @@
               "custom": {
                 "type": "boolean"
               },
+              "grok": {
+                "type": "boolean"
+              },
               "opencode": {
                 "type": "boolean"
               }
@@ -6047,6 +6050,9 @@
                 "$ref": "#/components/schemas/ProviderStatus"
               },
               "custom": {
+                "$ref": "#/components/schemas/ProviderStatus"
+              },
+              "grok": {
                 "$ref": "#/components/schemas/ProviderStatus"
               },
               "opencode": {
@@ -8828,6 +8834,9 @@
               "custom": {
                 "$ref": "#/components/schemas/FirstRunHistory"
               },
+              "grok": {
+                "$ref": "#/components/schemas/FirstRunHistory"
+              },
               "opencode": {
                 "$ref": "#/components/schemas/FirstRunHistory"
               }
@@ -9045,6 +9054,9 @@
                 "type": "boolean"
               },
               "custom": {
+                "type": "boolean"
+              },
+              "grok": {
                 "type": "boolean"
               },
               "opencode": {
@@ -10325,6 +10337,12 @@
                 "type": "array"
               },
               "custom": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "grok": {
                 "items": {
                   "type": "string"
                 },
@@ -13680,6 +13698,7 @@
           "opencode",
           "copilot",
           "cursor",
+          "grok",
           "antigravity",
           "custom"
         ],
@@ -16761,6 +16780,11 @@
                 "minimum": 0,
                 "type": "integer"
               },
+              "grok": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
               "opencode": {
                 "format": "uint64",
                 "minimum": 0,
@@ -16821,6 +16845,11 @@
                 "type": "integer"
               },
               "custom": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "grok": {
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"
@@ -18834,6 +18863,9 @@
                 "$ref": "#/components/schemas/AgentSettings"
               },
               "custom": {
+                "$ref": "#/components/schemas/AgentSettings"
+              },
+              "grok": {
                 "$ref": "#/components/schemas/AgentSettings"
               },
               "opencode": {

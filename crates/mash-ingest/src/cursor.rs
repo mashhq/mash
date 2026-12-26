@@ -4,6 +4,7 @@ use crate::{AppError, message_context::MessageContext, provider::Provider, role:
 use std::{collections::HashMap, path::Path};
 
 mod evidence;
+pub mod grok;
 pub mod ide;
 pub mod models;
 pub mod proto;
@@ -18,7 +19,9 @@ fn invalid(message: &str) -> AppError {
 pub fn discover(path: &Path) -> Result<Vec<HistorySource>, AppError> {
     match format(path)? {
         Format::Ide => return ide::discover(path),
-        Format::WorkspaceState => return Ok(Vec::new()),
+        // A Grok Build store belongs to the `grok` provider, which reads it
+        // through `grok::discover`.
+        Format::WorkspaceState | Format::Grok => return Ok(Vec::new()),
         Format::Agent => {}
     }
     let store = Store::open(path)?;
@@ -179,13 +182,19 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
         Format::Ide => ide::parse(source),
         Format::Agent => parse_agent(source),
         Format::WorkspaceState => Err(invalid("workspace state holds no chat history")),
+        Format::Grok => Err(invalid(
+            "a Grok Build session store is read by the grok provider",
+        )),
     }
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Format {
     Agent,
     Ide,
+    /// A Grok Build session store. It has the IDE's two tables, and its
+    /// `ItemTable` holds the agent host's session manifest.
+    Grok,
     /// An editor workspace's ordinary state database. Cursor keeps one per
     /// opened folder, and most hold settings only, with no chat table.
     WorkspaceState,
@@ -206,6 +215,7 @@ fn format(path: &Path) -> Result<Format, AppError> {
         names.contains("ItemTable") && names.contains("cursorDiskKV"),
     ) {
         (true, false) => Ok(Format::Agent),
+        (false, true) if grok::has_manifest(&connection) => Ok(Format::Grok),
         (false, true) => Ok(Format::Ide),
         (false, false) if names.len() == 1 && names.contains("ItemTable") => {
             Ok(Format::WorkspaceState)

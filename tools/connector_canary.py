@@ -60,11 +60,18 @@ def release(name: str, channel: Channel, version: str | None) -> Release:
             data = response.read(MAX_FEED + 1)
         if len(data) > MAX_FEED:
             raise ValueError("Release feed exceeds its size bound")
-        document = json.loads(data)
+        try:
+            document = json.loads(data)
+        except ValueError:
+            document = data.decode("utf-8").strip()
         if channel.version_list and isinstance(document, list) and document:
             version = valid_version(document[0])
         elif not channel.version_list and isinstance(document, dict):
             version = valid_version(document.get("version"))
+        elif not channel.version_list and isinstance(document, str):
+            # A publisher that serves the current version as a bare document
+            # (Grok Build's /latest) rather than a JSON publication.
+            version = valid_version(document.strip())
         else:
             raise ValueError("Release feed did not contain the expected publication")
     version = valid_version(version)

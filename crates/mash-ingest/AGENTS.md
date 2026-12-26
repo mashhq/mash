@@ -11,7 +11,7 @@ Read the root guide first. For durable history publishing and receipts, also rea
   runtimes refuse new writes; already admitted operations may finish.
 - Discover and configure readers through the supervised [process connector
   framework](../../docs/internal/connectors.md). Distributions include Claude
-  Code, Codex, OpenCode, GitHub Copilot, Cursor and Antigravity. Use the same
+  Code, Codex, OpenCode, GitHub Copilot, Cursor, Grok Build and Antigravity. Use the same
   manifests and wire protocol for every package. Keep provider-specific source
   parsing and watch logic in the connector programs. Preserve the six historical
   provider IDs and existing source identities at the canonical boundary.

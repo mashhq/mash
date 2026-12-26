@@ -69,7 +69,11 @@ fn session_id(provider: Provider, source: &HistorySource) -> Option<&str> {
             .parent()
             .and_then(Path::file_name)
             .and_then(OsStr::to_str),
-        Provider::Opencode | Provider::Cursor | Provider::Antigravity | Provider::Custom => None,
+        Provider::Opencode
+        | Provider::Cursor
+        | Provider::Grok
+        | Provider::Antigravity
+        | Provider::Custom => None,
     }
 }
 

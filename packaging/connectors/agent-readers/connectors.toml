@@ -52,6 +52,12 @@ history_roots = [
 ]
 
 [[connectors]]
+id = "grok"
+executable = "mash-agent-connector"
+arguments = ["grok"]
+history_roots = [{ base = "home", path = ".grok/agent-host/sessions" }]
+
+[[connectors]]
 id = "antigravity"
 executable = "mash-agent-connector"
 arguments = ["antigravity"]

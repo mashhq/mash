@@ -2707,6 +2707,7 @@ export interface components {
                 copilot?: boolean;
                 cursor?: boolean;
                 custom?: boolean;
+                grok?: boolean;
                 opencode?: boolean;
             };
             /**
@@ -3365,6 +3366,7 @@ export interface components {
                 copilot?: components["schemas"]["ProviderStatus"];
                 cursor?: components["schemas"]["ProviderStatus"];
                 custom?: components["schemas"]["ProviderStatus"];
+                grok?: components["schemas"]["ProviderStatus"];
                 opencode?: components["schemas"]["ProviderStatus"];
             };
             qdrant: components["schemas"]["QdrantConfig"];
@@ -4303,6 +4305,7 @@ export interface components {
                 copilot?: components["schemas"]["FirstRunHistory"];
                 cursor?: components["schemas"]["FirstRunHistory"];
                 custom?: components["schemas"]["FirstRunHistory"];
+                grok?: components["schemas"]["FirstRunHistory"];
                 opencode?: components["schemas"]["FirstRunHistory"];
             };
             index: components["schemas"]["FirstRunIndex"];
@@ -4365,6 +4368,7 @@ export interface components {
                 copilot?: boolean;
                 cursor?: boolean;
                 custom?: boolean;
+                grok?: boolean;
                 opencode?: boolean;
             };
             /** @description The installed agents to connect Mash to. */
@@ -4796,6 +4800,7 @@ export interface components {
                 copilot?: string[];
                 cursor?: string[];
                 custom?: string[];
+                grok?: string[];
                 opencode?: string[];
             } | null;
             /**
@@ -5867,7 +5872,7 @@ export interface components {
             topic_merges: components["schemas"]["TopicMerge"][];
         };
         /** @enum {string} */
-        Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity" | "custom";
+        Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "grok" | "antigravity" | "custom";
         ProviderStatus: {
             roots: string[];
         };
@@ -6892,6 +6897,8 @@ export interface components {
                 /** Format: uint64 */
                 custom?: number;
                 /** Format: uint64 */
+                grok?: number;
+                /** Format: uint64 */
                 opencode?: number;
             };
             /**
@@ -6924,6 +6931,8 @@ export interface components {
                 cursor?: number;
                 /** Format: uint64 */
                 custom?: number;
+                /** Format: uint64 */
+                grok?: number;
                 /** Format: uint64 */
                 opencode?: number;
             };
@@ -7564,6 +7573,7 @@ export interface components {
                 copilot?: components["schemas"]["AgentSettings"];
                 cursor?: components["schemas"]["AgentSettings"];
                 custom?: components["schemas"]["AgentSettings"];
+                grok?: components["schemas"]["AgentSettings"];
                 opencode?: components["schemas"]["AgentSettings"];
             };
             /** @description The dashboard assistant, when the file configures a service for it. */

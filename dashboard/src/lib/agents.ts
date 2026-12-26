@@ -77,6 +77,12 @@ export const agents: Readonly<Record<NativeAgent, AgentInfo>> = {
     tint: "var(--agent-antigravity)",
     ink: "var(--agent-on)",
   },
+  grok: {
+    name: "Grok Build",
+    logo: logo("grok.svg"),
+    tint: "var(--agent-grok)",
+    ink: "var(--agent-on)",
+  },
 };
 
 export function isAgent(value: string): value is Agent {

@@ -1,6 +1,6 @@
 # History connectors
 
-Mash distributions include six reader entries in a connector package alongside
+Mash distributions include seven reader entries in a connector package alongside
 the host. The manifest declares each reader's executable and arguments and the
 package's protocol version. Node configuration supplies the history roots.
 Separately installed packages use the same process protocol. Existing provider
@@ -14,7 +14,9 @@ entry in a package of its own.
 
 The [Connector release canaries](../../.github/workflows/connector-canaries.yml)
 workflow polls stable release feeds hourly at minute 17. It records versions
-for all six bundled readers and tracks the distinct writer channels below.
+for six of the seven bundled readers and tracks the distinct writer channels
+below. The Grok Build reader (`grok`) has no release canary yet; a synthetic
+session store covers it in the reader's tests.
 Run `just connector-canary releases` to see the same version matrix locally.
 
 | Reader | Release channels | Capture |
@@ -190,7 +192,7 @@ The host maps connector identities to canonical source and chat identities. The 
 
 ## Existing installations
 
-Ship the six reader entries through the normal installers and service artifacts. The Unix artifact fetch places the reader package beside the fetched `mash`. A Linux native rollout stages the package in the candidate's release directory, so the launch pointer selects the matching executable and readers together. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
+Ship the seven reader entries through the normal installers and service artifacts. The Unix artifact fetch places the reader package beside the fetched `mash`. A Linux native rollout stages the package in the candidate's release directory, so the launch pointer selects the matching executable and readers together. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
 
 Mash loads the declarations it can read and reports a missing or invalid reader
 by ID in status and indexing. Duplicate declarations leave that ID unavailable.
