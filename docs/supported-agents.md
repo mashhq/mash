@@ -25,6 +25,24 @@ search any history you've indexed, including chats from other agents.
 | Grok Build | Session stores saved by the Grok Build agent host | Yes |
 | Antigravity | Conversations saved in local app and IDE databases | Yes, through the Antigravity CLI (`agy`), in 0.3.3 and later. [What differs](plugin.md#antigravity) |
 
+## Claude Code side questions are not indexed
+
+Claude Code side questions — `/btw` in the terminal and the side-question
+panel in the VS Code extension — never enter the conversation history.
+Claude Code does not write them to the transcript store Mash reads
+(`~/.claude/projects/`), so Mash cannot index them. In the terminal the
+thread is kept in memory only and is gone when you exit Claude Code. The
+VS Code extension keeps its own copy of the newest 20 exchanges until
+they expire on the `cleanupPeriodDays` schedule, but that copy is not
+part of the transcript store.
+
+To keep a side question, ask it in the main conversation instead, or
+fork it into work Mash can read: while its answer is showing in the
+terminal, press `f` to start a forked subagent that inherits the
+conversation plus the question and answer and continues with full tool
+access (local sessions only). Subagent transcripts are saved with the
+session, so Mash indexes them.
+
 For clients that support local MCP servers over standard input and output,
 see [how to connect manually](mcp.md#connect-another-mcp-client).
 
