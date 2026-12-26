@@ -165,8 +165,44 @@ def adjudicate(
                     "TG-006: Rust treats trajectory source=17 as "
                     "context-only; Python projects its dialogue"
                 )
+            elif _tg006_title_diff(diff, python):
+                diff.classification = "defect-fix"
+                diff.note = (
+                    "TG-006: the chat title derives from the first user "
+                    "dialogue, which Rust projects as empty for source=17"
+                )
         return diffs
     return diffs
+
+
+def _tg006_title_diff(diff: Diff, python: Record) -> bool:
+    """The TG-006 title consequence: no Rust title, Python's derived one.
+
+    A chat's title is `dialogue::title` of its first user message's
+    dialogue (the visible text, stripped, first 120 characters). On the
+    defect store Rust's dialogue is empty, so its title is None; the
+    fixed reader's title must equal the title derived from the Python
+    record's own first user dialogue — anything else is a real diff.
+    """
+
+    path = diff.path
+    if not path.startswith("record.chats[") or not path.endswith("].title"):
+        return False
+    if diff.rust is not None or not isinstance(diff.python, str):
+        return False
+    try:
+        index = int(path[len("record.chats[") : -len("].title")])
+        chat = python.get("chats", [])[index]
+    except (ValueError, IndexError):
+        return False
+    for message in chat.get("messages", []):
+        if message.get("role") != "user":
+            continue
+        dialogue = _effective_dialogue(message)
+        if not dialogue:
+            continue
+        return diff.python == dialogue.strip()[:120]
+    return False
 
 
 def _tg006_dialogue_diff(diff: Diff) -> bool:
