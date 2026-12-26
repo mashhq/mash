@@ -218,14 +218,13 @@ for (const width of [1440, 390]) {
       await connection.getByRole("button", { name: "Request connection" }).click();
       await expect(connection).toContainText("Waiting for approval");
       await expect(connection).toContainText(CODE);
-      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toHaveCount(
-        0,
-      );
+      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toHaveCount(0);
       await shoot(page, "connection-pending");
       approved = true;
-      await expect(
-        page.getByRole("region", { name: "Mash server", exact: true }),
-      ).toContainText(address, { timeout: 12_000 });
+      await expect(page.getByRole("region", { name: "Mash server", exact: true })).toContainText(
+        address,
+        { timeout: 12_000 },
+      );
     });
   });
 }
