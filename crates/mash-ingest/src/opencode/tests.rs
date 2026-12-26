@@ -55,6 +55,44 @@ fn current_sessions_are_discovered_from_session_v2() {
 }
 
 #[test]
+fn empty_sessions_in_a_current_only_database_parse_as_empty_chats() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("opencode.db");
+    let connection = Connection::open(&path).unwrap();
+    // Current layout only: no legacy `message` / `part` tables exist at all,
+    // and one session holds no messages.
+    connection.execute_batch(
+        "CREATE TABLE project(id TEXT PRIMARY KEY,worktree TEXT,vcs TEXT);
+         CREATE TABLE session_v2(id TEXT PRIMARY KEY,project_id TEXT,title TEXT,directory TEXT,time_created INTEGER,time_updated INTEGER);
+         CREATE TABLE session_message(id TEXT PRIMARY KEY,session_id TEXT,type TEXT,seq INTEGER,time_created INTEGER,data TEXT);
+         INSERT INTO project VALUES('project','/work/current','git');
+         INSERT INTO session_v2 VALUES('empty','project','Empty session','/work/current',1790726400000,1790726400000);
+         INSERT INTO session_v2 VALUES('full','project','Full session','/work/current',1790726400000,1790726500000);
+         INSERT INTO session_message VALUES('u','full','user',1,1790726400000,'{\"text\":\"modern marker\"}');
+         INSERT INTO session_message VALUES('a','full','assistant',2,1790726401000,'{\"content\":[{\"type\":\"text\",\"text\":\"current answer\"}]}');",
+    )
+    .unwrap();
+    drop(connection);
+
+    let sources = discover(&path).unwrap();
+    assert_eq!(sources.len(), 2);
+    let empty = sources
+        .iter()
+        .find(|s| s.identity.session.as_deref() == Some("empty"))
+        .unwrap();
+    assert_eq!(empty.estimated_bytes, Some(0));
+    let chat = parse(&empty.identity).unwrap().chat.unwrap();
+    assert_eq!(chat.title.as_deref(), Some("Empty session"));
+    assert_eq!(chat.messages.len(), 0);
+    let full = sources
+        .iter()
+        .find(|s| s.identity.session.as_deref() == Some("full"))
+        .unwrap();
+    let chat = parse(&full.identity).unwrap().chat.unwrap();
+    assert_eq!(chat.messages.len(), 2);
+}
+
+#[test]
 fn native_layouts_preserve_prose_metadata_and_context_without_duplicate_mirrors() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("opencode.db");
