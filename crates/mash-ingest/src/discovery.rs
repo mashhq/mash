@@ -196,13 +196,12 @@ pub fn cutoff_modified_ns(
 }
 
 /// Parse one source as indexing would, for tests. Only the families
-/// whose parsers live in this crate can be served: the inbox and the
-/// two JSONL parsers the prefix machinery shares.
+/// whose parsers live in this crate can be served: the two JSONL
+/// parsers the prefix machinery shares.
 #[cfg(any(test, feature = "test-support"))]
 pub fn parse_test_source(provider: Provider, source: &HistorySource) -> super::ParsedFile {
     let mut stamp = source.stamp().expect("test source stamp");
     let parser = match provider {
-        Provider::Custom => super::Parser::Inbox,
         Provider::ClaudeCode => {
             super::Parser::Custom(|source| crate::parsers::parse_claude(&source.identity.path))
         }
@@ -225,9 +224,6 @@ pub fn discover_history_files(
     roots: &[PathBuf],
     authoritative: bool,
 ) -> Result<Discovery, AppError> {
-    if provider == Provider::Custom {
-        return super::inbox::discover(roots, authoritative);
-    }
     let mut complete = true;
     let mut paths = std::collections::BTreeSet::new();
     for root in roots {
@@ -273,10 +269,7 @@ pub fn discover_history_files(
         sources.push(source);
     }
     let _ = authoritative;
-    Ok(Discovery {
-        sources,
-        complete,
-    })
+    Ok(Discovery { sources, complete })
 }
 
 #[cfg(any(test, feature = "test-support"))]

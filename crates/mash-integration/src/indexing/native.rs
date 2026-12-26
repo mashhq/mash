@@ -11,8 +11,6 @@ mod claude;
 mod claude_replay;
 mod codex;
 mod copilot;
-mod custom;
-mod custom_window;
 mod opencode;
 mod session_save;
 

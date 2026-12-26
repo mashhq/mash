@@ -106,7 +106,7 @@ fn backup_preserves_a_release_carrying_its_connector_readers() {
     let (directory, service, _) = fixture();
     let readers = directory.path().join("release/connectors/agent-readers");
     std::fs::create_dir_all(&readers).unwrap();
-    let connector = readers.join("mash-agent-connector");
+    let connector = readers.join("mash-agent-connector-py");
     std::fs::write(&connector, b"old connector reader").unwrap();
     std::fs::set_permissions(connector, std::fs::Permissions::from_mode(0o755)).unwrap();
     std::fs::write(readers.join("connectors.toml"), b"old manifest").unwrap();
@@ -122,7 +122,8 @@ fn backup_preserves_a_release_carrying_its_connector_readers() {
     .unwrap();
     assert!(matches!(report.phase, Phase::Ready));
     assert_eq!(
-        std::fs::read(job.join("release/connectors/agent-readers/mash-agent-connector")).unwrap(),
+        std::fs::read(job.join("release/connectors/agent-readers/mash-agent-connector-py"))
+            .unwrap(),
         b"old connector reader"
     );
     assert_eq!(

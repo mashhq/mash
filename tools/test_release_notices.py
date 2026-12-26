@@ -18,7 +18,7 @@ class ReleaseNotices(unittest.TestCase):
         self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.binaries = self.scratch / "binaries"
         self.binaries.mkdir()
-        for name in ("mash", "mash-server", "mash-agent-connector"):
+        for name in ("mash", "mash-server"):
             (self.binaries / name).write_bytes(b"synthetic release binary\n")
 
     def archive(self, name: str) -> Path:
@@ -48,7 +48,6 @@ class ReleaseNotices(unittest.TestCase):
                     "THIRD_PARTY_NOTICES.txt",
                     "connectors/agent-readers",
                     "connectors/agent-readers/connectors.toml",
-                    "connectors/agent-readers/mash-agent-connector",
                     "connectors/agent-readers/mash-agent-connector-py",
                 },
             )
@@ -56,10 +55,6 @@ class ReleaseNotices(unittest.TestCase):
             self.assertIsNotNone(notice)
             assert notice is not None
             self.assertEqual(notice.read(), NOTICE.read_bytes())
-            self.assertEqual(
-                packed.getmember("connectors/agent-readers/mash-agent-connector").mode,
-                0o755,
-            )
             self.assertEqual(
                 packed.getmember(
                     "connectors/agent-readers/mash-agent-connector-py"
@@ -119,7 +114,7 @@ class ReleaseNotices(unittest.TestCase):
                 (ROOT / "packaging/connectors/agent-readers/connectors.toml").read_bytes(),
             )
             self.assertEqual(
-                stat.S_IMODE((readers / "mash-agent-connector").stat().st_mode),
+                stat.S_IMODE((readers / "mash-agent-connector-py").stat().st_mode),
                 0o755,
             )
             self.assertEqual(

@@ -83,10 +83,12 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
 }
 
 fn source(queue: &mut Queue, upload: u64, file: &std::path::Path) -> Result<u64, AppError> {
-    let chat = mash_ingest::Parser::Custom(|source| mash_ingest::parsers::parse_claude(&source.identity.path))
-        .parse(&mash_ingest::HistorySource::file(file))?
-        .chat
-        .ok_or_else(|| AppError::usage("the file holds no chat"))?;
+    let chat = mash_ingest::Parser::Custom(|source| {
+        mash_ingest::parsers::parse_claude(&source.identity.path)
+    })
+    .parse(&mash_ingest::HistorySource::file(file))?
+    .chat
+    .ok_or_else(|| AppError::usage("the file holds no chat"))?;
     capture::enqueue(
         queue,
         format!("scan-{upload}"),

@@ -84,11 +84,9 @@ Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
 for attachments sent through the pipe.
 
-Pipe connectors and the inbox use the configured connector ID and the
-source's original chat and message IDs to identify the same history.
-Use one transport per connector. If you already indexed files from the Python
-SDK, [move that history to your connector](#move-legacy-inbox-history-to-a-connector)
-before running it for the first time.
+Pipe connectors use the configured connector ID and the source's original
+chat and message IDs to identify the same history. Use one transport per
+connector.
 
 ## Try the reference connector
 
@@ -168,8 +166,7 @@ runtime_paths = ["/path/to/mash/connector-sdk"]
 ```
 
 Run `mash index --provider custom`, then list the chats with
-`mash list-chats --connector hermes-engineer`. If Hermes already wrote files to
-the inbox, follow [the handover steps](#move-legacy-inbox-history-to-a-connector) first.
+`mash list-chats --connector hermes-engineer`.
 
 The example supports Hermes history schema 14, as used by Hermes v2026.6.5.
 It opens SQLite read-only with its live WAL and reads a consistent snapshot;
@@ -270,39 +267,7 @@ Each connector has its own identity namespace. A forgotten chat stays forgotten
 if the connector submits it again. The SDK never
 reads or changes Mash credentials or contacts the service.
 
-## Move legacy inbox history to a connector
-
-Stop the process writing the old inbox files. Use the same ID in your connector manifest
-and configuration. Have the connector use each original chat ID as its
-`Source.key` and preserve the original message IDs. Before indexing the
-connector for the first time, add the inbox root using the same path you
-previously configured in `[providers.custom]`.
-
-```toml
-[connectors.hermes-engineer.legacy_inbox]
-root = "/home/you/.mash/inbox"
-format = "snapshot"
-```
-
-Use `format = "append-log"` if the old inbox files use JSONL append logs.
-For a mix of formats, set the usual format and add overrides with the original
-chat IDs, for example `formats = { "session-42" = "append-log" }`.
-
-Run `mash index --provider custom --all-history`. When the connector provides
-a complete chat, Mash updates the same indexed contribution. Chats the
-connector has yet to read stay searchable. Mash records the handover locally,
-so disabling the connector leaves the migrated source out of later inbox
-scans. Other inbox sources can still be indexed. Keep the old files for
-recovery. This handover recognizes the filenames created by the old Python
-SDK.
-
-## Import existing inbox files
-
-For existing inbox exports, point `[providers.custom]` at the inbox with
-`roots = ["/path/to/mash/inbox"]`, then run `mash index --provider custom`.
-`mash status` and the dashboard's Agents page show the last inbox scan and
-its file errors. In Insights' Agent field, use `custom:my-agent` for one
-connector, or `custom` for all custom agents.
+## The snapshot interchange format
 
 The interchange accepts versions 1 and 2; version 2 adds source provenance.
 Its authoritative JSON Schemas ship with the SDK:
@@ -310,11 +275,10 @@ Its authoritative JSON Schemas ship with the SDK:
 and [append-record schema](https://github.com/ragabondhq/ragabond/blob/main/connector-sdk/src/mash/connector/schemas/record.json).
 Rust generates them; both readers and writers are checked against shared fixtures.
 
-Mash reads regular files in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
-source per chat. Exporter names are 1–64 lowercase ASCII letters, digits,
-hyphens or underscores, starting with a letter or digit. The header's exporter
-must match the directory. Symlink sources and nested directories are ignored.
-Snapshots contain `header` and `messages`.
+A snapshot is one file per chat, named `NAME.json`; an append log is
+`NAME.jsonl`. Exporter names are 1–64 lowercase ASCII letters, digits,
+hyphens or underscores, starting with a letter or digit. Snapshots contain
+`header` and `messages`.
 The header carries `version`, `exporter`, `chat` and `coverage`. Chat IDs belong
 to that exporter; message IDs belong to that chat. Neither depends on filenames
 or message order. Timestamps are Unix milliseconds. Consecutive message
@@ -327,8 +291,7 @@ records. A commit names the total `messages` count, including earlier commits.
 Mash reads only the last committed prefix of a log.
 
 Files are limited to 256 MiB, chats to 100,000 messages, message content to
-4 MiB, and IDs to 256 UTF-8 bytes. Discovery accepts at most 128 exporters and
-10,000 chat files per exporter, with additional bounds on directory entries.
-An invalid or incomplete file keeps its earlier contribution and is reported
-for that connector. Export only agent conversations; general documents and
-external content feeds are outside Mash's history model.
+4 MiB, and IDs to 256 UTF-8 bytes. An invalid or incomplete file keeps its
+earlier contribution and is reported for that connector. Export only agent
+conversations; general documents and external content feeds are outside
+Mash's history model.

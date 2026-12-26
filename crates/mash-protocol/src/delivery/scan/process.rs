@@ -3,7 +3,7 @@
 use super::{Checkpoint, Queue, Scan, Summary, capture, command, identity, observe};
 use crate::{
     AppError,
-    config::{LegacyInbox, SharedConfig},
+    config::SharedConfig,
     connectors::{Discovery, Process, ScanError, manifest::Connector, pool::Lease, report},
     provider::Provider,
     shared::client::ingestion::drain,
@@ -27,7 +27,6 @@ pub(super) struct PassConfig<'a> {
     pub authoritative: bool,
     pub reach: &'a Reach,
     pub provider: Provider,
-    pub legacy_inbox: Option<&'a LegacyInbox>,
     pub scan: Scan,
 }
 
@@ -72,13 +71,10 @@ async fn scan(
         authoritative,
         reach,
         provider,
-        legacy_inbox,
         scan,
     } = pass;
-    let inbox = connector.is_legacy_inbox();
-    let custom = (provider == Provider::Custom && !inbox).then_some(custom::Identity {
+    let custom = (provider == Provider::Custom).then_some(custom::Identity {
         exporter: &connector.id,
-        legacy: legacy_inbox,
     });
     let sessions = match reach {
         Reach::Sessions(sessions) => Some(sessions.clone()),
@@ -117,13 +113,11 @@ async fn scan(
     )
     .await?;
     queue = drain(config, queue).await?;
-    let prune_inbox_reports = inbox && discovered.complete && sessions.is_none();
     let Delivered {
         queue,
         observed,
         mut complete,
         mut failure,
-        inbox_reports,
     } = Delivery {
         config,
         scan: &scan,
@@ -147,14 +141,12 @@ async fn scan(
     } else {
         failure = lease.finish().await.err();
     }
-    let prune_inbox_reports = prune_inbox_reports && failure.is_none();
     if let Some(error) = failure {
         complete = false;
         summary.record_connector_failure(&connector.id, error);
     }
     summary.incomplete_scans += u64::from(!complete);
-    let queue = finish(config, queue, scan.id, observed, complete).await?;
-    inbox_reports.finish(queue, prune_inbox_reports).await
+    finish(config, queue, scan.id, observed, complete).await
 }
 
 async fn discover(
@@ -215,10 +207,8 @@ fn keys(sources: &[connector::Source]) -> BTreeSet<String> {
 }
 
 fn valid_identity(source: &connector::Source, custom: Option<custom::Identity<'_>>) -> bool {
-    if let Some(custom) = custom {
+    if custom.is_some() {
         !source.revision.is_empty()
-            && (custom.legacy.is_none()
-                || mash_ingest::inbox::format::identifier(&source.key).is_ok())
     } else {
         source.key.len() == 64 && source.key.bytes().all(|byte| byte.is_ascii_hexdigit())
     }

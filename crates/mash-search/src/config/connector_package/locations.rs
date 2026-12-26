@@ -99,11 +99,7 @@ fn detect_in(
                 member.history_roots,
             ))
         });
-        let inbox = package
-            .legacy_inbox
-            .into_iter()
-            .map(|member| (Provider::Custom, member.executable, member.history_roots));
-        for (provider, executable, roots) in readers.chain(inbox) {
+        for (provider, executable, roots) in readers {
             if !seen.insert(provider) {
                 found.remove(&provider);
                 continue;
@@ -138,11 +134,6 @@ mod tests {
     fn setup_uses_the_installed_manifest_and_respects_explicit_location_overrides() {
         let fixture = tempfile::tempdir().unwrap();
         let directory = fixture.path().canonicalize().unwrap();
-        let reader = if cfg!(windows) {
-            "mash-agent-connector.exe"
-        } else {
-            "mash-agent-connector"
-        };
         let python_reader = if cfg!(windows) {
             "mash-agent-connector-py.exe"
         } else {
@@ -153,7 +144,6 @@ mod tests {
         } else {
             std::env::current_exe().unwrap()
         };
-        fs::copy(&source, directory.join(reader)).unwrap();
         fs::copy(source, directory.join(python_reader)).unwrap();
         let home = directory.join("home");
         let custom = directory.join("external-codex");
@@ -180,23 +170,6 @@ mod tests {
             detect_in(package(), &home, |_| Some(PathBuf::from("relative")))[&Provider::Codex],
             [default]
         );
-        let inbox = home.join(".mash/inbox");
-        fs::create_dir_all(&inbox).unwrap();
-        let migration = decode(
-            r#"protocol = 1
-[legacy_inbox]
-executable = "mash-agent-connector"
-arguments = ["legacy-inbox"]
-history_roots = [{ base = "home", path = ".mash/inbox" }]
-"#,
-        )
-        .unwrap();
-        let found = detect_in(vec![(directory.clone(), migration)], &home, |_| None);
-        assert_eq!(
-            found,
-            ProviderRoots::from([(Provider::Custom, vec![inbox])])
-        );
-        fs::remove_file(directory.join(reader)).unwrap();
         fs::remove_file(directory.join(python_reader)).unwrap();
         assert!(detect_in(package(), &home, |_| None).is_empty());
     }

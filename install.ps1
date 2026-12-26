@@ -119,7 +119,7 @@ function Install-Mash {
         $readers = 'connectors\agent-readers'
         $readerSource = Join-Path $scratch "unpacked\$readers"
         if (Test-Path -LiteralPath $readerSource -PathType Container) {
-            foreach ($name in @('mash-agent-connector.exe', 'connectors.toml')) {
+            foreach ($name in @('mash-agent-connector-py', 'connectors.toml')) {
                 if (-not (Test-Path -LiteralPath (Join-Path $readerSource $name) -PathType Leaf)) {
                     throw "The release archive contains no $readers\$name."
                 }

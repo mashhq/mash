@@ -18,13 +18,13 @@ use mash_model::{AppError, file_lock::FileLock, platform::durable};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
-pub mod inbox;
 mod status;
 pub use status::{Status, inspect, instance};
 mod acknowledging;
 pub mod base;
 mod batches;
 pub mod capture;
+pub mod inbox;
 mod legacy;
 mod reading;
 pub mod scan;

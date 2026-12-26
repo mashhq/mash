@@ -37,12 +37,6 @@ printf '%s\n' "$*" >> "$TEST_BUILD_CALLS"
 if [[ $1 == test-clif && -e $TEST_BUILD_FAIL ]]; then exit 1; fi
 if [[ $1 == clippy && -e $TEST_BUILD_CLIPPY_FAIL ]]; then exit 1; fi
 if [[ $1 == test-clif && -e $TEST_BUILD_MUTATE ]]; then echo changed >> app/source.rs; fi
-if [[ $* == *'--bin mash-agent-connector'* ]]; then
-    profile=debug
-    [[ $* != *--release* ]] || profile=release
-    mkdir -p "$CARGO_TARGET_DIR/$profile"
-    printf 'reader fixture\n' > "$CARGO_TARGET_DIR/$profile/mash-agent-connector"
-fi
 if [[ $1 == build && ! -e $TEST_BUILD_CHILD ]]; then
     sleep 60 >/dev/null 2>&1 &
     echo "$!" > "$TEST_BUILD_CHILD"
@@ -93,7 +87,8 @@ iterate 'test(contract)' --targets all
 grep -Fxq 'test-clif --locked -E test(contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 : > "$TEST_BUILD_CALLS"
 run_build --focused 'binary(cli_contract)' >/dev/null
-[[ -x "$scratch/target/debug/connectors/agent-readers/mash-agent-connector" ]]
+[[ -f "$scratch/target/debug/connectors/agent-readers/connectors.toml" ]]
+[[ ! -e "$scratch/target/debug/connectors/agent-readers/mash-agent-connector" ]]
 grep -Fxq 'test-clif --locked -E binary(cli_contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 [[ -z $(find "$scratch/target" -name '*.ok' -print -quit) ]]
 # Full modes fail before any Cargo command when ordinary fixtures are absent.
@@ -145,7 +140,8 @@ run_build --validate-only >/dev/null
 ! grep -q '^build --release' "$TEST_BUILD_CALLS"
 run_build >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
-[[ -x "$scratch/target/release/connectors/agent-readers/mash-agent-connector" ]]
+[[ -f "$scratch/target/release/connectors/agent-readers/connectors.toml" ]]
+[[ ! -e "$scratch/target/release/connectors/agent-readers/mash-agent-connector" ]]
 grep -Fxq 'pnpm install --frozen-lockfile' "$TEST_BUILD_CALLS"
 grep -Fxq 'pnpm run build' "$TEST_BUILD_CALLS"
 run_build >/dev/null

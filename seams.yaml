@@ -91,29 +91,6 @@ seams:
       - "crates/mash-ingest/src/codex_store/**"
     verify: ["just test-connector-codex-store", "just parity-codex-store"]
     collisions: [ingest-shared-core]
-  - id: connector-copilot
-    family: S1a
-    grade: leaky
-    lanes: assigned-only
-    scope:
-      - "crates/mash-ingest/src/copilot.rs"
-      - "crates/mash-ingest/src/copilot/**"
-    verify: ["just test-connector-copilot", "just parity-copilot-cli", "just parity-copilot-chat"]
-    collisions: [ingest-shared-core]
-  - id: connector-cursor-grok
-    family: S1a
-    grade: leaky
-    lanes: assigned-only
-    scope:
-      - "crates/mash-ingest/src/cursor.rs"
-      - "crates/mash-ingest/src/cursor/**"
-    fixtures: ["fixtures/cursor-*"]
-    verify: ["just test-connector-cursor-grok", "just parity-grok", "just parity-grok-build"]
-    collisions: [ingest-shared-core, shared-fixtures]
-    note: >-
-      Keyed by module, not provider name: this one module serves the Cursor
-      layouts and the Grok Build delta (TG-008), so a Cursor lane and a Grok
-      lane are the same lane.
   - id: connector-antigravity
     family: S1a
     grade: leaky
@@ -124,24 +101,19 @@ seams:
     fixtures: ["fixtures/antigravity-*"]
     verify: ["just test-connector-antigravity", "just parity-antigravity"]
     collisions: [ingest-shared-core, shared-fixtures]
-  - id: connector-opencode
+  - id: connector-interchange
     family: S1a
     grade: leaky
     lanes: assigned-only
     scope:
-      - "crates/mash-ingest/src/opencode.rs"
-      - "crates/mash-ingest/src/opencode/**"
-    verify: ["just test-connector-opencode", "just parity-opencode"]
+      - "crates/mash-ingest/src/interchange.rs"
+      - "crates/mash-ingest/src/interchange/**"
+    verify: ["just test-connector-interchange"]
     collisions: [ingest-shared-core]
-  - id: connector-legacy-inbox
-    family: S1a
-    grade: leaky
-    lanes: assigned-only
-    scope:
-      - "crates/mash-ingest/src/inbox.rs"
-      - "crates/mash-ingest/src/inbox/**"
-    verify: ["just test-connector-legacy-inbox"]
-    collisions: [ingest-shared-core]
+    note: >-
+      The snapshot/append-log interchange format the file-based inbox used
+      to scan; the inbox reader is gone, the format remains the
+      custom-connector wire format.
 
   # --- S1b: connector addition (a work shape, not a surface) ---------------
   - id: connector-add
@@ -166,12 +138,10 @@ seams:
     scope:
       - "crates/mash-ingest/Cargo.toml"
       - "crates/mash-ingest/AGENTS.md"
-      - "crates/mash-ingest/tests/**"
       - "crates/mash-ingest/src/lib.rs"
       - "crates/mash-ingest/src/connector.rs"
       - "crates/mash-ingest/src/admission.rs"
       - "crates/mash-ingest/src/admission/**"
-      - "crates/mash-ingest/src/bin/**"
       - "crates/mash-ingest/src/certificate.rs"
       - "crates/mash-ingest/src/dialogue.rs"
       - "crates/mash-ingest/src/discovery.rs"
@@ -191,7 +161,6 @@ seams:
       - "crates/mash-ingest/src/native.rs"
       - "crates/mash-ingest/src/native_tests.rs"
       - "crates/mash-ingest/src/native_tests/**"
-      - "crates/mash-ingest/src/parity_staging.rs"
       - "crates/mash-ingest/src/parsers.rs"
       - "crates/mash-ingest/src/parsers/fold.rs"
       - "crates/mash-ingest/src/parsers/fold_tests.rs"
@@ -200,7 +169,6 @@ seams:
       - "crates/mash-ingest/src/prefix.rs"
       - "crates/mash-ingest/src/records.rs"
       - "crates/mash-ingest/src/records/**"
-      - "crates/mash-ingest/src/registry.rs"
       - "crates/mash-ingest/src/resume.rs"
       - "crates/mash-ingest/src/resume/**"
       - "crates/mash-ingest/src/revision.rs"

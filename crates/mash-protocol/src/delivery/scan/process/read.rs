@@ -24,7 +24,6 @@ pub(super) enum Outcome {
 pub(super) struct Warnings {
     pub(super) malformed: u64,
     pub(super) first_record_issue: Option<RecordIssue>,
-    pub(super) inbox_problem: Option<String>,
 }
 
 pub(super) struct Reads<'a> {
@@ -323,7 +322,6 @@ async fn read_source(
                         warnings: Warnings {
                             malformed: 1,
                             first_record_issue: None,
-                            inbox_problem: None,
                         },
                         source: snapshot.source,
                     });
@@ -369,7 +367,6 @@ async fn read_source(
             first_record_issue: snapshot
                 .first_record_issue
                 .filter(|issue| exporter.is_none() && issue.provider == source.provider),
-            inbox_problem: snapshot.inbox_problem,
         },
         source: snapshot.source,
     })

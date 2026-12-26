@@ -9,8 +9,8 @@ use axum::{Json, Router, routing::post};
 use mash_ingest::{
     IndexOptions,
     connector::{Event, ReadOutcome},
-    inbox,
     ingestion::{self, Outcome, Receipt, Source, Upload},
+    interchange as inbox,
 };
 use mash_model::message_context::MessageContext;
 use std::{
@@ -158,7 +158,6 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
             package: root.path().to_owned(),
             roots: vec![root.path().to_owned()],
             runtime_paths: Vec::new(),
-            legacy_inbox: None,
             signed: None,
         },
     )]
@@ -250,7 +249,6 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
                 package,
                 roots: vec![root.path().to_owned()],
                 runtime_paths: Vec::new(),
-                legacy_inbox: None,
                 signed: None,
             },
         )

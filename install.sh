@@ -93,10 +93,10 @@ mkdir -p "$directory"
 readers=connectors/agent-readers
 if [ -d "$scratch/$readers" ]; then
   incoming=$(mktemp -d "$directory/.mash-readers.XXXXXXXX")
-  install -m 0755 "$scratch/$readers/mash-agent-connector" "$incoming/"
+  install -m 0755 "$scratch/$readers/mash-agent-connector-py" "$incoming/"
   install -m 0644 "$scratch/$readers/connectors.toml" "$incoming/"
   mkdir -p "$directory/$readers"
-  mv -f "$incoming/mash-agent-connector" "$incoming/connectors.toml" "$directory/$readers/"
+  mv -f "$incoming/mash-agent-connector-py" "$incoming/connectors.toml" "$directory/$readers/"
 fi
 install -m 0755 "$scratch/mash" "$directory/mash"
 install -m 0755 "$scratch/mash-server" "$directory/mash-server"

@@ -84,25 +84,20 @@ fn run() -> Result<(), AppError> {
     let (resumed, read) = resume::parse(&copy, provider, &mut stamp, &kept)?;
     let resumed_ms = started.elapsed().as_millis();
     let started = std::time::Instant::now();
-    let whole =
-        mash_ingest::Parser::Custom(match provider {
-            Provider::ClaudeCode => {
-                |source: &mash_ingest::HistorySource| {
-                    mash_ingest::parsers::parse_claude(&source.identity.path)
-                }
-            }
-            Provider::Codex => {
-                |source: &mash_ingest::HistorySource| {
-                    mash_ingest::parsers::parse_codex(&source.identity.path)
-                }
-            }
-            _ => {
-                return Err(AppError::usage(
-                    "whole-read comparison covers the Claude and Codex JSONL parsers",
-                ))
-            }
-        })
-        .parse(&mash_ingest::HistorySource::file(&copy))?;
+    let whole = mash_ingest::Parser::Custom(match provider {
+        Provider::ClaudeCode => |source: &mash_ingest::HistorySource| {
+            mash_ingest::parsers::parse_claude(&source.identity.path)
+        },
+        Provider::Codex => |source: &mash_ingest::HistorySource| {
+            mash_ingest::parsers::parse_codex(&source.identity.path)
+        },
+        _ => {
+            return Err(AppError::usage(
+                "whole-read comparison covers the Claude and Codex JSONL parsers",
+            ));
+        }
+    })
+    .parse(&mash_ingest::HistorySource::file(&copy))?;
     let whole_ms = started.elapsed().as_millis();
     let size = std::fs::metadata(&copy).map_err(AppError::io)?.len();
     if digest(&resumed)? != digest(&whole)? {

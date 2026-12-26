@@ -4,6 +4,7 @@
 //!
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
+#[cfg(any(test, feature = "test-support"))]
 use std::time::Duration;
 
 pub use mash_model::diagnostics;
@@ -25,8 +26,8 @@ pub mod dialogue;
 pub mod discovery;
 pub mod enrichment;
 pub mod identities;
-pub mod inbox;
 pub mod ingestion;
+pub mod interchange;
 pub mod json;
 pub mod messages;
 pub mod mirror;
@@ -60,21 +61,19 @@ pub use source::{HistorySource, SourceIdentity};
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 128 * 1024;
 pub const MAX_RECORD_BYTES: usize = 8 * 1024 * 1024;
 
+/// An in-process parser for test paths. Production reads all go through
+/// connector processes: the Python connectors (connector-sdk) for agent
+/// stores, and exporter processes for custom connectors.
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Clone, Copy)]
 pub enum Parser {
-    /// The legacy inbox: the one provider family the Rust reader
-    /// binary still serves. Every agent store is read by the Python
-    /// connectors (connector-sdk) through the packaged manifest.
-    Inbox,
-    #[cfg(any(test, feature = "test-support"))]
     Custom(fn(&HistorySource) -> Result<ParsedFile, AppError>),
 }
 
+#[cfg(any(test, feature = "test-support"))]
 impl Parser {
     pub fn parse(self, source: &HistorySource) -> Result<ParsedFile, AppError> {
         match self {
-            Self::Inbox => crate::inbox::parse(&source.identity.path),
-            #[cfg(any(test, feature = "test-support"))]
             Self::Custom(parse) => parse(source),
         }
     }
@@ -180,6 +179,7 @@ pub struct ParsedFile {
 pub const SOURCE_ATTEMPTS: u64 = 8;
 
 #[tracing::instrument(name = "parse_source", skip_all, fields(attempts = tracing::field::Empty))]
+#[cfg(any(test, feature = "test-support"))]
 pub fn parse_source_with_retries(
     source: &HistorySource,
     stamp: &mut SourceStamp,
@@ -208,6 +208,7 @@ pub fn parse_source_with_retries(
     Err(AppError::source_changed())
 }
 
+#[cfg(any(test, feature = "test-support"))]
 pub fn parse_stable_source(
     source: &HistorySource,
     stamp: &mut SourceStamp,

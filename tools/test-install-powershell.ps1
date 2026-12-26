@@ -49,7 +49,7 @@ try {
     $connectorFolder = Join-Path $root 'connectors'
     $readers = Join-Path $connectorFolder 'agent-readers'
     New-Item -ItemType Directory -Path $readers -Force | Out-Null
-    Set-Content -LiteralPath (Join-Path $readers 'mash-agent-connector.exe') -Value 'reader' -NoNewline
+    Set-Content -LiteralPath (Join-Path $readers 'mash-agent-connector-py') -Value 'reader' -NoNewline
     Set-Content -LiteralPath (Join-Path $readers 'connectors.toml') -Value 'manifest' -NoNewline
     Copy-Item -LiteralPath $runtimeFixture -Destination $readers
     Compress-Archive -LiteralPath @($fixture, $serverFixture, $runtimeFixture, $connectorFolder) -DestinationPath $archive
@@ -70,7 +70,7 @@ try {
     Assert-Equal (Get-Content -LiteralPath (Join-Path $destination 'mash-server.exe') -Raw) 'new server' 'server install'
     Assert-Equal (Get-Content -LiteralPath (Join-Path $destination 'vcruntime140.dll') -Raw) 'runtime' 'the Visual C++ runtime beside the programs'
     $installedReaders = Join-Path (Join-Path $destination 'connectors') 'agent-readers'
-    Assert-Equal (Get-Content -LiteralPath (Join-Path $installedReaders 'mash-agent-connector.exe') -Raw) 'reader' 'the packaged reader executable'
+    Assert-Equal (Get-Content -LiteralPath (Join-Path $installedReaders 'mash-agent-connector-py') -Raw) 'reader' 'the packaged reader executable'
     Assert-Equal (Get-Content -LiteralPath (Join-Path $installedReaders 'connectors.toml') -Raw) 'manifest' 'the packaged reader manifest'
     Assert-Equal (Get-Content -LiteralPath (Join-Path $installedReaders 'vcruntime140.dll') -Raw) 'runtime' 'the runtime beside the reader'
     Assert-Equal $script:requests[0] 'https://github.com/mashhq/mash/releases/download/v0.8.0/mash-x86_64-pc-windows-msvc.zip' 'pinned release URL'

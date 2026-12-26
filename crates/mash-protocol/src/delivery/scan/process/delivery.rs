@@ -1,5 +1,5 @@
 //! Plan connector reads and deliver them in scan order.
-use super::super::{super::inbox::Reports, progress};
+use super::super::progress;
 use super::read::{Outcome, Reads};
 use super::{Checkpoint, Process, Queue, Scan, Summary, command, custom, drain, observe};
 use crate::{AppError, config::SharedConfig, connectors::Discovery, provider::Provider};
@@ -35,7 +35,6 @@ pub(super) struct Delivered {
     pub(super) observed: Vec<Observation>,
     pub(super) complete: bool,
     pub(super) failure: Option<AppError>,
-    pub(super) inbox_reports: Reports,
 }
 
 impl Delivery<'_> {
@@ -51,8 +50,6 @@ impl Delivery<'_> {
         let mut progress =
             progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
         let mut sources = discovered.sources.into_iter();
-        let mut inbox_files = discovered.inbox_files;
-        let mut inbox_reports = Reports::default();
         let mut observed = Vec::new();
         let mut configure_cache = self.custom.is_none() && process.supports_parse_cache();
         let failure = 'windows: loop {
@@ -79,21 +76,13 @@ impl Delivery<'_> {
             let mut actions = planned.actions.into_iter().peekable();
             while let Some(action) = actions.next() {
                 match action {
-                    Action::Skip(job) => {
-                        if let Some(file) = inbox_files.remove(&job.source.key) {
-                            inbox_reports.observe_file(&file.exporter, &file.name, None);
-                        }
-                    }
+                    Action::Skip => {}
                     Action::Observe(job) => {
                         summary.scanned_sources += 1;
                         summary.unchanged_sources += 1;
-                        if let Some(file) = inbox_files.remove(&job.source.key) {
-                            inbox_reports.observe_file(&file.exporter, &file.name, None);
-                        }
                         queue = self.observe(queue, job, &mut observed).await?;
                     }
                     Action::Read(job) => {
-                        let source_key = job.source.key.clone();
                         let (next, across_windows) = match actions.peek() {
                             Some(Action::Read(next)) => (Some(next), false),
                             Some(_) => (None, false),
@@ -103,26 +92,16 @@ impl Delivery<'_> {
                             .publish(self, queue, job, next, across_windows)
                             .await?;
                         queue = returned;
-                        let rejected = match outcome {
+                        match outcome {
                             Outcome::Uploaded => {
                                 summary.uploaded_sources += 1;
-                                false
                             }
                             Outcome::Rejected => {
                                 summary.rejected_sources += 1;
                                 complete = false;
-                                true
                             }
                             Outcome::ConnectorFailed(error) => break 'windows Some(error),
                         };
-                        if let Some(file) = inbox_files.remove(&source_key) {
-                            let problem = rejected.then(|| {
-                                warnings.inbox_problem.unwrap_or_else(|| {
-                                    "inbox source changed while it was read".to_owned()
-                                })
-                            });
-                            inbox_reports.observe_file(&file.exporter, &file.name, problem);
-                        }
                         summary.scanned_sources += 1;
                         summary.malformed_records += warnings.malformed;
                         if let Some(issue) = warnings.first_record_issue {
@@ -139,7 +118,6 @@ impl Delivery<'_> {
             observed,
             complete,
             failure,
-            inbox_reports,
         })
     }
 
@@ -156,13 +134,6 @@ impl Delivery<'_> {
             let key = self
                 .custom
                 .map_or_else(|| source.key.clone(), |custom| custom.key(&source.key));
-            let previous_pipe =
-                self.custom
-                    .filter(|custom| custom.legacy.is_some())
-                    .map(|custom| Source {
-                        provider: self.provider,
-                        key: custom::source_key(custom.exporter, &source.key),
-                    });
             jobs.push((
                 Checkpoint {
                     source: Source {
@@ -172,7 +143,6 @@ impl Delivery<'_> {
                     stamp: stamp(self.provider, scan, &source)?,
                 },
                 source,
-                previous_pipe,
             ));
         }
         let cutoff = scan.cutoff;
@@ -185,20 +155,13 @@ impl Delivery<'_> {
                 reads: Vec::new(),
                 needs_parse_cache: false,
             };
-            for (job, source, previous_pipe) in jobs {
-                if let Some(previous) = previous_pipe
-                    && queue.checkpoint(&previous)?.is_some()
-                {
-                    return Err(AppError::configuration(
-                        "configure legacy inbox handover before the connector's first pipe import",
-                    ));
-                }
+            for (job, source) in jobs {
                 let activity_known = source.activity_ns.is_some() || !custom;
                 let action = if activity_known
                     && cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)
                     && !queue.needs_reinterpretation(&job.source, &recipe)?
                 {
-                    Action::Skip(job)
+                    Action::Skip
                 } else if !reread && queue.checkpoint_matches(&job.source, &job.stamp)? {
                     Action::Observe(job)
                 } else {
@@ -254,7 +217,7 @@ struct Window {
 }
 
 enum Action {
-    Skip(Checkpoint),
+    Skip,
     Observe(Checkpoint),
     Read(Checkpoint),
 }

@@ -156,9 +156,6 @@ pub fn parse(
     stamp: &mut SourceStamp,
     kept: &Kept,
 ) -> Result<(ParsedFile, Read), AppError> {
-    if provider == Provider::Custom {
-        return crate::inbox::resume::parse(path, stamp, kept, mash_model::build::revision());
-    }
     parse_native(path, provider, stamp, kept, mash_model::build::revision())
 }
 
@@ -254,9 +251,6 @@ pub fn parse_with_retries_for_build(
     build: &str,
 ) -> Result<ParsedFile, AppError> {
     retry(source, stamp, |path, stamp| {
-        if provider == Provider::Custom {
-            return crate::inbox::resume::parse(path, stamp, kept, build).map(|(parsed, _)| parsed);
-        }
         parse_native(path, provider, stamp, kept, build).map(|(parsed, _)| parsed)
     })
 }
@@ -294,8 +288,7 @@ pub(crate) fn retry(
 pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
     (match provider {
         // The two JSONL families resume; the store families and the
-        // Python-read providers do not. The inbox resumes its JSONL
-        // exports only.
+        // Python-read providers do not. Custom JSONL exports resume.
         Provider::ClaudeCode | Provider::Codex => true,
         Provider::Custom => source
             .identity
@@ -307,7 +300,6 @@ pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
         | Provider::Cursor
         | Provider::Grok
         | Provider::Antigravity => false,
-    })
-        && source.identity.session.is_none()
+    }) && source.identity.session.is_none()
         && source.dependencies.is_empty()
 }

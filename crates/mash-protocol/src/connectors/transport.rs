@@ -67,7 +67,6 @@ mod tests {
             &arguments,
             Vec::new(),
             false,
-            None,
             mash_model::platform::connector::Mounts::default(),
         )
         .await

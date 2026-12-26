@@ -32,7 +32,6 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
             package: reference.clone(),
             roots: vec![reference],
             runtime_paths: Vec::new(),
-            legacy_inbox: None,
             signed: None,
         },
     )]
@@ -50,7 +49,6 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
             ..Packages::default()
         },
         &bundled,
-        false,
     )
     .await
     .unwrap();
@@ -79,7 +77,6 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
             ..Packages::default()
         },
         &bundled,
-        false,
     )
     .await
     .unwrap();
