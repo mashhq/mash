@@ -12,17 +12,17 @@ use std::{
 
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
 pub struct ConnectorStatus {
-    id: String,
-    roots: Vec<PathBuf>,
-    package_error: Option<String>,
-    report: Option<report::Report>,
-    report_error: Option<String>,
-    control: Option<ConnectorControl>,
-    package_release: Option<ConnectorPackageRelease>,
+    pub(in crate::core) id: String,
+    pub(in crate::core) roots: Vec<PathBuf>,
+    pub(in crate::core) package_error: Option<String>,
+    pub(in crate::core) report: Option<report::Report>,
+    pub(in crate::core) report_error: Option<String>,
+    pub(in crate::core) control: Option<ConnectorControl>,
+    pub(in crate::core) package_release: Option<ConnectorPackageRelease>,
 }
 
 #[derive(Debug, serde::Serialize, schemars::JsonSchema)]
-struct ConnectorPackageRelease {
+pub(in crate::core) struct ConnectorPackageRelease {
     revision: u32,
     publisher_fingerprint: String,
 }

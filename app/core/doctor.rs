@@ -11,6 +11,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 mod annotation;
+mod connectors;
 mod copies;
 mod legacy;
 mod parity;
@@ -45,6 +46,8 @@ pub enum Check {
     Annotation,
     /// Which history features each agent's chats carry (#332).
     ParityMatrix,
+    /// History connectors: their control state and last observed scan.
+    Connectors,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -205,6 +208,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             findings.push(service);
             findings.extend(local_service(host.as_ref()).await);
             findings.push(watcher(&status));
+            findings.extend(connectors::findings(&status.connectors));
             findings.push(integrations(&status));
             findings.extend(uploads(&status));
             findings.extend(rereads(&status.rereads));

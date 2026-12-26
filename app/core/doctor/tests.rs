@@ -209,3 +209,110 @@ fn records_under_a_folder_that_is_gone_are_named_with_how_to_link_or_move_them()
         "{repair}"
     );
 }
+
+#[test]
+fn doctor_reports_connector_control_state_and_last_scan() {
+    use mash_protocol::connectors::{
+        control::ConnectorControl,
+        report::{Report, Scan},
+    };
+    let status = |id: &str,
+                  control: Option<ConnectorControl>,
+                  report: Option<Report>,
+                  package_error: Option<String>| {
+        crate::core::inspection::connectors::ConnectorStatus {
+            id: id.to_owned(),
+            roots: Vec::new(),
+            package_error,
+            report,
+            report_error: None,
+            control,
+            package_release: None,
+        }
+    };
+    let enabled = ConnectorControl {
+        enabled: true,
+        generation: 2,
+    };
+    let findings = connectors::findings(&[
+        status(
+            "codex",
+            Some(enabled),
+            Some(Report {
+                checked_at: 1_700_000_000,
+                last_read_at: Some(1_700_000_000),
+                scan: Scan::Complete,
+            }),
+            None,
+        ),
+        status(
+            "claude-code",
+            Some(ConnectorControl {
+                enabled: false,
+                generation: 1,
+            }),
+            None,
+            None,
+        ),
+        status(
+            "grok",
+            Some(enabled),
+            Some(Report {
+                checked_at: 1_700_000_100,
+                last_read_at: None,
+                scan: Scan::Failed {
+                    reason: "connector closed its pipe".into(),
+                },
+            }),
+            None,
+        ),
+        status(
+            "broken",
+            Some(enabled),
+            None,
+            Some("invalid manifest".into()),
+        ),
+    ]);
+    assert_eq!(findings.len(), 4);
+    assert!(
+        findings
+            .iter()
+            .all(|finding| finding.check == Check::Connectors)
+    );
+    assert_eq!(findings[0].state, State::Ok);
+    assert!(findings[0].summary.contains("codex"));
+    assert!(findings[0].summary.contains("generation 2"));
+    assert!(
+        findings[0]
+            .summary
+            .contains("last successful source read 2023-11-14")
+    );
+    assert_eq!(findings[1].state, State::Ok);
+    assert!(findings[1].summary.contains("disabled"));
+    assert_eq!(findings[2].state, State::Warning);
+    assert_eq!(
+        findings[2].cause.as_deref(),
+        Some("connector closed its pipe")
+    );
+    assert_eq!(
+        findings[2].repair.as_deref(),
+        Some("mash connectors restart grok")
+    );
+    assert_eq!(findings[3].state, State::Problem);
+    assert_eq!(findings[3].cause.as_deref(), Some("invalid manifest"));
+}
+
+#[test]
+fn doctor_warns_once_when_connector_controls_cannot_be_read() {
+    let findings = connectors::findings(&[crate::core::inspection::connectors::ConnectorStatus {
+        id: "codex".into(),
+        roots: Vec::new(),
+        package_error: None,
+        report: None,
+        report_error: None,
+        control: None,
+        package_release: None,
+    }]);
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].state, State::Warning);
+}
