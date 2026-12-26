@@ -290,9 +290,7 @@ test("Mashy is switched off and given another model where an assistant is config
   });
 });
 
-test("Mashy is set up from settings by choosing a service and pasting a key", async ({
-  page,
-}) => {
+test("Mashy is set up from settings by choosing a service and pasting a key", async ({ page }) => {
   const sent: Record<string, unknown>[] = [];
   let enabled = false;
   await mock(page, settings, []);

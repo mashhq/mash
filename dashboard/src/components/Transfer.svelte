@@ -144,8 +144,7 @@ const formats = [
     name: "Mash archive",
     icon: ArchiveIcon,
     tint: "var(--hue-export-archive)",
-    about:
-      "A full backup of one machine, the only kind Mash can restore. Made on that machine.",
+    about: "A full backup of one machine, the only kind Mash can restore. Made on that machine.",
   },
 ] as const satisfies readonly { value: Format; [key: string]: unknown }[];
 

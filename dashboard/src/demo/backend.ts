@@ -36,10 +36,7 @@ class Refusal {
 }
 const refuse = (status: number, message: string): Refusal => new Refusal(status, message);
 const notInDemo = (what: string): Refusal =>
-  refuse(
-    403,
-    `${what} is switched off in the demo. Install Mash to use it on your own history.`,
-  );
+  refuse(403, `${what} is switched off in the demo. Install Mash to use it on your own history.`);
 
 function updatedAt(chat: DemoChat, now: number): number {
   return Math.round(now - chat.daysAgo * DAY);
