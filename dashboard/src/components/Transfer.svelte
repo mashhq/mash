@@ -294,7 +294,7 @@ const backup = "mash export ~/mash-backup";
       <b>Make a full backup on the machine itself</b>
       <p style:font-size="13px">A Ragabond archive always holds one machine’s whole history. Run this there, with a folder that does not exist yet:</p>
       <CommandLine text={backup} />
-      <p style:font-size="13px">Restoring one is covered in <a class="a" href="https://getmash.io/upgrades/" rel="noreferrer">backups and upgrades</a>.</p>
+      <p style:font-size="13px">Restoring one is covered in <a class="a" href="https://ragabond.ai/upgrades/" rel="noreferrer">backups and upgrades</a>.</p>
     </div>
   {:else}
     <p style:display="flex" style:gap="10px" style:font-size="13px" style:color="var(--text-strong)"><ToneIcon tone="warn" size={16} /><span>The download holds these chats in full, including any passwords or private details said in them. {inDesktopApp() ? "Ragabond saves it in your Downloads folder" : "Your browser saves it"} as one .zip file; attachments are not included.</span></p>

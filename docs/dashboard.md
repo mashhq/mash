@@ -1,8 +1,8 @@
 # Use the dashboard
 
-Try a [search for invoice exports](https://getmash.io/demo/#/search?q=invoice+exports+queue)
+Try a [search for invoice exports](https://ragabond.ai/demo/#/search?q=invoice+exports+queue)
 in the browser demo. Open a result to see the original conversation. You can
-also [open a saved decision](https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop)
+also [open a saved decision](https://ragabond.ai/demo/#/record/record-sign-in-tokens?node=laptop)
 and select **open the message** to see where it came from. The demo matches
 exact words and phrases in sample chats.
 
@@ -10,30 +10,30 @@ exact words and phrases in sample chats.
 
 - [Find and read a chat](#find-and-read-a-chat)
 - [Save a transcript](#save-a-transcript)
-- [Ask Mashy about your chats](mashy.md)
+- [Ask Bondito about your chats](bondito.md)
 - [Explore activity and save analytical reports](insights.md)
 - [Find recurring themes and related conversations](themes.md)
 - [Open the dashboard on another device](dashboard-access.md)
 
-Prebuilt Mash releases include the dashboard. If you compile Mash yourself,
+Prebuilt Ragabond releases include the dashboard. If you compile Ragabond yourself,
 [build with the dashboard](install-methods.md#include-the-web-dashboard).
-After [installing Mash](installation.md), start it in a terminal.
+After [installing Ragabond](installation.md), start it in a terminal.
 
 ```sh
 mash dash
 ```
 
 Open the address it prints, usually **[http://127.0.0.1:8790](http://127.0.0.1:8790)**,
-in your browser. Once Mash is set up, the overview shows your latest chats and
+in your browser. Once Ragabond is set up, the overview shows your latest chats and
 memories. Leave the terminal running. Ctrl-C stops the dashboard. If the page fails to load,
 [check dashboard startup](troubleshooting.md#the-dashboard-doesnt-open).
 
 If startup output appears as JSON, the `dashboard` field contains the URL.
-Mash uses that format on stderr when it is redirected to a file or pipe, and
+Ragabond uses that format on stderr when it is redirected to a file or pipe, and
 older releases show it in the terminal too.
 
 With the [plugin](plugin.md) installed, `/mash:dashboard` in Claude Code, or
-asking your agent to open the Mash dashboard, does both steps for you.
+asking your agent to open the Ragabond dashboard, does both steps for you.
 
 The default local dashboard opens without a sign-in. Read [Keep access private](dashboard-access.md#keep-access-private)
 before changing its listening address.
@@ -58,7 +58,7 @@ publisher fingerprint, and folders under **Staged connector packages**, then
 choose **Install** or **Update**. Updates use the already pinned key and
 configured folders. [Install from the terminal](indexing.md#install-a-signed-history-connector).
 
-## Set up Mash from the dashboard
+## Set up Ragabond from the dashboard
 
 You can do first-run setup in the browser instead of running `mash init` in a
 terminal. Start `mash dash` and open the dashboard: on a machine with no
@@ -66,13 +66,13 @@ configuration it opens on setup by itself, as a screen of its own without the
 rail or search. **Skip to the dashboard** leaves it. Later, open **settings**
 to return to setup and [connect an agent without indexing again](agents.md#connect-claude-code-codex-or-copilot).
 
-Review the histories Mash found, the history range, and the installed agents it
+Review the histories Ragabond found, the history range, and the installed agents it
 can connect so they can search. **Show history folders** lists the paths.
-By default, Mash reads history files or sessions updated in the last 90 days
+By default, Ragabond reads history files or sessions updated in the last 90 days
 on this machine. Those can include older messages. Choose **Set up and index**
 to accept the review, or **Customize setup** to change the histories, range,
 or agent connections before confirming.
-To search on your own, check that **connect Mash to** says **no agents**.
+To search on your own, check that **connect Ragabond to** says **no agents**.
 To let an agent make requests, open **Choose agents to connect** and select
 the agents you want, or use the agent screen under **Customize setup**.
 If your version starts with agents selected, choose **Skip agent connections**
@@ -84,14 +84,14 @@ or a plugin you installed separately, see
 [Choose what your agents can access](privacy.md#choose-agent-access).
 
 Nothing changes until you choose **Set up and index** or **Set up without
-indexing** on the review. Mash then writes its configuration file, has each
+indexing** on the review. Ragabond then writes its configuration file, has each
 chosen agent's own command-line tool connect it, and starts indexing in the
 background if you asked for it. The page shows what was written, which files
 each agent's tool edited and the commands that undo it. It follows the first
 index until your chats appear.
 
 - Indexing needs the search service. If it is stopped, start it using the
-  method you installed it with. If Mash shows a connection problem, check the
+  method you installed it with. If Ragabond shows a connection problem, check the
   reason and [fix the search service](troubleshooting.md#qdrant-connection-failed).
   Then choose **Check search service again**. You can choose **Set up without
   indexing** to save your settings first. After the check passes, the saved
@@ -128,17 +128,17 @@ The left rail is the way around. On a phone it opens from the menu button.
   each leading to the full filtered list, its chats by week, and what it is
   also known as. See [Organise projects](#organise-projects).
 - **memory:** saved decisions, preferences and notes.
-- **graph:** the links Mash keeps between projects, chats, topics, choices,
+- **graph:** the links Ragabond keeps between projects, chats, topics, choices,
   files and memories, grown from one of them a step at a time. See
   [Explore links](#explore-links).
 - **services:** process and database checks, agent setup, and explicitly
   configured service controls for the computer running the dashboard.
   See [services](services.md).
-- **tool explorer:** every tool your agents can call on Mash, with its
+- **tool explorer:** every tool your agents can call on Ragabond, with its
   parameters. Run a read-only tool to see the reply as an agent receives it.
   Tools that change data are listed but cannot be run here.
-- **settings:** check whether search is ready, choose which histories Mash
-  reads, and control privacy and Mashy on this machine.
+- **settings:** check whether search is ready, choose which histories Ragabond
+  reads, and control privacy and Bondito on this machine.
   [Change dashboard settings](dashboard-settings.md).
 
 ### Choose whose history you see
@@ -146,7 +146,7 @@ The left rail is the way around. On a phone it opens from the menu button.
 The machine selector chooses whose retained history the overview, chats,
 search, memory, projects and agents show. Select **All machines** for your
 authorized group or a machine to focus on its history. Every selection reads
-the same Mash service. A machine can be asleep while its retained chats
+the same Ragabond service. A machine can be asleep while its retained chats
 remain available.
 
 Each page names the choice under its title. The desktop app's menu-bar panel
@@ -160,13 +160,13 @@ A dot beside each machine's name says how it is doing; point at the dot to
 see why.
 
 - **Green:** the machine is running. Either this dashboard's health check
-  found it healthy, or its Mash checked in with the service in the last
+  found it healthy, or its Ragabond checked in with the service in the last
   three minutes. Each machine's watcher checks in every minute.
 - **Amber:** something needs attention, such as a stopped service, or a
   older retained history from a machine that does not check in.
 - **Red:** a service failed.
 - **Hollow ring:** nothing recent was heard from it. The machine may be asleep
-  or switched off, or its Mash may be older than the version that checks in.
+  or switched off, or its Ragabond may be older than the version that checks in.
 
 The machines page also shows each machine's system: macOS, Linux or Windows.
 
@@ -194,9 +194,9 @@ project's page:
   count here, and agents in either share memory. Detaching it undoes this.
 - **Detach**, on the page or beside a row of **Also known as**, makes an
   address or a folder stand alone again. Nothing is deleted. An earlier
-  address Mash joined by itself is not joined again.
+  address Ragabond joined by itself is not joined again.
 - **Move memories** sends the project's memories, or one kind of them, to
-  another project or to no project. Mash shows what would move first, and
+  another project or to no project. Ragabond shows what would move first, and
   moves only what that preview named; moving them back undoes it.
 
 On the projects page, open the line of folders in no project and select
@@ -212,9 +212,9 @@ loaded, the change is refused: reload the page and make it again.
 
 Open **settings** and look at the search status at the top. The message counts
 under **storage** describe retained service history. Search needs a reachable
-Mash service and Qdrant data certified against that history.
+Ragabond service and Qdrant data certified against that history.
 
-If Mash cannot use the service, [check what went wrong](troubleshooting.md#qdrant-connection-failed)
+If Ragabond cannot use the service, [check what went wrong](troubleshooting.md#qdrant-connection-failed)
 before indexing again. Word search works without models. Install models only
 if you want to [search by meaning](indexing.md#enable-semantic-search).
 
@@ -257,13 +257,13 @@ away. Each shows when it started, in your home time zone, and how long it ran,
 for example **Dec 9, 14:20 · 12 turns**, with the request that opened it quoted
 beneath. Choose one to jump to its first message; the one you are reading is
 marked. A chat that is one long agent run is divided by the agent's messages
-instead, as **Part 2 · 14 messages**. The list is not a complete outline: Mash
+instead, as **Part 2 · 14 messages**. The list is not a complete outline: Ragabond
 finds these places from pauses and from the search index's vectors, without a
 model, and catches about half of the places a careful reader would mark.
 Chats of fewer than twelve turns have none. Until a chat's search vectors are
 indexed, only long pauses divide it.
 
-Where the Mash service [annotates chats](insights.md#annotate-chats),
+Where the Ragabond service [annotates chats](insights.md#annotate-chats),
 **Summarize** beside the list names the chapters. It shows what annotating
 that one chat would send and cost, and only your confirmation starts the run:
 the service notes each chapter and writes the chat's notes, a one-paragraph
@@ -274,7 +274,7 @@ too, and when the run ends the list shows them. A title only ever comes from
 a model that read the chapter. Later visits show what was written at once.
 When the chat grows, the summary and the names of chapters that changed go
 away until the chat is annotated again. Without annotation, Summarize isn't
-offered. [Summarize a chat](mashy.md#summarize-a-chat)
+offered. [Summarize a chat](bondito.md#summarize-a-chat)
 
 **In this chat**, below the chapters, sums up in one line the pull requests,
 issues, commits and files the chat touched, for example
@@ -286,13 +286,13 @@ any of your machines that touched it, oldest first, with its agent, machine,
 project and how it related. Each row opens at that chat's message. A file's
 page opened from a chat shows that chat's repository; **every repository**
 widens it to the same path elsewhere. A pull request's or issue's page links
-to it on GitHub. Mash finds these only in exact shapes, as
+to it on GitHub. Ragabond finds these only in exact shapes, as
 [finding chats by a pull request, issue, commit or file](search.md#find-chats-by-a-pull-request-issue-commit-or-file)
 describes, so a chat that touched something without naming it so isn't
 listed. A chat that named none shows nothing.
 
 **Recalled in this chat**, below that, lists the memories the chat's
-agent had from Mash: **Given at the start** for those Mash's plugin gave it
+agent had from Ragabond: **Given at the start** for those Ragabond's plugin gave it
 when the session began or when it read a file, **Asked for** for those it
 recalled, listed or looked up itself, and **Given at the start, then asked
 for** for both. It answers "what did the agent know here?", and includes
@@ -305,11 +305,11 @@ the chat removes its reads.
 
 A search result from a chat whose chapters were read recently says under its
 passage which chapter the passage is in, for example
-**Dec 9, 14:20 · chapter 3 of 8**, or by its name once Mashy has named it.
+**Dec 9, 14:20 · chapter 3 of 8**, or by its name once Bondito has named it.
 Search doesn't work chapters out itself, so most results show none.
 
 Pictures attached to a message show as thumbnails under it; select one to see
-it full size. Other attached files download from a card, and a file Mash did
+it full size. Other attached files download from a card, and a file Ragabond did
 not keep a copy of shows a card saying why.
 
 Hover over a message to see its copy actions. On a phone they appear below the
@@ -327,11 +327,11 @@ session ID** to
 or [pick up the work in a new session](pick-up-work.md#ask-an-agent-for-a-recap).
 
 A memory's page says how often agents asked for it: **Asked for 14 times, last
-on Dec 9, 2026, by Claude Code and Codex**, with how often Mash's plugin showed
+on Dec 9, 2026, by Claude Code and Codex**, with how often Ragabond's plugin showed
 it to an agent unasked, or **Never asked for since** the date of the oldest
 read the service's [usage log](privacy.md) holds. The counts cover only what
 that log holds. On a server that keeps none (`[usage] record = false`) the
-page says that Mash is not keeping a usage log, which is different from a
+page says that Ragabond is not keeping a usage log, which is different from a
 memory nobody asked for. [Insights → Memory](insights.md#see-what-memory-holds-and-whether-agents-use-it)
 shows the same for all your memory.
 
@@ -350,7 +350,7 @@ agent and machine that saved it, and when.
 Settle each one with its buttons:
 
 - **Keep** an unconfirmed memory, or one not asked for in 90 days.
-- **Withdraw** a memory that no longer holds. Mash asks first, because agents
+- **Withdraw** a memory that no longer holds. Ragabond asks first, because agents
   stop seeing it.
 - **This one holds** on one memory of a conflict withdraws the other, after
   asking. **Both hold** keeps both and stops reporting the pair.
@@ -360,12 +360,12 @@ page shows it, for example **Kept on Dec 11 from the dashboard**. Your choice
 is a [review](records.md#what-needs-you): it is kept beside the memory and
 never changes its words or the messages it cites. It applies to the memory
 as the page showed it. If the memory or the list changed in the meantime,
-nothing is saved and the page shows the current list. If Mash does not
+nothing is saved and the page shows the current list. If Ragabond does not
 answer, the page says **Not changed. Try again**, and pressing the button
 again cannot record the decision twice.
 
 **Review with my agent** stays on every item. It copies a
-`/mash:review-memory` prompt for an agent with the Mash plugin, for a memory
+`/mash:review-memory` prompt for an agent with the Ragabond plugin, for a memory
 that needs new wording or a new source rather than a decision. **Forget** is
 always such a prompt (`/mash:forget`): removing a memory deletes it for good,
 so the agent shows it and asks.
@@ -414,7 +414,7 @@ and asked again, is marked **Branch**. A call that started a
 
 Only some agents record how long a tool ran. A recorded runtime is a solid
 bar and counts as measured. For agents that record none, such as Claude Code,
-Mash estimates the time from the message that made the call to the message
+Ragabond estimates the time from the message that made the call to the message
 carrying its result. An estimate is a hatched bar labelled **up to 12s est.**
 and is an upper bound, never a measurement: it can include a permission prompt
 or the wait behind other calls made in the same message. Estimates are totalled
@@ -425,7 +425,7 @@ mark where it started, never a bar; its time counts with the rest of the turn.
 
 Choose a turn or a tool call to open the transcript at that message, or
 **Chat** to return to where you were reading. The trace reads the figures the
-**Insights** usage charts add up; if Insights is unavailable on your Mash
+**Insights** usage charts add up; if Insights is unavailable on your Ragabond
 server, the trace page says so and the transcript still opens.
 
 ### Sessions run over SSH
@@ -458,7 +458,7 @@ with the status, review and agent chips. Whose memories are listed follows the
 run the search and **Next page** to continue.
 
 Each memory leads with a topic icon on a small tile: what it is about, picked
-by the agent that saved it or [matched by Mash](records.md#save-a-conclusion).
+by the agent that saved it or [matched by Ragabond](records.md#save-a-conclusion).
 The tile's colour is the memory's kind, butter for a decision and blue for a
 preference, with notes left neutral; it never says whether the memory is
 confirmed, stale or in conflict, which stay as labels under the statement. A
@@ -480,7 +480,7 @@ beneath it.
 
 Lists include candidates and retired records. Check the status, expiry dates,
 evidence warnings and declared conflicts before relying on a record. Reading
-never confirms or changes one; ask your agent to make changes through Mash's
+never confirms or changes one; ask your agent to make changes through Ragabond's
 [record tools](records.md). A record's source link identifies its owning machine
 and reports an error if that retained source is unavailable.
 
@@ -511,14 +511,14 @@ The chips above narrow which chats the links come from (a period, an agent, a
 project) and which kinds of node are drawn. Chapters are hidden until you add
 them. The machine chosen in the rail applies too.
 
-Topics, chapters and choice subjects exist only for chats Mash has annotated
+Topics, chapters and choice subjects exist only for chats Ragabond has annotated
 ([Insights](insights.md)); when some chats are not, a line above the graph says
 how many are covered. Nothing here is written by the graph: every link is one
-Mash already stores, and forgetting a chat removes its links.
+Ragabond already stores, and forgetting a chat removes its links.
 
 ## Keep your place
 
-The dashboard follows accepted history changes announced by the Mash service.
+The dashboard follows accepted history changes announced by the Ragabond service.
 Each event identifies affected machines and revisions. The dashboard rereads
 through the ordinary authenticated history routes.
 
@@ -528,7 +528,7 @@ through the ordinary authenticated history routes.
 - **An open transcript** gains new messages at the end while you are at the
   bottom of the chat, and the view follows them. Anywhere else in the chat, an
   **N new messages** button appears instead; choose it to go to them. Text
-  already shown never changes by itself: if Mash re-reads an earlier message,
+  already shown never changes by itself: if Ragabond re-reads an earlier message,
   **Show updated messages** applies it.
 - **A submitted search**, of chats or of memories, keeps its results and
   filters until you submit again, including when you open a result and return
@@ -548,15 +548,15 @@ To show new conversations, [refresh your chat history](synchronization.md#refres
 The dashboard follows the index as it updates.
 
 If a request fails, an error panel names what could not load and offers
-**Retry**. A connection error means the browser could not reach Mash, not that
+**Retry**. A connection error means the browser could not reach Ragabond, not that
 chats or memories were deleted. Check the connection and that `mash dash` is
 still running, then choose **Retry**.
 
-## Ask Mashy
+## Ask Bondito
 
-Mashy is the optional assistant in the dashboard. It can answer a question
+Bondito is the optional assistant in the dashboard. It can answer a question
 about your chats and link to the messages behind its answer. It needs a model
-service and API key you provide. [Set up and use Mashy](mashy.md)
+service and API key you provide. [Set up and use Bondito](bondito.md)
 
 ## Save a transcript
 
@@ -579,14 +579,14 @@ unless you untick it. Choose **Markdown** to read or **JSON** for scripts, then
 **Export**. Your browser saves one `.zip` file with a folder per project and a
 file per chat.
 
-![Export chats: filter the chats to include, then choose Markdown, JSON or a Mash archive](../assets/screenshots/export.webp)
+![Export chats: filter the chats to include, then choose Markdown, JSON or a Ragabond archive](../assets/screenshots/export.webp)
 
 Keep the page open until the download starts. If any chat cannot be read, the
 export stops and saves nothing. Attachments are not included. The files hold
 the chats in full, including anything sensitive said in them.
 
-These exports and saved transcripts cannot be brought back into Mash. For a
-copy Mash can restore, use
+These exports and saved transcripts cannot be brought back into Ragabond. For a
+copy Ragabond can restore, use
 [a portable backup](backup.md#make-a-portable-backup). Chats from your other
 machines appear through the [configured service](shared-index.md).
 

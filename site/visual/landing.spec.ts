@@ -102,7 +102,7 @@ async function playBand(page: Page, selector: string): Promise<void> {
         part.classList.contains("shown"),
       );
       // Two parts keep a place of their own: the selection in the quick search
-      // panel stays on the chosen row, and Mashy bobs for as long as he is seen.
+      // panel stays on the chosen row, and Bondito bobs for as long as he is seen.
       const held = [...band.querySelectorAll<HTMLElement>("*")].filter(
         (part) =>
           (part.style.opacity !== "" && part.style.opacity !== "1") ||

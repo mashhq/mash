@@ -1,23 +1,23 @@
 # Change dashboard settings
 
-Open **settings** in the dashboard to change which chats Mash reads and
+Open **settings** in the dashboard to change which chats Ragabond reads and
 how far back it reads. These settings belong to the computer running
-the dashboard. If you haven’t set up Mash yet, [choose your first
+the dashboard. If you haven’t set up Ragabond yet, [choose your first
 histories](installation.md#connect-your-histories).
 
-![Dashboard settings: the agent histories Mash reads, indexing, privacy and the assistant](../assets/screenshots/settings.webp)
+![Dashboard settings: the agent histories Ragabond reads, indexing, privacy and the assistant](../assets/screenshots/settings.webp)
 
-## Choose which histories Mash reads
+## Choose which histories Ragabond reads
 
 Under **agent histories**, use the switch beside each agent to choose which
-histories Mash reads. The list shows locations Mash found on this computer
+histories Ragabond reads. The list shows locations Ragabond found on this computer
 and any locations you already configured. Keep at least one history switched
 on. To add another folder, [edit the history locations](configuration.md#choose-histories-and-an-age-limit).
 
 Turning a source off stops future indexing from that source. Chats already
-indexed stay searchable, including for agents that can access Mash. To limit
+indexed stay searchable, including for agents that can access Ragabond. To limit
 agent access, [remove an existing connection](agents.md#disconnect-an-agent).
-To delete a specific chat from Mash, [remove the indexed chat](privacy.md#remove-a-chat).
+To delete a specific chat from Ragabond, [remove the indexed chat](privacy.md#remove-a-chat).
 
 ## Change the history range
 
@@ -27,8 +27,8 @@ in older versions) and enter a number of days.
 
 The range is based on when a history file or session was updated. A recently
 updated chat can contain older messages. A shorter range applies to future
-indexing. Chats that Mash already indexed stay searchable. To delete a
-specific chat from Mash, [remove the indexed chat](privacy.md#remove-a-chat).
+indexing. Chats that Ragabond already indexed stay searchable. To delete a
+specific chat from Ragabond, [remove the indexed chat](privacy.md#remove-a-chat).
 
 ## Stop sharing new history
 
@@ -48,9 +48,9 @@ next run.
 
 1. In the bar at the bottom, choose **Review changes** if you want to compare
    your choices with the saved settings. **Discard** clears unsaved changes.
-2. Choose **Save to file**. Mash keeps the previous file beside the current
+2. Choose **Save to file**. Ragabond keeps the previous file beside the current
    one with `.previous` added to its name, usually `config.toml.previous`.
-   If Mash says the file changed since you opened Settings, reload the page
+   If Ragabond says the file changed since you opened Settings, reload the page
    and make your changes again.
 3. To index with the updated history choices now, run `mash index` on that
    computer. If a watcher is already running, it reads the saved settings on
@@ -58,28 +58,28 @@ next run.
    `--all-history`, restart it without that flag to use the saved range.
    [Keep history up to date](synchronization.md).
 
-Connected agents use the saved settings on new Mash requests. Start a new
-agent session after adding or removing its Mash connection.
+Connected agents use the saved settings on new Ragabond requests. Start a new
+agent session after adding or removing its Ragabond connection.
 [Connect or remove an agent](agents.md).
 
-## Memory, privacy, Insights and Mashy
+## Memory, privacy, Insights and Bondito
 
 - Under **indexing**, **memory capture** controls whether the agent plugin
   can capture new decisions and preferences. Turning it off keeps existing
   memories available. [Memory capture settings](configuration.md#memory-capture).
 - Under **privacy**, **hide credentials in results** masks recognizable
   credentials in replies. **hide credentials when publishing** masks them in
-  history sent to your Mash service. The next index rereads sources whose
+  history sent to your Ragabond service. The next index rereads sources whose
   capture policy changed. [Sensitive information](privacy.md#sensitive-information).
 - Under **Insights**, **home time zone** is the zone [Your month](insights.md#your-month)
   counts months, days and hours in, on every device. Type or pick an IANA
   name such as `Europe/Berlin`; leave it empty to use this computer’s zone.
   [Insights' home time zone](configuration.md#insights-home-time-zone).
-- Under **assistant**, you can switch **Mashy** on or off and choose a model if
+- Under **assistant**, you can switch **Bondito** on or off and choose a model if
   you’ve already set it up. The next question uses the saved choices.
-  [Set up Mashy](mashy.md#set-up-mashy) or [see what it sends](mashy.md#what-mashy-sends).
-- **Annotate chats**, under Mashy, lets the Mash service on this computer
-  [annotate chats](insights.md#annotate-chats) with Mashy's model service when
+  [Set up Bondito](bondito.md#set-up-mashy) or [see what it sends](bondito.md#what-mashy-sends).
+- **Annotate chats**, under Bondito, lets the Ragabond service on this computer
+  [annotate chats](insights.md#annotate-chats) with Bondito's model service when
   you start a run. The service takes the change up when it starts again: run
   `mash services start`, and the line under the switch says when it is still
   waiting. With it on, that line also shows this month's tokens and

@@ -1,7 +1,7 @@
-# How Mash works
+# How Ragabond works
 
-Mash reads the history you choose from [supported agents](supported-agents.md)
-and sends it to your authenticated Mash service. The agents keep their original
+Ragabond reads the history you choose from [supported agents](supported-agents.md)
+and sends it to your authenticated Ragabond service. The agents keep their original
 chats. You can run the service on the same computer or on another computer
 you control.
 
@@ -12,7 +12,7 @@ in PostgreSQL. It builds its Qdrant search index from that history. The
 [dashboard](dashboard.md), [terminal commands](search.md) and
 [agents connected through MCP](mcp.md) all read the same service.
 
-On each computer, Mash's history adapters read the selected agent files.
+On each computer, Ragabond's history adapters read the selected agent files.
 A persistent upload queue keeps unfinished ingestion available for retry.
 The service commits accepted history before updating search views, and reports
 when those views need to catch up.
@@ -27,15 +27,15 @@ Each computer uses a machine identity and bearer token. Machines in the same
 configured group can search their combined histories. The dashboard can show
 every connected machine or one selected machine.
 
-The Mash service is PostgreSQL, Qdrant and the Mash server together. On the
+The Ragabond service is PostgreSQL, Qdrant and the Ragabond server together. On the
 computer you work at, `mash services start` runs them
 [without containers or in Docker or Podman](local-search.md); on a server for
 several computers, the [Docker Compose setup](../deployment/compose/README.md)
-runs them. Only the authenticated Mash HTTP service is exposed to clients. Search, transcripts and analytical queries require that service
+runs them. Only the authenticated Ragabond HTTP service is exposed to clients. Search, transcripts and analytical queries require that service
 to be reachable.
 
 Read [how to connect machines](shared-index.md) and
-[how Mash handles your history](privacy.md) before uploading sensitive chats.
+[how Ragabond handles your history](privacy.md) before uploading sensitive chats.
 
 ## Analyze stored history
 

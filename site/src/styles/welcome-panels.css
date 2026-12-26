@@ -84,7 +84,7 @@
     text-underline-offset: 3px;
   }
 
-  /* A quoted source in Mashy's answers, on a muted tile. */
+  /* A quoted source in Bondito's answers, on a muted tile. */
   .quote {
     display: flex;
     flex-direction: column;
@@ -94,7 +94,7 @@
     background: var(--surface-muted);
   }
 
-  /* Mashy: a question bubble, and the answer with its quoted source. */
+  /* Bondito: a question bubble, and the answer with its quoted source. */
   .bubble {
     align-self: flex-end;
     max-width: 80%;
@@ -124,7 +124,7 @@
     font-size: 0.875rem;
   }
 
-  /* Mashy's examples: one question and its answer at a time, picked with the
+  /* Bondito's examples: one question and its answer at a time, picked with the
      pager or in turn by the script. All share one grid cell, so the window
      keeps the tallest one's height and nothing below it moves. Without the
      script every example shows, one under the other, and the pager stays
@@ -235,7 +235,7 @@
   }
 
   /* The desktop: a framed screen with soft colour behind the menu bar and
-     the quick search panel dropped from Mash's icon in it. */
+     the quick search panel dropped from Ragabond's icon in it. */
   .desk {
     width: 100%;
     max-width: 67.5rem;

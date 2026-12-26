@@ -6,7 +6,7 @@
  * The page is complete as served. This script sets each scene's starting
  * state and plays it once as the scene scrolls into view; a scene that is
  * already on screen when the script starts is left as it is. Only two things
- * loop, the hero's butter streaks and Mashy's bob, and both stop off screen;
+ * loop, the hero's butter streaks and Bondito's bob, and both stop off screen;
  * the showcase changes surface by itself (surfaces.ts) and this animates it.
  * One scene pins: the quick search panel, on a wide screen with a mouse, where
  * scrolling types the search and moves the selection. Everywhere else that

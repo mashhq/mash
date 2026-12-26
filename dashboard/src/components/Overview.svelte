@@ -95,7 +95,7 @@ function menu(event: MouseEvent, chat: ChatSummary): void {
     {#if current}
       <OverviewResume chat={current} local={onThisMachine(current, local)} />
     {:else if catalogue.data && !catalogue.isFetching}
-      <p class="home-empty">No indexed chats yet. <a class="a" href="https://getmash.io/synchronization/#refresh-now">Update your chat history</a>.</p>
+      <p class="home-empty">No indexed chats yet. <a class="a" href="https://ragabond.ai/synchronization/#refresh-now">Update your chat history</a>.</p>
     {/if}
   </div>
 </div>

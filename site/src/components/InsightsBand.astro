@@ -1,5 +1,5 @@
 ---
-// Mash Insights, as one band: a rail of cards, each one kind of picture
+// Ragabond Insights, as one band: a rail of cards, each one kind of picture
 // Insights draws of a person's history, with its name and one line of what
 // it answers. A card shows the visualization alone, none of the dashboard
 // around it. The rail is the page's CardRail: it scrolls and snaps without
@@ -75,11 +75,11 @@ const cards: Card[] = [
     <div class="head">
       <h2 id="welcome-insights-title">See how you work <span class="quiet">with your agents.</span></h2>
       <p class="blurb">
-        Mash Insights turns your history into pictures: what your chats were about, how a project
+        Ragabond Insights turns your history into pictures: what your chats were about, how a project
         moved, who you asked and when. It runs on your own machines.
       </p>
     </div>
-    <CardRail label="The pictures Mash Insights draws of your history" href="/insights/" more="Explore your history with Insights">
+    <CardRail label="The pictures Ragabond Insights draws of your history" href="/insights/" more="Explore your history with Insights">
       {cards.map(({ kind, name, title, shows }) => (
         <li class="viz-card" data-viz={kind} data-lit>
           <p class="viz-h"><span>{name}</span><b>{title}</b></p>

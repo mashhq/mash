@@ -164,7 +164,7 @@ describe("places and the full search in an answer", () => {
     expect(text).toContain("[Codex](#/agent/codex)");
     expect(text).toContain('[See all for "Qdrant upgrade"](#/search?q=Qdrant+upgrade)');
     expect(linkify("[Search guide](docs:search)")).toBe(
-      "[Search guide](https://getmash.io/search/)",
+      "[Search guide](https://ragabond.ai/search/)",
     );
   });
   it("are not listed among an answer's sources", () => {

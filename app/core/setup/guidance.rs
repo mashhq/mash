@@ -7,7 +7,7 @@ pub(super) const CONNECT_NOW: &str =
     "To connect your agents now and index later, run `mash init --no-index`.";
 
 pub(super) fn index_later() -> String {
-    "Run `mash index` when your Mash service is running. For setup with Docker Compose, see https://getmash.io/installation/".to_owned()
+    "Run `mash index` when your Mash service is running. For setup with Docker Compose, see https://ragabond.ai/installation/".to_owned()
 }
 
 /// What each agent still needs after registration, and whether to restart.

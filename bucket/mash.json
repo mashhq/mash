@@ -14,7 +14,7 @@
         }
     },
     "bin": ["mash.exe", "mash-server.exe"],
-    "notes": "Run mash init: it starts the Mash service (which needs Docker or Podman), then asks which histories to read. Run mash dash and open the address it prints to search in your browser. For setup details, visit https://getmash.io/installation/.",
+    "notes": "Run mash init: it starts the Mash service (which needs Docker or Podman), then asks which histories to read. Run mash dash and open the address it prints to search in your browser. For setup details, visit https://ragabond.ai/installation/.",
     "checkver": "github",
     "autoupdate": {
         "architecture": {

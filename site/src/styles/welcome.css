@@ -1,7 +1,7 @@
 /*
  * The landing page's bands: each idea is a full-width section on the page's
  * porcelain, with every other band on the quieter surface between hairlines,
- * and Mashy's on his lavender. Cards are raised with a hairline ring and a
+ * and Bondito's on his lavender. Cards are raised with a hairline ring and a
  * soft shadow; butter appears only as light, in icon tiles and underlines.
  * The windows inside the bands are in welcome-panels.css.
  */
@@ -254,7 +254,7 @@
     margin-inline-start: 0.5ch;
   }
 
-  /* Open source: the words beside Ferris, with the projects Mash is built on under him. */
+  /* Open source: the words beside Ferris, with the projects Ragabond is built on under him. */
   .rust-art {
     display: flex;
     flex-direction: column;

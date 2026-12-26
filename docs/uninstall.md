@@ -1,20 +1,20 @@
-# Uninstall Mash
+# Uninstall Ragabond
 
-Preview removal of the client resources that Mash manages. The history the
-Mash service retains is never removed by `mash uninstall`: it stays in the
+Preview removal of the client resources that Ragabond manages. The history the
+Ragabond service retains is never removed by `mash uninstall`: it stays in the
 service's data directory or container volumes, and can be managed separately.
 Your agents keep their original history files.
 
 | What you want to do | Where to start |
 | --- | --- |
-| Remove the client | [Preview removal](#remove-mash-and-its-local-copy) |
+| Remove the client | [Preview removal](#remove-ragabond-and-its-local-copy) |
 | Reinstall later | [Preserve your service connection](#keep-history-for-a-reinstall) |
 | Back up retained chats and memories | [Make a portable backup](backup.md#make-a-portable-backup) |
 | Remove a machine's retained history | [Retire the machine](shared-index.md#remove-a-machine-or-let-a-rebuilt-one-publish-again) |
 
 <span id="remove-mash-and-its-local-copy"></span>
 
-## Remove the Mash client
+## Remove the Ragabond client
 
 Start with the plan.
 
@@ -31,10 +31,10 @@ mash uninstall --yes
 
 The command removes the managed resources listed in the plan, such as client
 settings, tokens, usage logs, downloaded models, agent connections and installed
-user services. Mash uses the agent's own commands to remove integrations where
-available. Cursor's Mash entry and local plugin directory are removed directly.
+user services. Ragabond uses the agent's own commands to remove integrations where
+available. Cursor's Ragabond entry and local plugin directory are removed directly.
 
-Restart agents after their Mash connection is removed. If a step fails, follow
+Restart agents after their Ragabond connection is removed. If a step fails, follow
 its reported repair and rerun with the same options. The result names how to
 remove the executable using your installation method, under `binary.remove`
 in JSON. For the apt client package, use `sudo apt remove mash-cli`.
@@ -79,7 +79,7 @@ state. Export or back up anything you want to retain before that deletion.
 
 ## Prepare for a reinstall
 
-Retained history remains in the Mash service while the client is removed.
+Retained history remains in the Ragabond service while the client is removed.
 Save a private copy of the client configuration and machine credentials
 before removing them. The uninstall plan identifies their locations.
 
@@ -89,7 +89,7 @@ its existing delivery identity or a newly configured service machine.
 
 ### Reopen the retained history
 
-1. Reinstall a compatible Mash client.
+1. Reinstall a compatible Ragabond client.
 2. Start the service again with `mash services start`, start your Compose
    deployment, or reconnect to your service.
 3. Reuse the saved service connection and token.

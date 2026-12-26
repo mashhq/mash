@@ -130,7 +130,7 @@ impl Upgrade {
         };
         serde_json::from_slice(&bytes).map(Some).map_err(|_| {
             AppError::configuration(format!(
-                "{} records an upgrade of the history database and cannot be read. Nothing was changed. Restore it, or see https://getmash.io/upgrades/#postgresql-major-upgrades",
+                "{} records an upgrade of the history database and cannot be read. Nothing was changed. Restore it, or see https://ragabond.ai/upgrades/#postgresql-major-upgrades",
                 path.display()
             ))
         })

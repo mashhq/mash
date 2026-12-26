@@ -1,11 +1,11 @@
-# Use Mash with your agent
+# Use Ragabond with your agent
 
 Connect Claude Code, Codex, GitHub Copilot CLI, OpenCode, Antigravity, or
 Cursor to let it look up earlier work when you ask. A connected agent can search any history you've indexed, and
 the results it reads become part of its context. [Supported agents](supported-agents.md)
-· [How Mash handles your history](privacy.md)
+· [How Ragabond handles your history](privacy.md)
 
-If you installed the Mash plugin from your agent’s marketplace, [finish setup in the agent](plugin.md#finish-setup-in-the-agent).
+If you installed the Ragabond plugin from your agent’s marketplace, [finish setup in the agent](plugin.md#finish-setup-in-the-agent).
 For a different agent with a local MCP server option, [connect it manually](mcp.md#connect-another-mcp-client).
 
 <span id="connect-claude-code-codex-or-copilot"></span>
@@ -27,7 +27,7 @@ searchable, you can add a connection without indexing them again.
 3. Select **Set up without indexing**. Start a new session in the agent and
    [try a search](#try-it).
 
-Mash looks for the agent's CLI on the computer running the dashboard. If you
+Ragabond looks for the agent's CLI on the computer running the dashboard. If you
 just installed the agent or added it to `PATH`, restart the dashboard from a
 terminal where that command works. If the dashboard is read-only, follow the
 terminal steps on that computer.
@@ -41,7 +41,7 @@ mash init --no-index
 ```
 
 1. Choose **Use existing settings** to keep your history selection.
-2. On **Which agents should get access to Mash search?**, use Space to leave
+2. On **Which agents should get access to Ragabond search?**, use Space to leave
    just the agents you want selected. If asked about memory backfill, you can
    decline it.
 3. Choose **Set up without indexing**, then restart the agent to load its
@@ -62,14 +62,14 @@ and is offered when Cursor is installed.
 
 ### What the connection installs
 
-Mash uses each chosen agent's own CLI (`claude`, `codex`, `copilot`,
+Ragabond uses each chosen agent's own CLI (`claude`, `codex`, `copilot`,
 `opencode`, or Antigravity's `agy`) to install two things. Cursor is the one
-exception: its CLI has no command for either, so Mash writes its own two
+exception: its CLI has no command for either, so Ragabond writes its own two
 entries in `~/.cursor` itself.
 
-- an **MCP server**: the Mash search tools the agent can call (MCP, the Model
+- an **MCP server**: the Ragabond search tools the agent can call (MCP, the Model
   Context Protocol, is how agents run external tools);
-- the **[Mash plugin](plugin.md)**: a `history` skill that tells the
+- the **[Ragabond plugin](plugin.md)**: a `history` skill that tells the
   agent when and how to search, a `save-memory` skill that saves something to
   [memory](records.md) when you ask (`/mash:save-memory` in Claude Code), and
   hooks that [keep new chats searchable](#keep-new-chats-searchable).
@@ -80,14 +80,14 @@ Those commands edit the agent's user settings: `~/.claude.json`,
 `~/.copilot/mcp-config.json`, `~/.copilot/config.json` and
 `~/.copilot/installed-plugins` for GitHub Copilot CLI; and
 `~/.config/opencode/opencode.json` or `opencode.jsonc` for OpenCode, which
-installs a small package that runs the skills and scripts Mash writes to
+installs a small package that runs the skills and scripts Ragabond writes to
 `~/.mash/plugin/opencode`; and
 `~/.gemini/config` for Antigravity, where `agy` keeps a copy of the folder
-Mash writes for it, `~/.mash/plugin/antigravity`. For Cursor, Mash itself
+Ragabond writes for it, `~/.mash/plugin/antigravity`. For Cursor, Ragabond itself
 adds a `mash` entry under `mcpServers` in `~/.cursor/mcp.json`, leaving the
 rest of that file as it was, and writes the folder
 `~/.cursor/plugins/local/mash`, a copy of `~/.mash/plugin/cursor`; it writes
-nothing else in `~/.cursor`. Mash also records
+nothing else in `~/.cursor`. Ragabond also records
 the connected agents in its own `config.toml`, so that
 [`mash status --installation`](#confirm-the-connection) can report one that
 later loses its connection.
@@ -103,7 +103,7 @@ If the plugin fails to install, the agent can still search through the MCP
 server when you ask it to; it lacks only the skill and the hooks.
 
 Running `mash init` again repairs a registration that points at a missing or
-different Mash executable.
+different Ragabond executable.
 
 <span id="try-it"></span>
 
@@ -111,7 +111,7 @@ different Mash executable.
 
 Ask your agent:
 
-- “Use Mash to find what we decided about authentication.”
+- “Use Ragabond to find what we decided about authentication.”
 - “Why did we choose this approach, and what did we change afterward?”
 - “Find the chat where we discussed this repository's deployment.”
 - “What did we work on last week? Show me the messages behind the answer.”
@@ -121,7 +121,7 @@ The agent searches, reads the messages behind the results, and answers with
 the chat's title, date, or a link as its source. It gives raw session and
 message IDs only if you ask for them.
 
-For decisions, Mash can return the rationale saved with a record and the
+For decisions, Ragabond can return the rationale saved with a record and the
 messages it cites. From a cited message, it can trace later file, commit,
 issue, and pull request references in that chat or follow a specific artifact
 across chats in the same project. An artifact that was only mentioned appears
@@ -136,8 +136,8 @@ or a previous fix, use the [workflow skills](plugin.md#workflow-skills).
 
 ## Check whether the agent is connected
 
-Start a new session in the agent you connected. Ask it to use Mash to find
-a chat you can already find in the dashboard. If it cannot see Mash, check
+Start a new session in the agent you connected. Ask it to use Ragabond to find
+a chat you can already find in the dashboard. If it cannot see Ragabond, check
 what is registered on that computer.
 
 ```bash
@@ -149,8 +149,8 @@ In the JSON report, `summary.clients` lists each agent with a `connection`:
 | `connection` | Meaning |
 | --- | --- |
 | `full` | Nothing needs attention. |
-| `mcp-only` | The Mash tools are connected. The plugin, skill, or hooks need attention. |
-| `none` | Mash has no usable connection to that agent. It may have been skipped during setup. |
+| `mcp-only` | The Ragabond tools are connected. The plugin, skill, or hooks need attention. |
+| `none` | Ragabond has no usable connection to that agent. It may have been skipped during setup. |
 
 When something needs repair, `next_action` gives the next step. Indexing
 does not fix a connection. If the marketplace plugin is newer than your
@@ -158,13 +158,13 @@ CLI, the report checks whether they declare the same tool contract.
 Compatible tools and intact plugin files can stay in use. A different
 contract needs a matching CLI release.
 
-An `unconfigured` count with `next_action: null` means Mash found agent data
+An `unconfigured` count with `next_action: null` means Ragabond found agent data
 without a connection and has no repair to suggest. You can still search
 indexed chats in the dashboard or terminal.
 
 The command exits with status 1, still printing the report, when an agent
 needs attention and is one that `mash init` connected, one configured for
-Mash, or one named with `--agent`. Agents you never connected are fine to
+Ragabond, or one named with `--agent`. Agents you never connected are fine to
 leave unused.
 
 To check one agent and also launch its MCP server in a fresh process:
@@ -221,16 +221,16 @@ OpenCode removes the plugin with `opencode plugin remove`, given the source
 `opencode plugin list` shows for `mash`. It has no command that removes a
 server: open its config file (`~/.config/opencode/opencode.json` or
 `opencode.jsonc`) and delete the `"mash"` entry under `"mcp"`, `"servers"`.
-Mash never edits that file itself.
+Ragabond never edits that file itself.
 
 Cursor has no removal commands either. Delete the `"mash"` entry under
 `"mcpServers"` in `~/.cursor/mcp.json` and the folder
-`~/.cursor/plugins/local/mash`. Because Mash wrote those two itself,
+`~/.cursor/plugins/local/mash`. Because Ragabond wrote those two itself,
 [`mash uninstall`](uninstall.md) deletes them for you.
 
-To remove Mash from the machine as well, see
+To remove Ragabond from the machine as well, see
 [uninstall](uninstall.md).
-If you keep Mash, remove the agent from
+If you keep Ragabond, remove the agent from
 [`[agents] connected`](configuration.md#connected-agents) so status stops
 expecting that connection.
 

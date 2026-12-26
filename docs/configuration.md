@@ -1,4 +1,4 @@
-# Configure Mash
+# Configure Ragabond
 
 `mash init` creates the configuration file. Run `mash status` to see its
 location, or select another file with `mash --config PATH status`. The file
@@ -24,7 +24,7 @@ token_env = "MASH_NODE_TOKEN"
 ```
 
 Set `MASH_NODE_TOKEN` to the machine credential created during
-[service setup](local-search.md). To choose which histories Mash reads and
+[service setup](local-search.md). To choose which histories Ragabond reads and
 how far back it looks, [change dashboard settings](dashboard-settings.md).
 To make those choices in a terminal, run `mash init` and choose
 **Customize setup**. The wizard
@@ -67,9 +67,9 @@ connected = ["claude-code", "codex"]
 ```
 
 `mash status --installation` reports a listed agent as needing repair if its
-Mash registration disappears, so remove an agent you disconnect on purpose.
+Ragabond registration disappears, so remove an agent you disconnect on purpose.
 Without this table, an agent is expected only while its own settings register
-Mash. `mash init --no-agents` leaves the list as it is.
+Ragabond. `mash init --no-agents` leaves the list as it is.
 
 ## Search defaults
 
@@ -100,13 +100,13 @@ assets to rebuild search data from retained history.
 The service owns indexing inference. Its `[embeddings]` settings belong in
 `server.toml`. Query embeddings run on each client. The available engines are
 
-1. On an Apple Silicon Mac, Core ML, inside Mash. This is the default there
+1. On an Apple Silicon Mac, Core ML, inside Ragabond. This is the default there
    and needs no setting.
-2. On Windows, your GPU through Windows ML or DirectML, inside Mash. See
+2. On Windows, your GPU through Windows ML or DirectML, inside Ragabond. See
    [GPU embedding on Windows](#gpu-embedding-on-windows).
 3. Otherwise, your CPU.
 
-An explicitly configured remote endpoint may implement Mash's bounded embedding
+An explicitly configured remote endpoint may implement Ragabond's bounded embedding
 contract, including the optional Modal deployment in
 `deployment/embeddings/README.md`. To use one, add:
 
@@ -122,23 +122,23 @@ This sends prepared searchable text to the worker, which may contain sensitive
 conversation content. The worker gets no database access. Search-query
 embeddings stay local, so semantic search still needs `mash models install`.
 
-- Set the variable named by `token_env` in the Mash service environment.
+- Set the variable named by `token_env` in the Ragabond service environment.
   The endpoint must accept that credential as a bearer token. Its value is never
   written to configuration or status.
 - `url` must be HTTPS unless the worker is on loopback.
-- A failed request returns an error; Mash neither retries it nor switches to
+- A failed request returns an error; Ragabond neither retries it nor switches to
   local inference. A timed-out request may still have incurred inference cost, so
   check the worker before retrying indexing. Existing matching vectors are
   reused.
 - To return to local inference, remove the table or set only
   `backend = "local"`.
 
-The worker must implement Mash's model-specific contract; an arbitrary
+The worker must implement Ragabond's model-specific contract; an arbitrary
 embedding API is not interchangeable. Changing the embedding recipe can require
 rebuilding search data. The contract is described in
 `deployment/embeddings/README.md` in the source repository. Its optional Modal
 deployment installs GPU dependencies in the remote image, not on this computer.
-Mash ships with local Windows ML, Core ML, DirectML, and CPU inference.
+Ragabond ships with local Windows ML, Core ML, DirectML, and CPU inference.
 
 To keep small refreshes local, add `local_below` to the table:
 
@@ -154,15 +154,15 @@ work and failures.
 
 ## The dashboard assistant
 
-[Mashy](mashy.md) is an optional chat in the corner of the dashboard.
+[Bondito](bondito.md) is an optional chat in the corner of the dashboard.
 It answers questions about your history, and writes
 [your month](insights.md#your-month) in Insights, using a model service and
-API key you provide. The Mash service makes every model request with that
+API key you provide. The Ragabond service makes every model request with that
 key; the dashboard asks the service with this computer's own credential and
 never holds the key. The simplest way to set it up is from the dashboard’s
 **settings**, which writes the table below and saves the key for you, then
 `mash services start`, which configures the service on this computer from it.
-To set it up by hand, add the service to your Mash configuration, set the
+To set it up by hand, add the service to your Ragabond configuration, set the
 environment variable that holds your API key, and run `mash services start`.
 With a [shared server](../deployment/compose/README.md#mashy), its operator
 configures the model service instead, in the server's own `[assistant]` table.
@@ -183,7 +183,7 @@ streaming.
   It must use HTTPS, or HTTP on loopback.
 - `token_env` names the variable that holds the API key. Keep the key in
   `~/.mash/node.env`, one `NAME=key` line, readable only by you, where the
-  Mash service on this computer finds it; a key entered in **settings** is
+  Ragabond service on this computer finds it; a key entered in **settings** is
   saved there. A variable that is set when `mash services start` runs wins
   over the saved key. A service in containers is given the key in its private
   settings file, `~/.mash/service/.env`.
@@ -191,19 +191,19 @@ streaming.
 - `reflection_model` (optional) is the model that writes your months, when it
   should be another, usually stronger, one than chat. Left out, `model`
   writes them.
-- `enabled = false` switches Mashy off on this computer while keeping the
+- `enabled = false` switches Bondito off on this computer while keeping the
   rest of the table. It is on when the line is left out, and takes effect at
   once. A change to any other line takes effect when `mash services start`
   next runs.
-- `annotate = true` (optional) lets the Mash service on this computer
+- `annotate = true` (optional) lets the Ragabond service on this computer
   [annotate chats](insights.md#annotate-chats) with this same service, model
-  and key when you start a run. It is separate from Mashy: annotation sends
+  and key when you start a run. It is separate from Bondito: annotation sends
   chats' dialogue from the service, and only after you confirm an estimate.
   **Settings** switches it, or edit the line and run `mash services start`:
   either way the service starts again to take it up. A service in containers
   (Docker or Podman, and every service on Windows) is given the key in its
   private settings file, `~/.mash/service/.env`; a service without them reads
-  it where Mashy does.
+  it where Bondito does.
 - `[assistant.background]` (optional, needs `annotate = true`) lets that
   service [keep chats annotated in the background](insights.md#background-annotation)
   as they go quiet. It is off without the table, and both limits are
@@ -234,7 +234,7 @@ streaming.
   OpenRouter is sent it as `reasoning: {"effort": ...}`, the parameter it
   reads (it ignores a top-level `reasoning_effort`); other services as
   `reasoning_effort`. Leaving it out keeps the service's default.
-  This does not increase Mashy's token limits or retry a failed request.
+  This does not increase Bondito's token limits or retry a failed request.
 - `max_reasoning_tokens` (optional, 1,024 to 32,000) is a budget of
   reasoning tokens per request instead of an effort: set one or the other,
   not both. OpenRouter is sent it as `reasoning: {"max_tokens": N}`; other
@@ -257,31 +257,31 @@ streaming.
   Chat, summaries and Insights interpretation keep their existing limits.
 
 Monthly reflections require a model endpoint that accepts strict JSON Schema
-responses alongside tool calls. Mash sends the report's schema with each request;
+responses alongside tool calls. Ragabond sends the report's schema with each request;
 on OpenRouter it also requires routing to endpoints that support the requested
-parameters. Enforcement varies by provider. Mash still checks the returned
+parameters. Enforcement varies by provider. Ragabond still checks the returned
 report, including its citations, before saving it. A refused request is reported
 without retrying or falling back to an unconstrained request.
 
-Mashy is off unless the table is present and the key is set. A key in your
+Bondito is off unless the table is present and the key is set. A key in your
 environment does not turn it on by itself. Once the table is there, the
-dashboard's **settings** page can switch Mashy off and on, change the model
+dashboard's **settings** page can switch Bondito off and on, change the model
 and the one that writes your months (choosing from the models the service
 lists; leave the second empty to use the first) and replace the key.
 
-**What is sent.** When Mashy looks something up, the chat text and memories it
+**What is sent.** When Bondito looks something up, the chat text and memories it
 reads are sent to that service, with recognizable credentials masked like any
 other output. Choose a service you trust with your history. Writing a month sends
 its measured facts, chat titles and first prompts, a bounded sample of its
 messages and what up to ten lookups read. Each question, and each month
 written, makes a few requests, which that service bills to your key; a failed
 request is never retried. A month the page starts writing by itself may be
-written once more when Mashy's reply is not a reflection at all; see
+written once more when Bondito's reply is not a reflection at all; see
 [Insights](insights.md).
 
-### Register Mashy tool sets
+### Register Bondito tool sets
 
-Register tool definitions once for agents that ask Mashy about your history.
+Register tool definitions once for agents that ask Bondito about your history.
 On a computer managed by `mash services start`, add a named set to the
 node's existing `[assistant]` configuration and run `mash services start`
 again.
@@ -335,30 +335,30 @@ For a shared service, add the same settings under
 the key on the server. With Compose, put the key in the private `.env` file
 as `MASH_DECISIONS_KEY` and name that variable in `token_env`.
 
-The table enables friction scoring when Mashy writes a month with your
+The table enables friction scoring when Bondito writes a month with your
 configured model service. A month with an existing reflection sends prompts
-for scoring only when you explicitly ask Mashy to rewrite a section.
+for scoring only when you explicitly ask Bondito to rewrite a section.
 
 **What is sent.** For each prompt you typed in a chat you began, except a
-chat's first prompt and prompts an app composed for you, Mash sends its first
+chat's first prompt and prompts an app composed for you, Ragabond sends its first
 600 characters and the last 300 characters of the agent's message before it,
 with recognizable credentials masked, and nothing else. A month of about
 5000 such prompts is about 3 million input tokens, which the service bills to
 your key.
 
 **When it is sent.** Each prompt is sent once. Its score is kept with the
-month, and when Mashy writes the month again, as it does for the current
-month whenever you ask after new chats, Mash sends only the prompts that
+month, and when Bondito writes the month again, as it does for the current
+month whenever you ask after new chats, Ragabond sends only the prompts that
 have no kept score: new ones, and ones whose own text or the end of the
 agent's message before them now reads differently. A month with nothing new
 sends nothing. Scores for prompts that are no longer in the month are dropped
 then, and forgetting a chat removes its scores at once. Changing `model`
-judges every prompt again, as does a Mash release that changes the question
+judges every prompt again, as does a Ragabond release that changes the question
 the service is asked.
 
 Up to four requests run at once. A failed request stops the writing and
 the status explains the reason, such as a rejected key (401), no credit
-left (402) or too many requests (429). Mash keeps the scores it received
+left (402) or too many requests (429). Ragabond keeps the scores it received
 before the failure. An explicit retry sends only the remaining prompts.
 Remove the table to write months without friction counts.
 
@@ -366,7 +366,7 @@ Remove the table to write months without friction counts.
 
 [Your month](insights.md#your-month) counts months, days and hours in one home
 time zone, so every device that opens the dashboard sees the same months. It
-is the zone of the machine running the dashboard, or UTC when Mash cannot tell
+is the zone of the machine running the dashboard, or UTC when Ragabond cannot tell
 that zone. To choose another, pick it under **Settings › Insights**, or set an
 IANA time zone name:
 
@@ -375,7 +375,7 @@ IANA time zone name:
 time_zone = "Europe/Berlin"
 ```
 
-Mash refuses a name its time zone database does not know, such as
+Ragabond refuses a name its time zone database does not know, such as
 `Berlin` or `+01:00`. Remove the line to go back to the machine's zone.
 `mash status` reports the zone in use as `configuration.home_time_zone`.
 
@@ -389,11 +389,11 @@ The [usage log](privacy.md#the-usage-log) on this computer keeps each call for
 retention_days = 30
 ```
 
-Mash deletes older calls as it records new ones, a few hundred at a time, so
+Ragabond deletes older calls as it records new ones, a few hundred at a time, so
 a shorter period takes effect over the next calls rather than at once.
 `mash usage clear` deletes everything at any time.
 
-Mash delivers diagnostics for eligible new calls to the configured Mash
+Ragabond delivers diagnostics for eligible new calls to the configured Ragabond
 server, including after an upgrade. To keep client diagnostics local:
 
 ```toml
@@ -408,7 +408,7 @@ The service's own log of answered reads is configured on the server.
 Native Windows indexing prefers Windows ML with TensorRT RTX when the provider
 is ready. On x64 Windows 11 24H2 or later with a supported NVIDIA GPU and driver,
 run `mash models install` to prepare the provider through Microsoft's Windows ML
-catalog. Mash falls back to DirectML on a compatible DirectX 12 GPU and to the
+catalog. Ragabond falls back to DirectML on a compatible DirectX 12 GPU and to the
 CPU if GPU acceleration is unavailable.
 
 Compose and WSL 2 services run in Linux and use their configured CPU or
@@ -422,7 +422,7 @@ accelerated = false
 ```
 
 - Run `mash models install` once after upgrading, so the model the GPU runs is
-  present; it adds about 90 MB to the download on Windows. Until then Mash
+  present; it adds about 90 MB to the download on Windows. Until then Ragabond
   embeds on the CPU and says so.
 - When the embedding engine cannot use a GPU, it chooses CPU before model
   work starts and reports its fallback reason. `accelerated = false` skips
@@ -459,14 +459,14 @@ accelerated = true
   about 1 GB of memory.
 - `mash search --diagnostics` reports `reranker_engine` as `remote` when the
   worker answered and `cpu` while it is not up.
-- If the GPU cannot be used, searches stay on the CPU and Mash tries again
+- If the GPU cannot be used, searches stay on the CPU and Ragabond tries again
   after an hour. The worker's messages are in `reranking-worker.log` in the
   models directory.
 - The setting does nothing on Linux.
 
 ## Remote reranking
 
-To score candidates on an authenticated Mash reranking worker elsewhere, add:
+To score candidates on an authenticated Ragabond reranking worker elsewhere, add:
 
 ```toml
 [reranking]
@@ -481,7 +481,7 @@ Modal deployment is documented in `deployment/reranking/README.md`; it needs no
 local CUDA installation. Set the token variable to the Modal proxy token's ID
 and secret joined by a period, and use its emitted endpoint URL.
 
-Alternatively, start Mash's own worker with
+Alternatively, start Ragabond's own worker with
 `mash-server --reranking-worker 127.0.0.1:8000`: it uses Core ML on Apple Silicon,
 Windows ML or DirectML on a supported Windows GPU, and CPU elsewhere. The standalone
 worker is experimental. See
@@ -540,7 +540,7 @@ chats are reviewed only during an explicitly requested
 The service's strict TOML configuration names the environment variables for
 its PostgreSQL writer connection, restricted analytical reader connection,
 Qdrant HTTP/gRPC endpoints and Qdrant API key. Both Qdrant endpoints must
-reach the same instance. Clients hold only their Mash service credential.
+reach the same instance. Clients hold only their Ragabond service credential.
 
 The Compose stack supplies these settings and persistent volumes. Change
 the service's search recipe in `server.toml`, then explicitly activate it

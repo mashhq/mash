@@ -19,8 +19,8 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 
 | Command | What it does | Most useful options |
 | --- | --- | --- |
-| `mash init` | The one command for a new computer: starts [the Mash service](local-search.md) here when none is configured or running, sets up Mash for the histories it finds, optionally [connects agents](agents.md), and indexes. | `--yes` accepts the defaults without prompts. `--no-index` configures without the service running and starts none. `--no-services` never starts the service on this computer. `--no-agents` leaves agent settings unchanged. `--force` replaces an existing configuration, kept as `config.toml.previous`. |
-| `mash services start` | Sets up and starts [the Mash service](local-search.md) on this computer, showing each step and the time so far: without containers on Linux and Apple-silicon macOS, where the first start downloads pinned, verified PostgreSQL and Qdrant builds, and in Docker or Podman containers on Windows. `mash init` does this on a new computer; run it yourself to start a stopped service or after upgrading Mash. | `--runtime auto\|native\|docker\|podman` decides how a new service runs; `auto` is the default. [A service keeps the runtime](local-search.md#a-service-keeps-its-runtime) of its first start, and asking for another is refused. |
+| `mash init` | The one command for a new computer: starts [the Ragabond service](local-search.md) here when none is configured or running, sets up Ragabond for the histories it finds, optionally [connects agents](agents.md), and indexes. | `--yes` accepts the defaults without prompts. `--no-index` configures without the service running and starts none. `--no-services` never starts the service on this computer. `--no-agents` leaves agent settings unchanged. `--force` replaces an existing configuration, kept as `config.toml.previous`. |
+| `mash services start` | Sets up and starts [the Ragabond service](local-search.md) on this computer, showing each step and the time so far: without containers on Linux and Apple-silicon macOS, where the first start downloads pinned, verified PostgreSQL and Qdrant builds, and in Docker or Podman containers on Windows. `mash init` does this on a new computer; run it yourself to start a stopped service or after upgrading Ragabond. | `--runtime auto\|native\|docker\|podman` decides how a new service runs; `auto` is the default. [A service keeps the runtime](local-search.md#a-service-keeps-its-runtime) of its first start, and asking for another is refused. |
 | `mash services stop` | Stops that service: its containers, or its programs and their start at login. History, credentials and settings stay. | |
 | `mash search 'QUERY'` | Searches indexed chats or messages. | `--intent exact-mention` or `--intent related-discussion`, `--unit messages`, `--days N`, `--provider PROVIDER`, `--limit N`. Subagent chats are left out unless you add `--include-subagents`. See [search filters](search.md). |
 | `mash list-chats` | Lists chats, most recently active first. | `--title-contains 'part of the title'`, `--provider PROVIDER`, `--project owner/repo` (a project by address or name, with its worktrees and earlier addresses), `--after 3d` or `--after 2026-11-01`, `--limit N`. `--reference-kind commit --reference-key abc1234` finds an exact identifier; [PR, issue and file examples](search.md#find-chats-by-a-pull-request-issue-commit-or-file). `--exclude-subagents` leaves out chats agents started for their own subtasks. |
@@ -35,7 +35,7 @@ the [dashboard](dashboard.md) with `mash dash` or ask a
 | `mash query --request JSON` | Runs a read-only service query for counts and listings. | `--request '{"target":"messages","filter":{"provider":"codex"},"limit":20}'` is the typed form. `--sql 'SELECT ...'` runs bounded read-only SQL on analytical PostgreSQL views. |
 | `mash export DIRECTORY` | Writes a [portable backup](backup.md#make-a-portable-backup) of your indexed history and retained attachments to a new directory. Keep it private. | |
 | `mash import DIRECTORY` | Restores a backup for a newly configured machine and prepares its search data. | Use a machine with an unused upload queue. See [restore a backup](backup.md#restore-without-replacing-your-current-history). |
-| `mash mcp` | Serves Mash's tools to an agent over stdio. Agents start it themselves; see [connect another MCP client](mcp.md). | `--lean` offers only the eight tools that find and read, for a small model. |
+| `mash mcp` | Serves Ragabond's tools to an agent over stdio. Agents start it themselves; see [connect another MCP client](mcp.md). | `--lean` offers only the eight tools that find and read, for a small model. |
 | `mash uninstall` | Previews removal of managed client services, connections, configuration and delivery state. See [uninstall](uninstall.md). | Use `--yes` to remove what is listed. The service's history stays: in `~/.mash/service/native/data`, or in its Docker or Podman volumes. |
 | `mash usage off` | Stops recording calls in the [usage log](#usage-log). What is recorded stays for its 90 days unless cleared. | `mash usage on` records again. `mash usage clear` deletes every recorded call, and the service's [log of history reads](privacy.md#the-services-log-of-history-reads); it asks first, or pass `--yes`. |
 
@@ -54,7 +54,7 @@ For sharing between machines, see [multi-machine setup](shared-index.md).
 
 ## Usage log
 
-Mash records every command and tool call in `usage.sqlite3`, beside the configuration
+Ragabond records every command and tool call in `usage.sqlite3`, beside the configuration
 (by default `~/.mash/usage.sqlite3`): searches, reads, memory lookups and
 actions, from the terminal, connected agents and the dashboard, with the
 arguments each was given and what it returned. The SQLite file stays on this
@@ -66,8 +66,8 @@ and delivered client diagnostics for each connected machine. Use
 `usage_client_results`.
 
 The log is a plain SQLite file. Query it with any SQLite tool, such as
-`sqlite3` or Python's `sqlite3` module. Mash writes in short transactions in
-WAL mode, so a reader can query while Mash writes. Query the two views below;
+`sqlite3` or Python's `sqlite3` module. Ragabond writes in short transactions in
+WAL mode, so a reader can query while Ragabond writes. Query the two views below;
 their columns keep their names and meaning across upgrades. The tables behind
 them may change.
 
@@ -79,7 +79,7 @@ them may change.
 | `at`, `at_ms` | When it started: ISO 8601 UTC text, and milliseconds since 1970. |
 | `surface` | `cli`, `mcp` or `dashboard`. |
 | `delivery` | `pending` for a queued client observation or `local_only` for a call held locally. |
-| `client`, `client_version` | The MCP client and its version, the agent a command ran under (`claude-code`, `codex`, or `MASH_CLIENT`), or the browser family. Mash's own checks name themselves: `mash-doctor`, and `mash-dashboard` for the Tool explorer. |
+| `client`, `client_version` | The MCP client and its version, the agent a command ran under (`claude-code`, `codex`, or `MASH_CLIENT`), or the browser family. Ragabond's own checks name themselves: `mash-doctor`, and `mash-dashboard` for the Tool explorer. |
 | `tool` | The tool or command (`search`, `list-chats`), or the dashboard route (`/api/search`). |
 | `arguments` | JSON text of the arguments as given, so `json_extract(arguments, '$.query')` works. Agents and the CLI name the query `query`; the dashboard names it `q`. Recognizable credentials are masked. |
 | `outcome` | `ok`, `error`, or `incomplete` (answered, but asked to retry). |
@@ -89,12 +89,12 @@ them may change.
 | `response_bytes` | The size of the answer. |
 | `results_total`, `results_truncated` | How many items `call_results` found, and whether more than the 100 it keeps. Empty for dashboard calls, whose answers the log does not read. |
 | `session` | One MCP connection's calls. |
-| `pid`, `build` | The Mash process and the build that served it. |
+| `pid`, `build` | The Ragabond process and the build that served it. |
 | `project` | The working directory a command ran in. |
 | `node` | This machine's configured service identity, or its host name before a connection is configured. |
 | `platform` | The operating system and processor, such as `linux-x86_64`. |
 | `caller_session` | The calling agent's own ID for its session, for commands and tool calls made by Claude Code or Codex. It is the ID in that agent's history, so it names the chat the call came from. Empty for the dashboard. |
-| `details` | JSON text of what Mash noted while it served the call, described below. Empty for calls recorded before Mash kept it. |
+| `details` | JSON text of what Ragabond noted while it served the call, described below. Empty for calls recorded before Ragabond kept it. |
 
 `details` holds names, counts, scores and timings, never chat text. Read a
 field with `json_extract(details, '$.search.intent')`; one that does not apply
@@ -102,11 +102,11 @@ to a call is absent.
 
 | Field | Holds |
 | --- | --- |
-| `operation`, `core_ms` | The operation that served the call, and the time inside Mash without parsing the request and printing the answer. |
+| `operation`, `core_ms` | The operation that served the call, and the time inside Ragabond without parsing the request and printing the answer. |
 | `index.history_revision`, `index.chats` | Canonical history facts available when the call ran. |
 | `settings` | Resolved inference and retrieval settings reported by that build. |
 | `search.mode` | The service retrieval mode used to answer the query. |
-| `search.intent`, `search.unit`, `search.limit`, `search.offset` | The search as Mash resolved it, with the defaults it filled in. |
+| `search.intent`, `search.unit`, `search.limit`, `search.offset` | The search as Ragabond resolved it, with the defaults it filled in. |
 | `search.fusion`, `search.ranking`, `search.filter_fields` | The ranking settings used, and the names of the filters given. |
 | `search.requested_scope`, `search.completed_sources`, `search.shared_failed` | Machine selection and service outcome recorded by the calling build. |
 | `search.freshness_warnings`, `search.notice`, `search.next_offset` | How many warnings the answer carried, whether it said it may be incomplete, and where the next page starts. |
@@ -128,10 +128,10 @@ references rather than content:
 | `lexical_score`, `semantic_score` | The word and meaning scores, for a search by messages. |
 | `lexical_match` | 1 when the query's words were found in the result. |
 | `matches` | How many excerpts a chat result carried. |
-| `chat_id` | For a message or attachment, the chat it belongs to. Empty for results recorded before Mash kept it. |
+| `chat_id` | For a message or attachment, the chat it belongs to. Empty for results recorded before Ragabond kept it. |
 
 The scores are filled for searches from agents and the terminal, and empty
-for other calls and for results recorded before Mash kept them.
+for other calls and for results recorded before Ragabond kept them.
 
 How often memory surfaced decisions and preferences, by month and tool:
 

@@ -13,7 +13,7 @@ pub(super) const fn search_guidance(editing: bool, semantic: bool) -> Option<&'s
         Some(SEMANTIC_QUERY)
     } else {
         Some(
-            "Search is set to word search (`exact-mention`). For search by meaning, install the models and update your configuration. See https://getmash.io/indexing/#enable-semantic-search",
+            "Search is set to word search (`exact-mention`). For search by meaning, install the models and update your configuration. See https://ragabond.ai/indexing/#enable-semantic-search",
         )
     }
 }
@@ -95,7 +95,7 @@ impl InitResponse {
                 "Search in the terminal with `mash search migration`. Replace `migration` with a word from your chat.\n"
             });
             if self.agents.is_empty() {
-                output.push_str("You can connect an agent later so it can search Mash for you. See https://getmash.io/agents/\n");
+                output.push_str("You can connect an agent later so it can search Mash for you. See https://ragabond.ai/agents/\n");
             }
             if self.config.search == Some("semantic") {
                 let _ = writeln!(output, "{SEMANTIC_QUERY}");

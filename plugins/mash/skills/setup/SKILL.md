@@ -6,7 +6,7 @@ description: Set up Mash on this computer. Use when the person runs /mash:setup 
 # Set up Mash from the plugin
 
 The plugin provides this setup skill even before the Mash CLI is installed.
-Read and follow https://getmash.io/setup.md. This is the maintained guide for
+Read and follow https://ragabond.ai/setup.md. This is the maintained guide for
 platform-specific downloads, the Mash service, and agent connections.
 Explain what setup will change and wait for approval as described there.
 

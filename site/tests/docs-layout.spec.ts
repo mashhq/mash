@@ -13,14 +13,14 @@ test("a docs page shows where it sits, and its table of contents skips the title
   await expect(contents.getByRole("link", { name: "Search and read chats" })).toBeVisible();
 });
 
-test("the quick start draws its callout, Mashy's tip and a prompt that copies", async ({
+test("the quick start draws its callout, Bondito's tip and a prompt that copies", async ({
   page,
   context,
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/quick-start/");
   const guide = page.locator(".sl-markdown-content");
-  await expect(guide.locator(".mash-callout")).toContainText("Already using Mash?");
+  await expect(guide.locator(".mash-callout")).toContainText("Already using Ragabond?");
   await expect(guide.locator(".mash-mashy")).toContainText("filters");
   // Each step after installing shows the dashboard page it describes.
   await expect(guide.locator('img[src^="/screenshots/"]').first()).toBeVisible();
@@ -37,7 +37,7 @@ test("the quick start draws its callout, Mashy's tip and a prompt that copies", 
   await copy.click();
   await expect(copy).toHaveText("Copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    "Read https://getmash.io/setup.md and set up Mash on this machine. Review the choices with me first.",
+    "Read https://ragabond.ai/setup.md and set up Ragabond on this machine. Review the choices with me first.",
   );
 });
 
@@ -236,7 +236,7 @@ const sidebarIndex = (sidebar: import("@playwright/test").Locator) =>
     await expect(menu.locator(".mash-menu-top a.mash-nav")).toHaveCount(3);
     await expect(menu.locator('.mash-menu-top a[href="/demo/"]')).toBeInViewport();
     await expect(
-      menu.locator('.mash-menu-top a[href="https://github.com/mashhq/mash"]'),
+      menu.locator('.mash-menu-top a[href="https://github.com/ragabondhq/ragabond"]'),
     ).toBeInViewport();
     await expect(menu.locator("starlight-theme-select")).toHaveCount(0);
     const box = await pane.boundingBox();

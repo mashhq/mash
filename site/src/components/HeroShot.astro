@@ -1,5 +1,5 @@
 ---
-// The product's picture, straight under the hero: the map Mash Insights
+// The product's picture, straight under the hero: the map Ragabond Insights
 // draws of chats that belong together, each a point in its group's colour,
 // in a plain window that fades into the page so the agents row and the
 // prompts follow on. It shows one visualization and none of the dashboard
@@ -12,8 +12,8 @@ import ClusterMap from "./ClusterMap.astro";
 
 <div class="shot">
   <div class="shot-window" role="img"
-    aria-label={`A map from Mash Insights of ${mapped} chats grouped by what they were about: ${clusters.map(({ name, chats }) => `${name.replace(" · ", " and ")} with ${chats}`).join(", ")}, and a few that fit no group.`}>
-    <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Mash · Insights</span></div>
+    aria-label={`A map from Ragabond Insights of ${mapped} chats grouped by what they were about: ${clusters.map(({ name, chats }) => `${name.replace(" · ", " and ")} with ${chats}`).join(", ")}, and a few that fit no group.`}>
+    <div class="shot-bar" aria-hidden="true"><u></u><u></u><u></u><span>Ragabond · Insights</span></div>
     <div class="shot-page" aria-hidden="true">
       <p class="shot-title"><b>Chats that belong together</b><span>{mapped} chats · {clusters.length} groups</span></p>
       <ClusterMap aspect={2.5} id="hero-map" />

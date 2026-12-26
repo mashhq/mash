@@ -1,8 +1,8 @@
 ---
 // The first band under the agents row: the plugin from the reader's side.
-// Most people meet Mash through their agents rather than one of its windows,
+// Most people meet Ragabond through their agents rather than one of its windows,
 // so this comes before the surface showcase. Four cards tell one made-up
-// story: a choice made with Codex, Mash remembering it, and Claude Code
+// story: a choice made with Codex, Ragabond remembering it, and Claude Code
 // answering from it later. They show what the reader sees, never how the
 // plugin finds it. Each card is one quiet picture, the chat drawn dim on the
 // card itself with only the line that matters in full ink, over a short
@@ -12,7 +12,7 @@ import CardRail from "./CardRail.astro";
 
 const steps = [
   { name: "You chat with Codex", says: "You talk a choice through." },
-  { name: "Mash remembers", says: "The choice, and the chat it came from." },
+  { name: "Ragabond remembers", says: "The choice, and the chat it came from." },
   { name: "Later, you ask Claude", says: "A different agent, days later." },
   { name: "Claude already knows", says: "It answers from your Codex chat." },
 ];
@@ -23,11 +23,11 @@ const steps = [
     <div class="head">
       <h2 id="welcome-plugin-title">Start in one agent. <span class="quiet">Finish in another.</span></h2>
       <p class="blurb">
-        Most days you won’t open Mash at all. With the plugin installed, your agents remember each
+        Most days you won’t open Ragabond at all. With the plugin installed, your agents remember each
         other’s chats, so the next one already knows what you decided with the last.
       </p>
     </div>
-    <CardRail label="Codex, then Claude Code, with Mash in between, step by step" href="/plugin/" more="How the plugin works">
+    <CardRail label="Codex, then Claude Code, with Ragabond in between, step by step" href="/plugin/" more="How the plugin works">
       {steps.map(({ name, says }, index) => (
         <li class="flow-card" data-flow-card data-lit>
           <span class="flow-picture" aria-hidden="true">
@@ -42,7 +42,7 @@ const steps = [
             {index === 1 && (
               <span class="chat">
                 <span class="kept" data-in>
-                  <span class="who"><img src="/mash-mark.svg" alt="" width="20" height="20" /><b>Mash remembers</b></span>
+                  <span class="who"><img src="/mash-mark.svg" alt="" width="20" height="20" /><b>Ragabond remembers</b></span>
                   <span class="kept-says">The sync server uses Postgres, because several machines write at once.</span>
                   <span class="from"><AgentTile agent="codex" />From your chat with Codex · Tuesday</span>
                 </span>
@@ -52,7 +52,7 @@ const steps = [
               <span class="chat">
                 <span class="who" data-in><AgentTile agent="claude-code" /><b>Claude Code</b><small>Friday</small></span>
                 <span class="said you key" data-in>Which database did we pick for the sync server, and why?</span>
-                <span class="finding" data-in><img src="/mash-mark.svg" alt="" width="16" height="16" />Looking it up in Mash</span>
+                <span class="finding" data-in><img src="/mash-mark.svg" alt="" width="16" height="16" />Looking it up in Ragabond</span>
               </span>
             )}
             {index === 3 && (
@@ -182,7 +182,7 @@ const steps = [
     color: var(--text-strong);
   }
 
-  /* What Mash keeps: the decision, and the chat it came from. The one framed
+  /* What Ragabond keeps: the decision, and the chat it came from. The one framed
      thing in the four cards. */
   .kept {
     display: flex;
@@ -232,7 +232,7 @@ const steps = [
   .flow-card.seen [data-in]:nth-child(4) {
     transition-delay: 0.9s;
   }
-  /* The agent turns to Mash before it answers. */
+  /* The agent turns to Ragabond before it answers. */
   .finding {
     display: inline-flex;
     align-items: center;

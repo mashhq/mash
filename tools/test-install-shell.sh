@@ -160,7 +160,7 @@ TEST_INSTALL_QDRANT_FAIL=1 script -eqc 'sh "$TEST_INSTALL_SCRIPT" --setup' /dev/
 diff -u <(printf 'services start\n') "$TEST_INSTALL_STEPS"
 grep -q 'search service failure fixture' "$scratch/output"
 grep -Fq 'Mash is installed.' "$scratch/output"
-grep -Fq 'https://getmash.io/installation/#start-the-mash-service' "$scratch/output"
+grep -Fq 'https://ragabond.ai/installation/#start-the-ragabond-service' "$scratch/output"
 tr -d '\r' <"$scratch/output" | grep -Fxq "  $expected init"
 unset TEST_INSTALL_BEFORE_ONE_COMMAND
 

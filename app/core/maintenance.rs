@@ -90,7 +90,7 @@ fn model_install_guidance(configuration: &ResolvedConfig) -> (Option<crate::Acti
     if configuration.loaded {
         (
             None,
-            "Query models are installed on this machine. Semantic search also requires models and `representations = \"lexical-and-dense\"` in `[views.build]` on your Mash service. Once the service is ready, pass `--intent related-discussion` to search by meaning. See https://getmash.io/indexing/#enable-semantic-search",
+            "Query models are installed on this machine. Semantic search also requires models and `representations = \"lexical-and-dense\"` in `[views.build]` on your Mash service. Once the service is ready, pass `--intent related-discussion` to search by meaning. See https://ragabond.ai/indexing/#enable-semantic-search",
         )
     } else {
         (

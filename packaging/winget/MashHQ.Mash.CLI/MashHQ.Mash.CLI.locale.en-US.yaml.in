@@ -7,7 +7,7 @@ Publisher: MashHQ
 PublisherUrl: https://github.com/mashhq
 PublisherSupportUrl: https://github.com/mashhq/mash/issues
 PackageName: Mash CLI
-PackageUrl: https://getmash.io/
+PackageUrl: https://ragabond.ai/
 License: MIT OR Apache-2.0
 LicenseUrl: https://github.com/mashhq/mash/blob/v@VERSION@/LICENSE-MIT
 ShortDescription: Search past coding-agent chats from your terminal, browser, or agents

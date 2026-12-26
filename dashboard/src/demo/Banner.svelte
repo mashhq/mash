@@ -12,7 +12,7 @@ import { localMachine } from "./history";
     {:else}
       <a href={recordHref("record-sign-in-tokens", localMachine)}>See a decision</a>
     {/if}
-    <a href="https://getmash.io/quick-start/">Install Ragabond</a>
+    <a href="https://ragabond.ai/quick-start/">Install Ragabond</a>
   </nav>
 </aside>
 
