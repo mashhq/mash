@@ -159,24 +159,31 @@ test crate='mash-app' *nextest_args:
 [group('test')]
 test-connector-claude-code: (_connector-tests "test(claude)")
 
+# The Codex rollout connector's tests
 [group('test')]
 test-connector-codex: (_connector-tests "test(codex) and not test(codex_store)")
 
+# The Codex paginated-store connector's tests
 [group('test')]
 test-connector-codex-store: (_connector-tests "test(codex_store)")
 
+# The Copilot connectors' tests
 [group('test')]
 test-connector-copilot: (_connector-tests "test(copilot)")
 
+# The Cursor and GROK connector family's tests
 [group('test')]
 test-connector-cursor-grok: (_connector-tests "test(cursor)")
 
+# The Antigravity connector's tests
 [group('test')]
 test-connector-antigravity: (_connector-tests "test(antigravity)")
 
+# The OpenCode connector's tests
 [group('test')]
 test-connector-opencode: (_connector-tests "test(opencode)")
 
+# The legacy inbox connector's tests
 [group('test')]
 test-connector-legacy-inbox: (_connector-tests "test(inbox)")
 
@@ -418,27 +425,35 @@ connector-sdk-check:
 [group('test')]
 parity-claude: (_parity "claude")
 
+# Tier A parity for the Codex rollout connector
 [group('test')]
 parity-codex-rollouts: (_parity "codex-rollouts")
 
+# Tier A parity for the Codex paginated-store connector
 [group('test')]
 parity-codex-store: (_parity "codex-store")
 
+# Tier A parity for the Copilot CLI connector
 [group('test')]
 parity-copilot-cli: (_parity "copilot-cli")
 
+# Tier A parity for the Copilot Chat connector
 [group('test')]
 parity-copilot-chat: (_parity "copilot-chat")
 
+# Tier A parity for the OpenCode connector
 [group('test')]
 parity-opencode: (_parity "opencode")
 
+# Tier A parity for the Antigravity connector
 [group('test')]
 parity-antigravity: (_parity "antigravity")
 
+# Tier A parity for the GROK family's Cursor-era layouts
 [group('test')]
 parity-grok: (_parity "grok")
 
+# Tier A parity for the GROK Build store layout
 [group('test')]
 parity-grok-build: (_parity "grok-build")
 
