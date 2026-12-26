@@ -347,9 +347,7 @@ test("visitors can inspect the installer and read about privacy before setup", a
   );
   await page.getByRole("link", { name: "See what uninstall removes", exact: true }).last().click();
   await expect(page).toHaveURL(/\/uninstall\/$/);
-  await expect(
-    page.getByRole("heading", { name: "Uninstall Mash", exact: true }),
-  ).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Uninstall Mash", exact: true })).toBeInViewport();
   await expect(page.getByRole("link", { name: "Preserve your service connection" })).toBeVisible();
   await expect(page.locator(".sl-markdown-content")).toContainText(
     "The history the Mash service retains is never removed by",
