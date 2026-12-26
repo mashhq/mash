@@ -367,4 +367,3 @@ def test_a_subscribed_connector_pushes_changed_for_an_edited_file(tmp_path):
         if process.poll() is None:
             process.kill()
             process.wait()
-
