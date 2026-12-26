@@ -47,7 +47,7 @@ If the missing chat was last updated before the start of your history range, use
 [Add older history](indexing.md#add-older-history) to include saved conversations
 outside that range. The default on a new setup is 90 days.
 
-If one agent’s chats never appear, [check which histories Ragabond reads](dashboard-settings.md#choose-which-histories-mash-reads).
+If one agent’s chats never appear, [check which histories Ragabond reads](dashboard-settings.md#choose-which-histories-ragabond-reads).
 Run `mash status --installation` to
 check which history locations Ragabond found. See [supported histories and how
 to select them](supported-agents.md#if-a-chat-is-missing) for custom locations

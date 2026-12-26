@@ -2,7 +2,7 @@
 
 | What you see | Where to start |
 | --- | --- |
-| The terminal cannot find `mash`, or PowerShell says the term is unrecognized | [Find the installed command](#ragabond-command-not-found) |
+| The terminal cannot find `mash`, or PowerShell says the term is unrecognized | [Find the installed command](#mash-command-not-found) |
 | Setup says it could not reach the search service | [Check the Ragabond service](#qdrant-connection-failed) |
 | The dashboard address does not open | [Check dashboard startup](#the-dashboard-doesnt-open) |
 | Ragabond found no history, or nothing is indexed yet | [Check history setup](#nothing-is-indexed-yet) |
@@ -216,7 +216,7 @@ Use the service's private connection to Qdrant.
 ## Nothing is indexed yet
 
 Run setup. On a computer with no service configured it starts the
-[Ragabond service](installation.md#start-the-mash-service) here first; to use one
+[Ragabond service](installation.md#start-the-ragabond-service) here first; to use one
 running elsewhere, configure this machine's connection before you do.
 
 ```sh

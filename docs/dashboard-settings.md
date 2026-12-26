@@ -77,7 +77,7 @@ agent session after adding or removing its Ragabond connection.
   [Insights' home time zone](configuration.md#insights-home-time-zone).
 - Under **assistant**, you can switch **Bondito** on or off and choose a model if
   you’ve already set it up. The next question uses the saved choices.
-  [Set up Bondito](bondito.md#set-up-mashy) or [see what it sends](bondito.md#what-mashy-sends).
+  [Set up Bondito](bondito.md#set-up-bondito) or [see what it sends](bondito.md#what-bondito-sends).
 - **Annotate chats**, under Bondito, lets the Ragabond service on this computer
   [annotate chats](insights.md#annotate-chats) with Bondito's model service when
   you start a run. The service takes the change up when it starts again: run

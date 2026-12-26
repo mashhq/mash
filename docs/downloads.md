@@ -112,7 +112,7 @@ the folder containing the client binary.
 Leave the terminal open and visit the address it prints, usually
 [http://127.0.0.1:8790](http://127.0.0.1:8790). Review which chats Ragabond can
 read and how far back to look. Leave agent connections off to search on your
-own, then choose **Set up and index**. [Follow the browser setup steps](dashboard.md#set-up-mash-from-the-dashboard)
+own, then choose **Set up and index**. [Follow the browser setup steps](dashboard.md#set-up-ragabond-from-the-dashboard)
 
 ## Inspect the installer
 

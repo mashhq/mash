@@ -272,14 +272,14 @@ describe("documentation translation drafts", () => {
     // French guides that have these sections; nothing else is translated.
     const localeGuides = new Map([
       ["installation.md", new Set(["#what-setup-changes"])],
-      ["dashboard.md", new Set(["#set-up-mash-from-the-dashboard", "#find-and-read-a-chat"])],
+      ["dashboard.md", new Set(["#set-up-ragabond-from-the-dashboard", "#find-and-read-a-chat"])],
       ["agents.md", new Set(["#connect-claude-code-codex-or-copilot"])],
       ["quick-start.md", new Set(["#quick-start", "#try-it"])],
     ]);
     const draft = prepareTranslation(quickStart, "docs/fr/quick-start.md", localeGuides);
     const output = draft.render({ translations: draft.passages });
     expect(output).toContain("(installation.md#what-setup-changes)");
-    expect(output).toContain("(dashboard.md#set-up-mash-from-the-dashboard)");
+    expect(output).toContain("(dashboard.md#set-up-ragabond-from-the-dashboard)");
     expect(output).toContain("(dashboard.md#find-and-read-a-chat)");
     expect(output).toContain("(agents.md#connect-claude-code-codex-or-copilot)");
     expect(output).toContain("(installation.md)");
@@ -317,7 +317,7 @@ describe("documentation translation drafts", () => {
     };
     const guides = new Map([
       ["installation.md", new Set(["#connect-your-histories"])],
-      ["dashboard.md", new Set(["#set-up-mash-from-the-dashboard"])],
+      ["dashboard.md", new Set(["#set-up-ragabond-from-the-dashboard"])],
       ["quick-start.md", new Set(["#quick-start"])],
     ]);
     const draft = prepareTranslation(sourceWithLinks, "docs/ja/agents.md", guides);
