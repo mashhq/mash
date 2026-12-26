@@ -227,20 +227,31 @@ test("real API shapes, explicit search, source identity, safe content and stable
   await page.clock.install();
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: /Real fixture chat/ })).toHaveCount(2);
+  await expect(main.getByRole("button", { name: /Real fixture chat/ })).toHaveCount(2);
   title = "Refreshed catalogue";
   await page.clock.runFor(31_000);
-  await expect(page.getByRole("link", { name: /Refreshed catalogue/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Refreshed catalogue/ })).toHaveCount(0);
   expect(catalogueRequests).toBe(1);
+  // Search lives in the palette now: the rail's Search button opens it.
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await searchBox(page).fill("needle");
   expect(searchRequests).toBe(0);
   await searchBox(page).press("Enter");
-  await expect(page.getByText("matching snippet")).toBeVisible();
+  // The redesign shows the matched message in the preview pane beside the
+  // results, not as a snippet under the result title.
+  await expect(
+    page.getByRole("complementary", { name: "Preview" }).getByText("Initial", { exact: false }),
+  ).toBeVisible();
   expect(searchRequests).toBe(1);
-  await searchBox(page).fill("unsubmitted draft");
+  // The palette keeps its own box in the document; the page box is the one in main.
+  await page.getByRole("main").getByRole("textbox", { name: "Search your history" }).fill("unsubmitted draft");
   await page.clock.runFor(31_000);
   expect(searchRequests).toBe(1);
-  await expect(page.getByText("matching snippet")).toBeVisible();
+  // The redesign shows the matched message in the preview pane beside the
+  // results, not as a snippet under the result title.
+  await expect(
+    page.getByRole("complementary", { name: "Preview" }).getByText("Initial", { exact: false }),
+  ).toBeVisible();
   await main.getByRole("link", { name: /Real fixture chat/ }).click();
   const reply = page.locator("#message-match-id");
   await expect(reply.getByText("Initial", { exact: false })).toBeVisible();
@@ -280,10 +291,10 @@ test("the reader can ask for new chats without reloading the document", async ({
   );
   await page.goto("/");
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: /Real fixture chat/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Real fixture chat/ })).toBeVisible();
   title = "Refreshed catalogue";
   await page.locator("#rail").getByRole("button", { name: "Check for updates" }).click();
-  await expect(main.getByRole("link", { name: /Refreshed catalogue/ })).toBeVisible();
+  await expect(main.getByRole("button", { name: /Refreshed catalogue/ })).toBeVisible();
   expect(documents()).toBe(1);
 });
 
@@ -350,7 +361,7 @@ test("chat navigation retains the sidebar and refresh requires an explicit reque
   await expect(sidebar).toHaveAttribute("data-retained", "yes");
 });
 
-test("switching a scrolled chat keeps the top bar and sidebar stationary", async ({ page }) => {
+test("switching a scrolled chat keeps the rail and sidebar stationary", async ({ page }) => {
   const documents = documentLoads(page);
   let release: (() => void) | undefined;
   const ready = new Promise<void>((resolve) => {
@@ -396,7 +407,8 @@ test("switching a scrolled chat keeps the top bar and sidebar stationary", async
       box && Object.fromEntries(Object.entries(box).map(([key, value]) => [key, Math.round(value)]))
     );
   };
-  const header = searchBox(page);
+  // The rail element stretches with the page; its stack is the sticky part.
+  const header = page.locator("#rail .rail-stack");
   const mainNav = page.getByRole("navigation", { name: "Main" });
   const sidebar = page.getByRole("navigation", { name: "Prompts and sessions" });
   // The sidebar lists the project's six newest sessions.

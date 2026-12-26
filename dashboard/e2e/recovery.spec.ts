@@ -43,7 +43,7 @@ test("opening chats while offline settles and retries without a document reload"
   await expect(page.getByText("No indexed chats yet.", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Update your chat history" })).toHaveAttribute(
     "href",
-    "https://getmash.io/synchronization/#refresh-now",
+    "https://ragabond.ai/synchronization/#refresh-now",
   );
   expect(documents()).toBe(1);
 });
@@ -67,7 +67,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
     if (width < 800)
-      await expect(page.getByRole("button", { name: "Open navigation" })).toBeVisible();
+      // The rail is always shown now, even on a phone: no drawer to open.
+      await expect(rail(page)).toBeVisible();
     else await expect(rail(page).getByRole("link", { name: "Memory", exact: true })).toBeVisible();
     expect(await fitsViewport(page)).toBe(true);
     await page.screenshot({
