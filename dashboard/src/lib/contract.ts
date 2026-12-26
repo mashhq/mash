@@ -3633,6 +3633,20 @@ export interface components {
              * @default 0
              */
             focus_excluded_units: number;
+            /**
+             * Format: uint64
+             * @description Selected memories whose evidence names a chat that was also
+             *     selected: the overlap the both-inputs rule reports instead of
+             *     silently deduplicating.
+             * @default 0
+             */
+            memory_evidence_overlap_units: number;
+            /**
+             * Format: uint64
+             * @description Of the analysed units, how many are saved memories rather than chats.
+             * @default 0
+             */
+            memory_units: number;
             sampled: boolean;
             /** Format: uint64 */
             sampled_out_units: number;
@@ -4845,6 +4859,17 @@ export interface components {
             /** @constant */
             state: "failed";
         };
+        /**
+         * @description Which documents an analysis reads. Chats are the historical default.
+         *     A saved memory is a whole-document unit of its own (see
+         *     `Options::inputs`): one memory, one unit, weighted exactly like a chat
+         *     unit. A memory and a chat it cites as evidence are independent
+         *     documents — selecting both counts both, and the coverage reports how
+         *     many selected memories cite a selected chat rather than hiding the
+         *     overlap.
+         * @enum {string}
+         */
+        Inputs: "chats" | "memories" | "both";
         InsightsInterpretEvidence: {
             chat_id: string;
             message_id: string;
@@ -5362,6 +5387,14 @@ export interface components {
             embeddings: components["schemas"]["Embeddings2"];
             /** @default auto */
             group_count: components["schemas"]["GroupCount"];
+            /**
+             * @description Which documents are read: chats, saved memories, or both. Memories
+             *     are whole-document units under either `unit` setting, and their text
+             *     is the memory body as authored — the dialogue cleaning controls do
+             *     not apply to them.
+             *     The default stays off the wire so legacy requests round-trip exactly.
+             */
+            inputs?: components["schemas"]["Inputs"];
             /**
              * @default {
              *       "max_response_bytes": 1000000,
@@ -8318,6 +8351,12 @@ export interface components {
         Unit2: "chat" | "turn";
         UnitRef: {
             chat_id: string;
+            /**
+             * @description Set when the unit is a saved memory rather than a chat: the memory's
+             *     id. `chat_id` then holds the memory's id as well, so identity joins
+             *     keep working; `memory_id` is the label that says what the unit is.
+             */
+            memory_id?: string | null;
             source_id: string;
             turn_id?: string | null;
         };

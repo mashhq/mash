@@ -230,3 +230,130 @@ fn insights_prepare_notice_boundaries_fences_and_incomplete_blocks_survive() {
         );
     }
 }
+
+fn memory_case() -> (Dataset, Options) {
+    let mut cases = cases();
+    let base = cases.remove(0);
+    let mut data = base.dataset;
+    let memory = |source: &str, id: &str, kind, body: &str| mash_protocol::analytics::Memory {
+        source_id: source.to_owned(),
+        id: id.to_owned(),
+        kind,
+        scope: "project".to_owned(),
+        revision: 1,
+        body: body.to_owned(),
+        recorded_at: 1_735_862_400_000,
+    };
+    data.memories = vec![
+        memory(
+            "laptop",
+            "mem-a",
+            mash_storage::records::Kind::Note,
+            "Postgres tuning notes\nDetails follow",
+        ),
+        memory(
+            "laptop",
+            "mem-b",
+            mash_storage::records::Kind::Preference,
+            "Prefer mechanical keyboards",
+        ),
+        memory(
+            "server",
+            "mem-c",
+            mash_storage::records::Kind::Decision,
+            "Server side decision",
+        ),
+        memory(
+            "laptop",
+            "mem-blank",
+            mash_storage::records::Kind::Note,
+            "  \n ",
+        ),
+    ];
+    data.evidence = vec![mash_protocol::analytics::Evidence {
+        source_id: "laptop".to_owned(),
+        record_id: "mem-a".to_owned(),
+        revision: 1,
+        chat_id: "chat".to_owned(),
+        message_id: "m0".to_owned(),
+        quote: "Design the search index".to_owned(),
+    }];
+    (data, base.options)
+}
+
+#[test]
+fn prepare_ignores_memories_under_the_default_chat_inputs() {
+    let (data, options) = memory_case();
+    let cancelled = AtomicBool::new(false);
+    let prepared = prepare(&data, &options, &work(&cancelled)).unwrap();
+    assert!(
+        prepared
+            .units
+            .iter()
+            .all(|unit| unit.reference.memory_id.is_none())
+    );
+    assert_eq!(prepared.coverage.memory_units, 0);
+    assert_eq!(prepared.coverage.memory_evidence_overlap_units, 0);
+}
+
+#[test]
+fn prepare_reads_memories_as_labelled_units() {
+    let (data, mut options) = memory_case();
+    options.inputs = mash_protocol::insights::analysis::Inputs::Memories;
+    let cancelled = AtomicBool::new(false);
+    let prepared = prepare(&data, &options, &work(&cancelled)).unwrap();
+    assert_eq!(prepared.units.len(), 3, "the blank memory is not a unit");
+    assert!(
+        prepared
+            .units
+            .iter()
+            .all(|unit| unit.reference.memory_id.is_some())
+    );
+    let titles: Vec<_> = prepared
+        .units
+        .iter()
+        .map(|unit| unit.title.as_str())
+        .collect();
+    assert!(titles.contains(&"Postgres tuning notes"), "{titles:?}");
+    assert_eq!(prepared.coverage.memory_units, 3);
+    assert_eq!(
+        prepared.coverage.memory_evidence_overlap_units, 0,
+        "no chats were selected, so nothing overlaps"
+    );
+}
+
+#[test]
+fn prepare_both_inputs_count_the_evidence_overlap_instead_of_deduplicating() {
+    let (data, mut options) = memory_case();
+    options.inputs = mash_protocol::insights::analysis::Inputs::Both;
+    let cancelled = AtomicBool::new(false);
+    let prepared = prepare(&data, &options, &work(&cancelled)).unwrap();
+    let chats = prepared
+        .units
+        .iter()
+        .filter(|unit| unit.reference.memory_id.is_none())
+        .count();
+    assert_eq!(chats, 2, "both golden chats stay units");
+    assert_eq!(prepared.coverage.memory_units, 3);
+    assert_eq!(prepared.units.len(), chats + 3);
+    assert_eq!(
+        prepared.coverage.memory_evidence_overlap_units, 1,
+        "mem-a cites the laptop chat, which was also selected"
+    );
+}
+
+#[test]
+fn prepare_memory_inputs_respect_the_source_selection() {
+    let (data, mut options) = memory_case();
+    options.inputs = mash_protocol::insights::analysis::Inputs::Memories;
+    options.selection.sources = Some(vec!["laptop".to_owned()]);
+    let cancelled = AtomicBool::new(false);
+    let prepared = prepare(&data, &options, &work(&cancelled)).unwrap();
+    assert_eq!(prepared.units.len(), 2);
+    assert!(
+        prepared
+            .units
+            .iter()
+            .all(|unit| unit.reference.source_id == "laptop")
+    );
+}

@@ -1,7 +1,7 @@
 //! Stable identities, calendar support, seeded sampling, and coverage.
 use super::{Failure, Key, Message, Prepared, Result, Work, ack, select::Corpus};
 use mash_protocol::{
-    analytics::{Chat, Dataset},
+    analytics::{Chat, Dataset, Memory},
     insights::analysis::{Coverage, Guidance, Options, PreparationChanges, PreparedUnit, UnitRef},
 };
 use serde::Serialize;
@@ -95,6 +95,36 @@ pub(super) fn unit(
             .map(|row| row.row.id.clone()),
         project: chat.project.clone(),
         context_refs,
+    })
+}
+
+/// A saved memory as a unit: the body as authored, stamped with the day it
+/// was recorded. Memories bypass the dialogue cleaning and acknowledgement
+/// stages — they are curated text, not conversation.
+fn memory_unit(memory: &Memory, options: &Options) -> Result<PreparedUnit> {
+    let reference = UnitRef {
+        source_id: memory.source_id.clone(),
+        chat_id: memory.id.clone(),
+        turn_id: None,
+        memory_id: Some(memory.id.clone()),
+    };
+    let fingerprint = fingerprint(&Payload::Plain((&reference, &memory.body)))?;
+    let title = memory
+        .body
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.chars().take(80).collect::<String>())
+        .unwrap_or_else(|| "Saved memory".to_owned());
+    Ok(PreparedUnit {
+        reference,
+        title,
+        content: memory.body.clone(),
+        fingerprint,
+        timestamps: vec![day(memory.recorded_at, options)?],
+        first_message_id: None,
+        project: None,
+        context_refs: Vec::new(),
     })
 }
 
@@ -199,6 +229,28 @@ pub(super) fn finish<'a>(
             work,
         )?);
     }
+    let chat_units = units.len();
+    let mut memory_units = 0_u64;
+    for memory in &selected.memories {
+        work.check()?;
+        total_bytes = total_bytes
+            .checked_add(memory.body.len())
+            .ok_or(super::Error::Budget)?;
+        if total_bytes > options.limits.max_text_bytes as usize {
+            return Err(Failure::AnalysisBudget(format!(
+                "Selected text exceeds {} bytes; narrow or sample.",
+                options.limits.max_text_bytes
+            )));
+        }
+        units.push(memory_unit(memory, options)?);
+        memory_units += 1;
+    }
+    if units.len() > options.limits.max_units as usize {
+        return Err(Failure::AnalysisBudget(format!(
+            "Selection has {} units; narrow it or explicitly choose sample_size.",
+            units.len()
+        )));
+    }
     let mut sorted_excluded: Vec<_> = excluded
         .drain(..)
         .map(|unit| Ok((encoded(&unit.reference)?, unit)))
@@ -208,19 +260,21 @@ pub(super) fn finish<'a>(
         selected_units: selected.selected_units,
         empty_units,
         eligible_units: eligible.len() as u64,
-        sampled_out_units: (eligible.len() - units.len()) as u64,
+        sampled_out_units: (eligible.len() - chat_units) as u64,
         attempted_units: units.len() as u64,
         unusable_units: 0,
         analysed_units: 0,
         unknown_time_messages: selected.unknown_time_messages,
         selected_messages: selected.selected_messages,
         text_bytes: total_bytes as u64,
-        sampled: units.len() < eligible.len(),
+        sampled: chat_units < eligible.len(),
         subagent_excluded_units: selected.subagent_excluded_units,
         cleaned_empty_units,
         focus_excluded_units: 0,
         unclassified_units: 0,
         acknowledgement_excluded_units: sorted_excluded.len() as u64,
+        memory_units,
+        memory_evidence_overlap_units: selected.memory_evidence_overlap_units,
     };
     Ok(Prepared {
         source_revision: data.source_revision.clone(),

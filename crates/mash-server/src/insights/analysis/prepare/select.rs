@@ -1,7 +1,7 @@
 //! Select references and projected dialogue without reading any canonical store.
 use super::{Failure, Key, Message, Result, Work, python};
 use mash_protocol::{
-    analytics::{Chat, Dataset},
+    analytics::{Chat, Dataset, Memory},
     insights::analysis::{Options, Text, Unit},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +15,10 @@ pub(super) struct Corpus<'a> {
     pub(super) subagent_excluded_units: u64,
     pub(super) unknown_time_messages: u64,
     pub(super) selected_messages: u64,
+    /// Saved memories selected as units of their own, in (source, id) order.
+    pub(super) memories: Vec<&'a Memory>,
+    /// Selected memories whose evidence names a chat that was also selected.
+    pub(super) memory_evidence_overlap_units: u64,
 }
 
 #[expect(
@@ -159,6 +163,9 @@ pub(super) fn select<'a>(
     work: &Work<'_>,
 ) -> Result<Corpus<'a>> {
     let (chats, mut messages) = identities(data, options, work)?;
+    if !options.inputs.includes_chats() {
+        messages.clear();
+    }
     let scope = &options.selection;
     let start = bound(scope.start.as_deref())?;
     let end = bound(scope.end.as_deref())?;
@@ -211,6 +218,39 @@ pub(super) fn select<'a>(
     }
     let subagent_excluded_units = selected_units - messages.len() as u64;
     let selected_messages = messages.values().map(|rows| rows.len() as u64).sum();
+    let mut memories: Vec<&Memory> = Vec::new();
+    let mut memory_evidence_overlap_units = 0;
+    if options.inputs.includes_memories() {
+        let selected_chats: BTreeSet<_> = messages.keys().map(|key| (key.0, key.1)).collect();
+        for memory in &data.memories {
+            work.check()?;
+            if scope
+                .sources
+                .as_ref()
+                .is_none_or(|values| values.contains(&memory.source_id))
+                && !(dated
+                    && (start.is_some_and(|start| (memory.recorded_at as f64) < start)
+                        || end.is_some_and(|end| memory.recorded_at as f64 >= end)))
+                && !python::blank(&memory.body)
+            {
+                memories.push(memory);
+            }
+        }
+        memories.sort_by(|left, right| {
+            (left.source_id.as_str(), left.id.as_str())
+                .cmp(&(right.source_id.as_str(), right.id.as_str()))
+        });
+        for memory in &memories {
+            work.check()?;
+            if data.evidence.iter().any(|row| {
+                row.source_id == memory.source_id
+                    && row.record_id == memory.id
+                    && selected_chats.contains(&(row.source_id.as_str(), row.chat_id.as_str()))
+            }) {
+                memory_evidence_overlap_units += 1;
+            }
+        }
+    }
     Ok(Corpus {
         chats,
         messages,
@@ -218,6 +258,8 @@ pub(super) fn select<'a>(
         subagent_excluded_units,
         unknown_time_messages,
         selected_messages,
+        memories,
+        memory_evidence_overlap_units,
     })
 }
 

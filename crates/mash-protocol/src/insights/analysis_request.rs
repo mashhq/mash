@@ -25,6 +25,11 @@ pub struct UnitRef {
     pub source_id: String,
     pub chat_id: String,
     pub turn_id: Option<String>,
+    /// Set when the unit is a saved memory rather than a chat: the memory's
+    /// id. `chat_id` then holds the memory's id as well, so identity joins
+    /// keep working; `memory_id` is the label that says what the unit is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
@@ -89,6 +94,39 @@ pub enum Text {
     Dialogue,
 }
 
+/// Which documents an analysis reads. Chats are the historical default.
+/// A saved memory is a whole-document unit of its own (see
+/// `Options::inputs`): one memory, one unit, weighted exactly like a chat
+/// unit. A memory and a chat it cites as evidence are independent
+/// documents — selecting both counts both, and the coverage reports how
+/// many selected memories cite a selected chat rather than hiding the
+/// overlap.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Inputs {
+    #[default]
+    Chats,
+    Memories,
+    Both,
+}
+
+impl Inputs {
+    /// Whether this is the default (chats only).
+    pub fn is_default(&self) -> bool {
+        matches!(self, Self::Chats)
+    }
+
+    /// Whether chat units are read.
+    pub fn includes_chats(self) -> bool {
+        matches!(self, Self::Chats | Self::Both)
+    }
+
+    /// Whether saved-memory units are read.
+    pub fn includes_memories(self) -> bool {
+        matches!(self, Self::Memories | Self::Both)
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Limits {
@@ -146,6 +184,13 @@ pub struct Options {
     pub unit: Unit,
     #[serde(default)]
     pub text: Text,
+    /// Which documents are read: chats, saved memories, or both. Memories
+    /// are whole-document units under either `unit` setting, and their text
+    /// is the memory body as authored — the dialogue cleaning controls do
+    /// not apply to them.
+    /// The default stays off the wire so legacy requests round-trip exactly.
+    #[serde(default, skip_serializing_if = "Inputs::is_default")]
+    pub inputs: Inputs,
     #[serde(default)]
     pub selection: Selection,
     pub sample_size: Option<u32>,
@@ -188,6 +233,7 @@ impl Options {
             action: Action::Reflection,
             unit: Unit::default(),
             text: Text::default(),
+            inputs: Inputs::default(),
             selection: Selection::default(),
             sample_size: None,
             seed: 0,

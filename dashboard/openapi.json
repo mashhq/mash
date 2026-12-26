@@ -6877,6 +6877,20 @@
             "minimum": 0,
             "type": "integer"
           },
+          "memory_evidence_overlap_units": {
+            "default": 0,
+            "description": "Selected memories whose evidence names a chat that was also\nselected: the overlap the both-inputs rule reports instead of\nsilently deduplicating.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memory_units": {
+            "default": 0,
+            "description": "Of the analysed units, how many are saved memories rather than chats.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "sampled": {
             "type": "boolean"
           },
@@ -10509,6 +10523,15 @@
           }
         ]
       },
+      "Inputs": {
+        "description": "Which documents an analysis reads. Chats are the historical default.\nA saved memory is a whole-document unit of its own (see\n`Options::inputs`): one memory, one unit, weighted exactly like a chat\nunit. A memory and a chat it cites as evidence are independent\ndocuments — selecting both counts both, and the coverage reports how\nmany selected memories cite a selected chat rather than hiding the\noverlap.",
+        "enum": [
+          "chats",
+          "memories",
+          "both"
+        ],
+        "type": "string"
+      },
       "InsightsInterpretEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -12105,6 +12128,14 @@
               }
             ],
             "default": "auto"
+          },
+          "inputs": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Inputs"
+              }
+            ],
+            "description": "Which documents are read: chats, saved memories, or both. Memories\nare whole-document units under either `unit` setting, and their text\nis the memory body as authored — the dialogue cleaning controls do\nnot apply to them.\nThe default stays off the wire so legacy requests round-trip exactly."
           },
           "limits": {
             "allOf": [
@@ -21303,6 +21334,13 @@
         "properties": {
           "chat_id": {
             "type": "string"
+          },
+          "memory_id": {
+            "description": "Set when the unit is a saved memory rather than a chat: the memory's\nid. `chat_id` then holds the memory's id as well, so identity joins\nkeep working; `memory_id` is the label that says what the unit is.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "source_id": {
             "type": "string"

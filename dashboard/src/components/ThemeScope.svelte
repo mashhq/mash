@@ -32,6 +32,7 @@ let {
 let mode = $state("all");
 let unit = $state<"chat" | "turn">("chat");
 let text = $state<"user" | "dialogue">("user");
+let inputs = $state<"chats" | "memories" | "both">("chats");
 let selected = $state<readonly UnitRef[]>([]);
 let filters = $state({ since: "", until: "", project: "", agent: "", machine: "" });
 let source = $state("");
@@ -45,6 +46,7 @@ $effect(() => {
   selected = oneChat && selection.chats?.length !== 1 ? [] : (selection.chats ?? []);
   unit = options.unit;
   text = options.text;
+  inputs = options.inputs ?? "chats";
   filters = {
     since: selection.start ? dayOf(Date.parse(selection.start), timeZone) : "",
     until: selection.end ? dayOf(Date.parse(selection.end) - 1, timeZone) : "",
@@ -97,6 +99,7 @@ function apply(): void {
     ...options,
     unit: mode === "one" ? "turn" : unit,
     text,
+    inputs,
     selection:
       mode === "all"
         ? filterSelection(filters, source, timeZone)
@@ -127,6 +130,7 @@ function apply(): void {
     {/if}
     <div class="filters">
       {#if mode !== "one"}<label>Compare<Select.Root type="single" value={unit} onValueChange={(value) => { if (value === "chat" || value === "turn") unit = value; }}><Select.Trigger aria-label="Analysis unit">{unit === "chat" ? "Whole chats" : "Individual turns"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="chat" label="Whole chats" /><Select.Item value="turn" label="Individual turns" /></Select.Content></Select.Root></label>{/if}
+      <label>Read<Select.Root type="single" value={inputs} onValueChange={(value) => { if (value === "chats" || value === "memories" || value === "both") inputs = value; }}><Select.Trigger aria-label="Inputs to analyse">{inputs === "chats" ? "Chats" : inputs === "memories" ? "Saved memories" : "Chats and memories"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="chats" label="Chats" /><Select.Item value="memories" label="Saved memories" /><Select.Item value="both" label="Chats and memories" /></Select.Content></Select.Root></label>
       <label>Include<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Text to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>
     </div>
     <button class="btn p apply" type="button" disabled={mode !== "all" && selected.length === 0} onclick={apply}>Use this selection</button>

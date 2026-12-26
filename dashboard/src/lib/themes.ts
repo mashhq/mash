@@ -44,6 +44,7 @@ function parseRef(value: unknown): UnitRef {
     source_id: text(row.source_id),
     chat_id: text(row.chat_id),
     ...(row.turn_id == null ? {} : { turn_id: text(row.turn_id) }),
+    ...(row.memory_id == null ? {} : { memory_id: text(row.memory_id) }),
   };
 }
 export function parseThemeOptions(value: unknown): ThemeOptions {
@@ -53,6 +54,13 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
     throw new Error("Unsupported analysis.");
   if (row.unit !== "chat" && row.unit !== "turn") throw new Error("Unsupported analysis unit.");
   if (row.text !== "user" && row.text !== "dialogue") throw new Error("Unsupported analysis text.");
+  if (
+    row.inputs !== undefined &&
+    row.inputs !== "chats" &&
+    row.inputs !== "memories" &&
+    row.inputs !== "both"
+  )
+    throw new Error("Unsupported analysis inputs.");
   const limits = row.limits == null ? null : object(row.limits);
   const embeddings = row.embeddings == null ? null : object(row.embeddings);
   const controls = row.controls === undefined ? undefined : parseThemeControls(row.controls);
@@ -111,6 +119,7 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
       : {}),
     unit: row.unit,
     text: row.text,
+    ...(row.inputs == null || row.inputs === "chats" ? {} : { inputs: row.inputs }),
     topic_count: topicCount,
     group_count:
       row.group_count === "auto" || row.group_count == null ? "auto" : numeric(row.group_count),
@@ -151,6 +160,8 @@ function coverage(value: unknown): ThemeCoverage {
     analysed_units: numeric(row.analysed_units),
     unknown_time_messages: numeric(row.unknown_time_messages),
     selected_messages: numeric(row.selected_messages),
+    memory_units: numeric(row.memory_units ?? 0),
+    memory_evidence_overlap_units: numeric(row.memory_evidence_overlap_units ?? 0),
     text_bytes: numeric(row.text_bytes),
     sampled: flag(row.sampled),
   };

@@ -28,6 +28,14 @@ pub struct Coverage {
     pub unclassified_units: u64,
     #[serde(default)]
     pub acknowledgement_excluded_units: u64,
+    /// Of the analysed units, how many are saved memories rather than chats.
+    #[serde(default)]
+    pub memory_units: u64,
+    /// Selected memories whose evidence names a chat that was also
+    /// selected: the overlap the both-inputs rule reports instead of
+    /// silently deduplicating.
+    #[serde(default)]
+    pub memory_evidence_overlap_units: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

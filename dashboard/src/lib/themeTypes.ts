@@ -7,6 +7,8 @@ export interface UnitRef {
   readonly source_id: string;
   readonly chat_id: string;
   readonly turn_id?: string | null;
+  /** Set when the unit is a saved memory; chat_id then holds the memory id. */
+  readonly memory_id?: string | null;
 }
 export interface ThemeSelection {
   readonly chats?: readonly UnitRef[] | null;
@@ -35,6 +37,8 @@ export interface ThemeOptions {
   readonly action: "preview" | "topics" | "clusters";
   readonly unit: "chat" | "turn";
   readonly text: "user" | "dialogue";
+  /** Which inputs become units; absent means chats only. */
+  readonly inputs?: "chats" | "memories" | "both";
   readonly selection: ThemeSelection;
   readonly topic_count: number | "auto";
   readonly group_count: "auto" | number;
@@ -58,6 +62,8 @@ export interface ThemeCoverage {
   readonly analysed_units: number;
   readonly unknown_time_messages: number;
   readonly selected_messages: number;
+  readonly memory_units: number;
+  readonly memory_evidence_overlap_units: number;
   readonly text_bytes: number;
   readonly sampled: boolean;
 }

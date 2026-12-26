@@ -76,6 +76,7 @@ pub(super) fn reference(key: Key<'_>) -> UnitRef {
         source_id: key.0.to_owned(),
         chat_id: key.1.to_owned(),
         turn_id: key.2.map(str::to_owned),
+        memory_id: None,
     }
 }
 

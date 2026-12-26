@@ -98,6 +98,7 @@ export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boole
       options.action,
       options.unit,
       options.text,
+      options.inputs ?? "chats",
       options.selection,
       options.topic_count,
       options.group_count,
