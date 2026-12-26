@@ -147,11 +147,14 @@ fn result(step: &proto::Step, outcome: &Outcome) -> Part {
     }
 }
 
-/// IDE cascades and the app's agent manager hold the user's own dialogue.
+/// IDE cascades, the app's agent manager and the CLI hold the user's own
+/// dialogue.
 fn interactive(root: &Root) -> bool {
     matches!(
         proto::TrajectorySource::try_from(root.source),
-        Ok(proto::TrajectorySource::CascadeClient | proto::TrajectorySource::GeminiApp)
+        Ok(proto::TrajectorySource::CascadeClient
+            | proto::TrajectorySource::GeminiApp
+            | proto::TrajectorySource::AntigravityCli)
     )
 }
 

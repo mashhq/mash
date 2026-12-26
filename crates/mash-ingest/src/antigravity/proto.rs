@@ -92,6 +92,8 @@ pub enum TrajectoryKind {
 pub enum TrajectorySource {
     Unspecified = 0,
     CascadeClient = 1,
+    /// Conversations started by the Antigravity CLI.
+    AntigravityCli = 17,
     /// Conversations started in the Antigravity 2.31 app's agent manager.
     GeminiApp = 21,
 }
