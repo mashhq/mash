@@ -436,6 +436,9 @@ class RolloutTests(unittest.TestCase):
         binary = readers / "mash-agent-connector"
         binary.write_bytes(b"synthetic reader")
         binary.chmod(0o755)
+        python_binary = readers / "mash-agent-connector-py"
+        python_binary.write_bytes(b"synthetic python reader")
+        python_binary.chmod(0o755)
         manifest = readers / "connectors.toml"
         manifest.write_text("protocol = 1\n")
         args = (
@@ -448,6 +451,9 @@ class RolloutTests(unittest.TestCase):
         self.assertEqual(stage(*args), candidate)
         staged = candidate.parent / destination
         self.assertEqual((staged / binary.name).read_bytes(), binary.read_bytes())
+        self.assertEqual(
+            (staged / python_binary.name).read_bytes(), python_binary.read_bytes()
+        )
         self.assertEqual((staged / manifest.name).read_bytes(), manifest.read_bytes())
         manifest.write_text("protocol = 2\n")
         with self.assertRaisesRegex(Failure, "different artifacts"):
