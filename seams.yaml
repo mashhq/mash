@@ -154,8 +154,9 @@ seams:
       Adding a provider end-to-end is prelude work, never a lane: the module
       itself (an S1a seam), a Provider enum variant (core-types), the MCP
       tool schema (mcp-tools) and the dashboard agent list (dashboard).
-      Self-registration (Stage 2 item 5) shrinks the ingest part of the
-      prelude; the enum, schema and dashboard touches remain.
+      Self-registration (Stage 2 item 5, landed) shrank the ingest part
+      of the prelude to the module plus one registry row; the enum,
+      schema and dashboard touches remain.
 
   # --- S1c: the ingest shared core ------------------------------------------
   - id: ingest-shared-core

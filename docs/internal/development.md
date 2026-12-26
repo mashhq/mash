@@ -636,6 +636,24 @@ any test-scoping saving. Target-directory priming (hardlink-copying a seed
 target into a new worktree) was evaluated and not adopted: the saving is
 bounded by those same cold numbers, and a target directory shared across
 checkouts has already served one checkout's crates to another here.
+
+Splitting `mash-ingest` into per-connector crates was evaluated
+(2026-12-26, after the Python connector move and the connector
+registry landed) and not adopted. The split's purpose was lane-shaped
+connector work, and three changes bought that shape without it: the
+connectors themselves moved to Python on the connector-sdk, so new
+connector work no longer compiles against `mash-ingest` at all; the
+registry (`crates/mash-ingest/src/registry.rs`) reduced a Rust-side
+provider change to its module plus one registry row, with the five
+hand-maintained dispatch sites gone; and per-module verify recipes
+(`just test-connector-<module>`, `just parity-<family>`) scope the
+evidence per connector. What the split would still buy is independent
+compilation of the Rust modules, priced by the measurements above: a
+connector lane's cold build is ~20 s, so the shared crate build is not
+the cost that binds a lane. Revisit if Rust connector lanes ever need
+to run concurrently on a recurring basis, or if the `mash-ingest`
+build grows until it dominates a fix lane's turnaround; either claim
+needs fresh numbers, not this paragraph.
 The empty `RUSTC_WRAPPER` bypasses a locally configured compiler wrapper; the
 installed wrapper failed on this incremental build. `--lib` selects unit tests
 and does not run CLI integration contracts. Keep the full suite, real-model and
