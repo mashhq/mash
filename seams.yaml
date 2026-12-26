@@ -224,14 +224,320 @@ seams:
   - id: dashboard
     family: S2
     grade: leaky
-    lanes: blocked:until-scopes
+    lanes: assigned-only
     scope: ["dashboard/**", "crates/mash-dash/**"]
     verify: ["just dashboard-check"]
     collisions: [dashboard-shell, openapi-generated]
+    scopes:
+      - id: setup
+        scope:
+          - "dashboard/src/components/Setup.svelte"
+          - "dashboard/src/components/AgentSetupList.svelte"
+          - "dashboard/src/components/AssistantKeyForm.svelte"
+          - "dashboard/src/components/AgentSetupList.stories.svelte"
+          - "dashboard/src/lib/setup.ts"
+          - "dashboard/src/lib/setup.test.ts"
+          - "dashboard/src/lib/agentSetup.ts"
+          - "dashboard/src/lib/agentSetup.test.ts"
+      - id: sign-in
+        scope:
+          - "dashboard/src/components/SignIn.svelte"
+      - id: quick-search
+        scope:
+          - "dashboard/src/components/QuickSearch.svelte"
+          - "dashboard/src/lib/quick.ts"
+          - "dashboard/src/lib/quick.test.ts"
+      - id: overview
+        scope:
+          - "dashboard/src/components/Overview.svelte"
+          - "dashboard/src/components/HealthStrip.svelte"
+          - "dashboard/src/lib/status.ts"
+          - "dashboard/src/lib/status.test.ts"
+          - "dashboard/src/lib/health.ts"
+          - "dashboard/src/lib/health.test.ts"
+          - "dashboard/src/lib/serverStatus.ts"
+          - "dashboard/src/lib/serverStatus.test.ts"
+      - id: search
+        scope:
+          - "dashboard/src/components/Search.svelte"
+          - "dashboard/src/components/TopSearch.svelte"
+          - "dashboard/src/components/FindBar.svelte"
+          - "dashboard/src/lib/search.ts"
+          - "dashboard/src/lib/search.test.ts"
+          - "dashboard/src/lib/liveSearch.svelte.ts"
+          - "dashboard/src/lib/find.ts"
+          - "dashboard/src/lib/find.test.ts"
+          - "dashboard/src/lib/findField.ts"
+          - "dashboard/src/lib/findHighlight.ts"
+      - id: graph
+        scope:
+          - "dashboard/src/components/GraphExplorer.svelte"
+          - "dashboard/src/components/GraphCanvas.svelte"
+          - "dashboard/src/components/GraphPanel.svelte"
+          - "dashboard/src/components/ClusterMap.svelte"
+          - "dashboard/src/lib/graph.ts"
+          - "dashboard/src/lib/graph.test.ts"
+          - "dashboard/src/lib/graphLayout.ts"
+          - "dashboard/src/lib/graphLayout.test.ts"
+          - "dashboard/src/lib/graphIcons.ts"
+          - "dashboard/src/lib/graphShown.ts"
+          - "dashboard/src/lib/clusterMap.ts"
+          - "dashboard/src/lib/clusterMap.test.ts"
+          - "dashboard/src/stories/graphFixtures.ts"
+      - id: insights
+        scope:
+          - "dashboard/src/components/Insights.svelte"
+          - "dashboard/src/components/ChartView.svelte"
+          - "dashboard/src/components/BarsChart.svelte"
+          - "dashboard/src/components/HeatmapChart.svelte"
+          - "dashboard/src/lib/insights.ts"
+          - "dashboard/src/lib/insights.test.ts"
+          - "dashboard/src/lib/insightActions.ts"
+          - "dashboard/src/lib/insightActions.test.ts"
+          - "dashboard/src/lib/insightBuilder.ts"
+          - "dashboard/src/lib/insightBuilder.test.ts"
+          - "dashboard/src/lib/insightChart.ts"
+          - "dashboard/src/lib/insightInterpret.ts"
+          - "dashboard/src/lib/insightPeriods.test.ts"
+          - "dashboard/src/lib/insightQueries.ts"
+          - "dashboard/src/lib/insightReports.ts"
+          - "dashboard/src/lib/insightScope.ts"
+          - "dashboard/src/lib/insightScope.test.ts"
+          - "dashboard/src/lib/chartData.ts"
+          - "dashboard/src/lib/chartData.test.ts"
+          - "dashboard/src/lib/chartSvg.ts"
+          - "dashboard/src/lib/chartView.ts"
+          - "dashboard/src/lib/chartView.test.ts"
+          - "dashboard/src/lib/themes.ts"
+          - "dashboard/src/lib/themes.test.ts"
+          - "dashboard/src/lib/themeAssignment.test.ts"
+          - "dashboard/src/lib/themeEvidence.test.ts"
+          - "dashboard/src/lib/themeGroups.ts"
+          - "dashboard/src/lib/themeIllustrations.ts"
+          - "dashboard/src/lib/themeMetadata.ts"
+          - "dashboard/src/lib/themePresentation.ts"
+          - "dashboard/src/lib/themeReports.ts"
+          - "dashboard/src/lib/themeScope.ts"
+          - "dashboard/src/lib/themeTypes.ts"
+          - "dashboard/src/lib/memoryInsights.ts"
+          - "dashboard/src/lib/memoryInsights.test.ts"
+          - "dashboard/src/lib/memoryProjects.test.ts"
+          - "dashboard/src/lib/memoryQueries.ts"
+          - "dashboard/src/lib/memoryRows.ts"
+          - "dashboard/src/lib/memorySearch.ts"
+          - "dashboard/src/lib/memorySearch.test.ts"
+          - "dashboard/src/lib/memoryView.ts"
+          - "dashboard/src/lib/memoryView.test.ts"
+          - "dashboard/src/lib/reflection.ts"
+          - "dashboard/src/lib/reflection.test.ts"
+          - "dashboard/src/lib/reflectionActions.ts"
+          - "dashboard/src/lib/reflectionCharts.ts"
+          - "dashboard/src/lib/reflectionCharts.test.ts"
+          - "dashboard/src/lib/reflectionChats.ts"
+          - "dashboard/src/lib/reflectionChats.test.ts"
+          - "dashboard/src/lib/reflectionFacts.ts"
+          - "dashboard/src/lib/reflectionFacts.test.ts"
+          - "dashboard/src/lib/reflectionPeriod.ts"
+          - "dashboard/src/lib/reflectionPeriod.test.ts"
+          - "dashboard/src/lib/reflectionTints.ts"
+          - "dashboard/src/lib/reflectionTints.test.ts"
+          - "dashboard/src/lib/storedTopics.ts"
+          - "dashboard/src/lib/storedTopics.test.ts"
+          - "dashboard/src/lib/topicIcons.ts"
+          - "dashboard/src/lib/topicIcons.test.ts"
+          - "dashboard/src/lib/topicLayout.ts"
+          - "dashboard/src/lib/topicLayout.test.ts"
+          - "dashboard/src/lib/topicQuality.test.ts"
+          - "dashboard/src/lib/wordcloud.ts"
+          - "dashboard/src/lib/wordcloud.test.ts"
+          - "dashboard/src/lib/memory/confirmations.sql"
+          - "dashboard/src/lib/memory/misses.sql"
+          - "dashboard/src/lib/memory/reads.sql"
+          - "dashboard/src/lib/memory/records.sql"
+          - "dashboard/src/stories/composed/Insights.stories.svelte"
+          - "dashboard/src/stories/composed/Memory.stories.svelte"
+          - "dashboard/src/stories/insightDistributions.json"
+          - "dashboard/src/stories/memoryInsightFixtures.ts"
+          - "dashboard/src/stories/reflectionFixtures.ts"
+      - id: history
+        scope:
+          - "dashboard/src/components/History.svelte"
+      - id: export
+        scope:
+          - "dashboard/src/components/Transfer.svelte"
+          - "dashboard/src/components/ExportOutcome.svelte"
+          - "dashboard/src/components/ExporterReports.svelte"
+          - "dashboard/src/lib/export.ts"
+          - "dashboard/src/lib/export.test.ts"
+          - "dashboard/src/lib/bulkExport.ts"
+          - "dashboard/src/lib/bulkExport.test.ts"
+          - "dashboard/src/lib/zip.ts"
+      - id: projects
+        scope:
+          - "dashboard/src/components/Projects.svelte"
+          - "dashboard/src/components/ProjectPage.svelte"
+          - "dashboard/src/lib/projects.ts"
+          - "dashboard/src/lib/projects.test.ts"
+          - "dashboard/src/lib/projectActivity.ts"
+          - "dashboard/src/lib/projectChoices.svelte.ts"
+          - "dashboard/src/lib/projectChoices.test.ts"
+          - "dashboard/src/lib/projectTimeline.ts"
+          - "dashboard/src/lib/projectTimeline.test.ts"
+          - "dashboard/src/lib/projectTimelineLayout.ts"
+          - "dashboard/src/lib/projectTimelineLayout.test.ts"
+      - id: browse
+        scope:
+          - "dashboard/src/components/BrowseTiles.svelte"
+          - "dashboard/src/components/BrowseDetail.svelte"
+          - "dashboard/src/components/AgentCard.svelte"
+          - "dashboard/src/components/AgentChecks.svelte"
+          - "dashboard/src/components/AgentMark.svelte"
+          - "dashboard/src/components/MachineExtras.svelte"
+          - "dashboard/src/components/MachineFilter.svelte"
+          - "dashboard/src/components/MachineIcon.svelte"
+          - "dashboard/src/components/FilterMenu.svelte"
+          - "dashboard/src/lib/agents.ts"
+          - "dashboard/src/lib/agents.test.ts"
+          - "dashboard/src/lib/agentPrompt.ts"
+          - "dashboard/src/lib/browse.ts"
+          - "dashboard/src/lib/browse.test.ts"
+          - "dashboard/src/lib/machinePulse.ts"
+          - "dashboard/src/lib/machinePulse.test.ts"
+          - "dashboard/src/lib/machineEvidence.svelte.ts"
+          - "dashboard/src/lib/machineOs.svelte.ts"
+      - id: services
+        scope:
+          - "dashboard/src/components/ServicesView.svelte"
+          - "dashboard/src/components/ConnectorPackages.svelte"
+          - "dashboard/src/components/ConnectorReports.svelte"
+          - "dashboard/src/components/CheckUpdates.svelte"
+          - "dashboard/src/lib/services.svelte.ts"
+          - "dashboard/src/lib/services.test.ts"
+          - "dashboard/src/lib/pluginRepair.ts"
+          - "dashboard/src/lib/pluginRepair.test.ts"
+      - id: console
+        scope:
+          - "dashboard/src/components/Console.svelte"
+          - "dashboard/src/components/CommandLine.svelte"
+          - "dashboard/src/components/CommandCopy.svelte"
+          - "dashboard/src/lib/console.ts"
+          - "dashboard/src/lib/console.test.ts"
+          - "dashboard/src/lib/command.ts"
+          - "dashboard/src/lib/command.test.ts"
+      - id: settings
+        scope:
+          - "dashboard/src/components/Settings.svelte"
+          - "dashboard/src/lib/settings.ts"
+          - "dashboard/src/lib/settings.test.ts"
+          - "dashboard/src/lib/themeControls.ts"
+          - "dashboard/src/lib/themeControls.test.ts"
+          - "dashboard/src/lib/themeDefaults.test.ts"
+      - id: records
+        scope:
+          - "dashboard/src/components/RecordsView.svelte"
+          - "dashboard/src/lib/records.ts"
+          - "dashboard/src/lib/records.test.ts"
+          - "dashboard/src/lib/recordReads.ts"
+          - "dashboard/src/lib/recordReads.test.ts"
+          - "dashboard/src/lib/recordIcons.ts"
+      - id: record
+        scope:
+          - "dashboard/src/components/RecordView.svelte"
+      - id: review
+        scope:
+          - "dashboard/src/components/ReviewQueue.svelte"
+          - "dashboard/src/lib/review.ts"
+          - "dashboard/src/lib/review.test.ts"
+          - "dashboard/src/lib/reviewQueue.ts"
+          - "dashboard/src/lib/reviewQueue.test.ts"
+          - "dashboard/src/stories/composed/ReviewQueue.stories.svelte"
+          - "dashboard/src/stories/queueFixtures.ts"
+      - id: reference
+        scope:
+          - "dashboard/src/components/ReferencePage.svelte"
+          - "dashboard/src/lib/references.ts"
+          - "dashboard/src/lib/references.test.ts"
+          - "dashboard/src/lib/referenceIcons.ts"
+      - id: chat
+        scope:
+          - "dashboard/src/components/TranscriptView.svelte"
+          - "dashboard/src/components/ChatTracePage.svelte"
+          - "dashboard/src/components/ChatTrace.svelte"
+          - "dashboard/src/components/ChatHeader.svelte"
+          - "dashboard/src/components/ChatRow.svelte"
+          - "dashboard/src/components/ChatSidebar.svelte"
+          - "dashboard/src/components/ChatChapters.svelte"
+          - "dashboard/src/components/ChatEnds.svelte"
+          - "dashboard/src/components/ChatPhoneBar.svelte"
+          - "dashboard/src/components/ChatPlace.svelte"
+          - "dashboard/src/components/ChatRecalled.svelte"
+          - "dashboard/src/components/ChatReferences.svelte"
+          - "dashboard/src/components/ChatAnnotation.svelte"
+          - "dashboard/src/components/ChatViewSwitch.svelte"
+          - "dashboard/src/components/AnnotateControl.svelte"
+          - "dashboard/src/components/AnnotateDialog.svelte"
+          - "dashboard/src/components/AnnotateRun.svelte"
+          - "dashboard/src/components/BackgroundAnnotation.svelte"
+          - "dashboard/src/components/Attachments.svelte"
+          - "dashboard/src/components/CodeField.svelte"
+          - "dashboard/src/components/Code.svelte"
+          - "dashboard/src/lib/chatReading.svelte.ts"
+          - "dashboard/src/lib/chapters.ts"
+          - "dashboard/src/lib/chapters.test.ts"
+          - "dashboard/src/lib/message.ts"
+          - "dashboard/src/lib/turns.ts"
+          - "dashboard/src/lib/passage.ts"
+          - "dashboard/src/lib/passage.test.ts"
+          - "dashboard/src/lib/annotations.ts"
+          - "dashboard/src/lib/annotations.test.ts"
+          - "dashboard/src/lib/trace.ts"
+          - "dashboard/src/lib/trace.test.ts"
+          - "dashboard/src/lib/traceQueries.ts"
+          - "dashboard/src/lib/traceQueries.test.ts"
+          - "dashboard/src/lib/traceRead.ts"
+          - "dashboard/src/lib/traceRead.test.ts"
+          - "dashboard/src/lib/subagents.ts"
+          - "dashboard/src/lib/subagents.test.ts"
+          - "dashboard/src/lib/toolcalls.ts"
+          - "dashboard/src/lib/toolcalls.test.ts"
+          - "dashboard/src/lib/codeField.ts"
+          - "dashboard/src/lib/codeField.test.ts"
+          - "dashboard/src/lib/codeLanguage.ts"
+          - "dashboard/src/lib/codeLanguage.test.ts"
+          - "dashboard/src/lib/highlight.ts"
+          - "dashboard/src/lib/highlight.test.ts"
+          - "dashboard/src/lib/highlighter.ts"
+          - "dashboard/src/lib/markdown.ts"
+          - "dashboard/src/lib/markdown.test.ts"
+      - id: assistant
+        scope:
+          - "dashboard/src/components/Mashy.svelte"
+          - "dashboard/src/lib/assistant.ts"
+          - "dashboard/src/lib/assistant.test.ts"
+          - "dashboard/src/lib/answerStream.ts"
+          - "dashboard/src/lib/answerStream.test.ts"
+          - "dashboard/src/lib/questionProgress.ts"
+          - "dashboard/src/lib/questionProgress.test.ts"
+          - "dashboard/src/lib/mashy.svelte.ts"
+          - "dashboard/src/lib/mashyProgress.test.ts"
+          - "dashboard/src/stories/composed/Mashy.stories.svelte"
+      - id: missing
+        scope:
+          - "dashboard/src/components/Missing.svelte"
     note: >-
-      Screens exist as view components but declare no per-screen source
-      scope; lanes stay blocked until per-screen scopes are declared
-      (sharpening item 8, not yet landed).
+      Per-screen scopes are declared above (sharpening item 8, landed as
+      the Swarm Pilot 1 prelude): each screen's scope is its view
+      component(s), the lib modules named for it, and its specs (stories
+      and lib tests), assigned by name correspondence; no file sits in
+      two screens' scopes. A dashboard lane narrows this seam with
+      exactly one screen's scope and takes the dashboard-shell collision
+      point from the serial track unless its change genuinely touches
+      shell files. Everything the scopes do not name - the shell
+      (App.svelte, the rail, the shared lib modules), demo/**, mcpApp/**,
+      the story foundations, theme tokens, assets, and the whole of
+      crates/mash-dash - stays seam-level, held by the serial track. The
+      standing lane recipe for this seam is per-lane e2e isolation: own
+      server build, own port, own seeded data.
 
   # --- S3: MCP tools ----------------------------------------------------------
   - id: mcp-tools
