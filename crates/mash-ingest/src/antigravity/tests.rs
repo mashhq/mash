@@ -803,6 +803,22 @@ fn antigravity_unknown_fields_and_step_types_are_skipped() {
 }
 
 #[test]
+fn antigravity_cli_fixture_projects_its_dialogue() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = fixture::write_case(directory.path(), &fixture::cli_case());
+    let source = super::discover(&path).unwrap().remove(0).identity;
+    let chat = parse(&source).unwrap().chat.unwrap();
+    let messages = chat.messages.inline();
+    let user = messages.iter().find(|m| m.role == Role::User).unwrap();
+    assert_eq!(
+        user.dialogue_text.as_deref(),
+        Some("Reply with exactly: OK")
+    );
+    let assistant = messages.iter().find(|m| m.role == Role::Assistant).unwrap();
+    assert_eq!(assistant.dialogue_text.as_deref(), Some("OK"));
+}
+
+#[test]
 fn antigravity_fixture_reads_as_its_snapshot() {
     let directory = tempfile::tempdir().unwrap();
     let path = fixture::write(directory.path());
