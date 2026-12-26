@@ -619,6 +619,23 @@ env CARGO_INCREMENTAL=1 RUSTC_WRAPPER= cargo test-clif --lib -E 'test(claude_cop
 On Xenia, warm incremental rebuilds after a small test edit took 7.7–8.6 seconds,
 compared with approximately 32–35 seconds without incremental compilation.
 The first incremental build took 41.7 seconds and created additional disk cache.
+
+Parallel worktree lanes were measured separately (2026-12-25, Xenia, fresh
+worktree at a detached HEAD, `CARGO_INCREMENTAL=0`). A cold
+`cargo build-clif --locked -p mash-ingest --lib` took 16.9 s with no wrapper;
+the full `cargo test-clif --locked -p mash-ingest --no-run` took 21.6 s cold;
+the whole workspace's test build took 151.6 s cold. Routing the same builds
+through the locally installed `sccache` (0.17.0) made them slower, not
+faster: 58.3 s cold and 37.0 s with a warm cache and a fresh target
+directory, at a measured Rust hit rate of 0.00% (263 misses, no hits) — the
+cache keys do not survive this workspace's per-worktree target directories
+and profile flags. The conclusion for lane work: keep one target directory
+per worktree (`tools/target-dir.sh`) and do not route lane builds through
+`sccache`; a connector lane's cold build is ~20 s, which is smaller than
+any test-scoping saving. Target-directory priming (hardlink-copying a seed
+target into a new worktree) was evaluated and not adopted: the saving is
+bounded by those same cold numbers, and a target directory shared across
+checkouts has already served one checkout's crates to another here.
 The empty `RUSTC_WRAPPER` bypasses a locally configured compiler wrapper; the
 installed wrapper failed on this incremental build. `--lib` selects unit tests
 and does not run CLI integration contracts. Keep the full suite, real-model and
