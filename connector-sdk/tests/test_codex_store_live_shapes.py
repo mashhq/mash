@@ -18,7 +18,6 @@ import sys
 import pytest
 
 from mash.connectors.codex_store_normalize import _normalize_item
-
 from parity.driver import run_reader
 from parity.live_shapes import (
     BIG_DIFF_BYTES,

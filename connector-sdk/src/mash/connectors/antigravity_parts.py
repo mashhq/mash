@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
-from typing import Any
+from typing import Any, Protocol
 
 from mash.connector import (
     Execution,
@@ -92,7 +92,14 @@ def _model_identity(value: str | None) -> str | None:
     return value
 
 
-def _model(metadata: _StepMetadata | None) -> tuple[str | None, str | None]:
+class _ModelMetadata(Protocol):
+    chat_model_name: str | None
+    model_name: str | None
+    generator_model: int
+    requested: tuple[str, int] | None
+
+
+def _model(metadata: _ModelMetadata | None) -> tuple[str | None, str | None]:
     """metadata.rs: (observed, requested) model attribution.
 
     A ``<synthetic>`` chat or provider name is not an observed model. Rust
