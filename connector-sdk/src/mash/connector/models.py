@@ -23,7 +23,7 @@ from .validation import (
 )
 
 type JSON = JsonValue
-type Role = Literal["user", "assistant", "system", "developer"]
+type Role = Literal["user", "assistant", "system", "developer", "tool"]
 type MessageOrigin = Literal[
     "person", "harness", "notification", "agent", "program", "schedule"
 ]
@@ -44,6 +44,116 @@ def derive_id(chat: str, source_key: str) -> str:
         digest.update(len(encoded).to_bytes(8, "big"))
         digest.update(encoded)
     return digest.hexdigest()
+
+
+type DurationSource = Literal["provider", "execution_boundaries", "message_boundaries"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class Execution:
+    """A provider's execution measurement for one tool invocation.
+
+    Mirrors ``mash_model::tools::Execution``: every field is optional and
+    omitted from the wire record when unset. A duration and its source are
+    recorded together or not at all, and a duration claimed to come from
+    execution boundaries must agree with them — the same invariants the
+    Rust type validates.
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    status: str | None = None
+    duration_ms: ExecutionTime | None = None
+    started_at: ExecutionTime | None = None
+    completed_at: ExecutionTime | None = None
+    duration_source: DurationSource | None = None
+
+    @model_validator(mode="after")
+    def duration_matches_source(self) -> Self:
+        if (self.duration_ms is None) != (self.duration_source is None):
+            raise ValueError("a duration and its source are recorded together")
+        if self.duration_source == "message_boundaries":
+            raise ValueError("message-boundary durations are derived, never recorded")
+        if (
+            self.duration_source == "execution_boundaries"
+            and self.started_at is not None
+            and self.completed_at is not None
+            and self.duration_ms != self.completed_at - self.started_at
+        ):
+            raise ValueError(
+                "execution-boundary duration disagrees with its boundaries"
+            )
+        return self
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.status is not None:
+            record["status"] = self.status
+        if self.duration_ms is not None:
+            record["duration_ms"] = self.duration_ms
+        if self.started_at is not None:
+            record["started_at_ms"] = self.started_at
+        if self.completed_at is not None:
+            record["completed_at_ms"] = self.completed_at
+        if self.duration_source is not None:
+            record["duration_source"] = self.duration_source
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolCallActivity:
+    """One structured tool call carried on a message, in the native shape.
+
+    The built-in readers record a call on the message that made it, with
+    the call's text in the message content; this is that record, as
+    ``mash_model::tools::ToolCall`` serialises. (The SDK's own
+    :class:`ToolCall` is the custom-connector form, which the host folds
+    into this shape on ingestion.)
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    name: str | None = None
+    call_id: str | None = None
+    input: JSON = None
+    execution: Execution | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.execution is not None:
+            record["execution"] = self.execution.wire()
+        if self.name is not None:
+            record["name"] = self.name
+        if self.call_id is not None:
+            record["call_id"] = self.call_id
+        if self.input is not None:
+            record["input"] = self.input
+        return record
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolResultActivity:
+    """One structured tool result carried on a message, in the native shape.
+
+    Mirrors ``mash_model::tools::ToolResult``; the result's output text
+    stays in the carrying message's content.
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    call_id: str | None = None
+    is_error: bool | None = None
+    execution: Execution | None = None
+
+    def wire(self) -> dict[str, JSON]:
+        record: dict[str, JSON] = {}
+        if self.execution is not None:
+            record["execution"] = self.execution.wire()
+        if self.call_id is not None:
+            record["call_id"] = self.call_id
+        if self.is_error is not None:
+            record["is_error"] = self.is_error
+        return record
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -72,6 +182,12 @@ class Message:
     )
     participant: Participant | None = None
     source_message_id: Identifier | None = None
+    tool_calls: Annotated[list[ToolCallActivity], Field(max_length=1024)] = field(
+        default_factory=list
+    )
+    tool_results: Annotated[list[ToolResultActivity], Field(max_length=1024)] = field(
+        default_factory=list
+    )
 
     def records(self) -> list[dict[str, JSON]]:
         message = validated(MESSAGE, self)
@@ -83,6 +199,10 @@ class Message:
             if message.model_requested is not None:
                 attribution["requested"] = message.model_requested
             tools["model"] = attribution
+        if message.tool_calls:
+            tools["tool_calls"] = [call.wire() for call in message.tool_calls]
+        if message.tool_results:
+            tools["tool_results"] = [result.wire() for result in message.tool_results]
         record = _record(
             message.id,
             message.parent,

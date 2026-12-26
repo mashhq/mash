@@ -55,6 +55,7 @@ __all__ = [
     "isolate_stores",
     "require_complete",
     "source_identity_key",
+    "stable_id",
     "stamp_file",
     "walk_roots",
 ]
@@ -66,6 +67,23 @@ def _delimited_hash(parts: Iterable[bytes]) -> str:
         digest.update(len(part).to_bytes(8, "little"))
         digest.update(part)
     return digest.hexdigest()
+
+
+def stable_id(domain: str, parts: Iterable[str]) -> str:
+    """Return the Rust ``parsers::stable_id`` for a domain and its parts.
+
+    BLAKE3 over the domain bytes, then each part preceded by a zero byte;
+    the first 24 hex characters of the digest. Chat and message identities
+    in every built-in reader are built with this helper, so the Python
+    connectors compute the same identities instead of inventing their own.
+    """
+
+    digest = blake3()
+    digest.update(domain.encode())
+    for part in parts:
+        digest.update(b"\x00")
+        digest.update(part.encode())
+    return digest.hexdigest()[:24]
 
 
 def source_identity_key(path: Path, session: str | None = None) -> str:

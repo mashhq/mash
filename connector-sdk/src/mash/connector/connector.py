@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from .codec import Sequence, decode_object, encode
 from .models import JSON, Chat
-from .validation import Identifier, InvalidChat
+from .validation import Identifier, InvalidChat, Revision
 
 VERSION = 1
 FRAME = struct.Struct("<I")
@@ -28,7 +28,7 @@ class Source(WireModel):
     """One stable source ID and the revision returned by the source reader."""
 
     key: Identifier
-    revision: Identifier
+    revision: Revision
     size_bytes: int | None = Field(default=None, ge=0, lt=2**63)
     activity_ns: int | None = Field(default=None, ge=0, lt=2**63)
 
