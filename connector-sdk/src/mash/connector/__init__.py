@@ -4,7 +4,7 @@ The SDK uses Pydantic and installs independently of Mash Insights.
 """
 
 from .attachments import Attachment
-from .connector import ReadDiagnostics, Source, serve
+from .connector import ReadDiagnostics, RecordIssueCategory, Source, serve
 from .foundation import (
     ChatInventory,
     Discovery,
@@ -19,11 +19,13 @@ from .foundation import (
     walk_roots,
 )
 from .models import (
+    JSON,
     Chat,
     ChatStart,
     Execution,
     InvalidChat,
     Message,
+    Role,
     SubagentInfo,
     ToolCall,
     ToolCallActivity,
@@ -43,9 +45,12 @@ __all__ = [
     "Execution",
     "FileStamp",
     "InvalidChat",
+    "JSON",
     "Message",
     "Participant",
     "ReadDiagnostics",
+    "RecordIssueCategory",
+    "Role",
     "Source",
     "SourceProblem",
     "SubagentInfo",
