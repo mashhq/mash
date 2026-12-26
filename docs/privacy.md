@@ -29,7 +29,7 @@ agents you want to connect.
 - **To remove an existing integration**, remove the Ragabond tools and disable or
   remove the Ragabond plugin, then restart the agent. This includes plugins you
   installed separately. [Remove an agent connection](agents.md#disconnect-an-agent).
-- **To stop indexing a source**, [change which histories Ragabond reads](dashboard-settings.md#choose-which-histories-mash-reads).
+- **To stop indexing a source**, [change which histories Ragabond reads](dashboard-settings.md#choose-which-histories-ragabond-reads).
   Existing connections stay in place, and the chats Ragabond already indexed stay
   searchable. [Remove a chat from Ragabond](#remove-a-chat).
 
@@ -44,7 +44,7 @@ tries to install its plugin. [What the connection installs](agents.md#what-the-c
 | Connected agent tools (MCP) | An agent can search indexed chats and read matching messages with their surrounding conversation. The agent can send what it reads to its model provider. |
 | Ragabond plugin with hooks enabled | The plugin can give an agent recent chat details and saved memories at session start, and add chat excerpts when the agent reads a related file. Memories about a repository, and personal ones, come from every machine that shares your Ragabond service, so one saved on your laptop can reach an agent on your desktop. These hints can reach its model provider even without an MCP connection. [What happens automatically and how to turn it off](plugin.md#what-happens-without-asking). |
 | Indexing and multiple machines | Ragabond uploads selected chats and retained attachments to your server. Any computer with a token for the same group can read them. Stop future uploads by changing provider selections and stopping any watcher or catch-up indexing. Retained history remains until explicitly removed. [Review what you will upload](shared-index.md#before-sharing). |
-| Bondito in the dashboard | If you enable Bondito, it sends your questions, selected passages, and the chat text and memories it reads, through your Ragabond service, to the [model service you configure](configuration.md#the-dashboard-assistant). With Bondito on, opening an unwritten month on [Your month](insights.md#your-month) has Bondito write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. [Turn Bondito off](bondito.md#turn-mashy-off). |
+| Bondito in the dashboard | If you enable Bondito, it sends your questions, selected passages, and the chat text and memories it reads, through your Ragabond service, to the [model service you configure](configuration.md#the-dashboard-assistant). With Bondito on, opening an unwritten month on [Your month](insights.md#your-month) has Bondito write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. [Turn Bondito off](bondito.md#turn-bondito-off). |
 | Annotation in the Ragabond service | Only when you press **Annotate**, or **Summarize** on a chat, and confirm its estimate, or, with [background annotation](insights.md#background-annotation) switched on and its estimate approved, for chats that have gone quiet, within its daily and monthly limits and never for projects, agents or chats you left out: for each chapter, its dialogue within the chapter's budget (never tool calls or their output), credentials masked, then the chapters' notes with the chat's last ten messages of dialogue, masked the same way, to the model service the [service is set up with](insights.md#annotate-chats). The notes stay in your history database, are deleted when you forget the chat and are never exported. |
 | Friction decisions in Your month | Only if you add [`[decisions]`](configuration.md#friction-decisions): when Bondito writes a month, Ragabond sends the opening of each prompt you typed in a chat you began, with the end of the agent's message before it, credentials masked, to the decision service you configure (TypeSafe), to judge whether you pushed back on the agent. Each prompt is sent once: writing a month again sends only its new or changed prompts. Remove the table to stop it. |
 
@@ -241,7 +241,7 @@ in the demo first. For a fresh setup with one of your own histories:
    **chats** and search for a word from that conversation.
 
 You can widen the range or connect an agent later.
-[Dashboard setup](dashboard.md#set-up-mash-from-the-dashboard)
+[Dashboard setup](dashboard.md#set-up-ragabond-from-the-dashboard)
 
 If you decide to stop, run `mash uninstall` to preview removal. When you
 confirm, Ragabond removes the client resources listed in its plan. Manage Compose

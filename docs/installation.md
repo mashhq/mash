@@ -91,7 +91,7 @@ Open the address Ragabond prints and leave the terminal open. Review which chats
 Ragabond will read. To search on your own, [skip agent connections](#skip-agent-connections)
 before choosing **Set up and index**. When search is ready,
 [find your first chat](#try-your-first-search).
-[See the dashboard setup steps](dashboard.md#set-up-mash-from-the-dashboard).
+[See the dashboard setup steps](dashboard.md#set-up-ragabond-from-the-dashboard).
 
 ![Setup lists the histories Ragabond will read, how far back it goes, and which agents it connects to](../assets/screenshots/setup.webp)
 

@@ -3,7 +3,7 @@
 The Ragabond service is the Ragabond server, PostgreSQL for your history and Qdrant
 for search, and, once you install it, the
 [Insights analysis](insights.md#where-insights-runs) for themes and charts.
-On a new computer [`mash init`](installation.md#start-the-mash-service)
+On a new computer [`mash init`](installation.md#start-the-ragabond-service)
 starts it as part of setup. To start it by itself, or to start a stopped service or upgrade it:
 
 ```sh
@@ -176,7 +176,7 @@ Without a runtime named, Ragabond prefers Docker and uses Podman when Docker is
 not running. With Podman, install a Compose provider as well, such as the
 `docker-compose` plugin or `podman-compose`. On Windows, both Docker Desktop
 and Podman run on WSL 2:
-[turn it on first](installation.md#start-the-mash-service).
+[turn it on first](installation.md#start-the-ragabond-service).
 
 ## Windows with WSL 2
 
@@ -228,7 +228,7 @@ itself.
   one.
 - On Windows, use `--runtime wsl` for the experimental WSL 2 option.
 - On an Intel Mac every runtime is refused: Ragabond supports
-  [macOS on Apple silicon only](installation.md#start-the-mash-service).
+  [macOS on Apple silicon only](installation.md#start-the-ragabond-service).
 
 History moves from one runtime to the other only through a
 [portable backup](backup.md#make-a-portable-backup): `mash export` from the

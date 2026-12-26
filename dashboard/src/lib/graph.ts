@@ -96,20 +96,6 @@ export const kindNames: Record<NodeKind, { readonly one: string; readonly many: 
   memory: { one: "Memory", many: "Memories" },
 };
 
-/** The theme's chart role each kind is drawn in; related kinds share one. */
-export const kindRole: Record<NodeKind, string> = {
-  project: "--chart-1",
-  chat: "--chart-2",
-  chapter: "--chart-7",
-  topic: "--chart-3",
-  subject: "--chart-4",
-  pull_request: "--chart-5",
-  issue: "--chart-5",
-  commit: "--chart-8",
-  file: "--chart-8",
-  memory: "--chart-6",
-};
-
 export function nodeId(ref: NodeRef): string {
   return JSON.stringify([ref.kind, ref.scope, ref.key]);
 }
