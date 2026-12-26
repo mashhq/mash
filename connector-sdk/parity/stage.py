@@ -108,6 +108,57 @@ def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
                 "staged_by": "harness",
             }
         )
+    _resolve_grok_build_reader(worktree, entries)
     entries.sort(key=lambda item: (item["connector"], item["name"]))
     (stage_dir / "manifest.json").write_text(json.dumps(entries, indent=2))
     return entries
+
+
+def _answers_to_grok(binary: Path) -> bool:
+    """A reader binary that knows the grok provider exits 0 on empty input
+    (clean EOF at the first frame); an unknown provider is refused up front."""
+
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            [str(binary), "grok"],
+            input=b"",
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def _resolve_grok_build_reader(worktree: Path, entries: list[dict]) -> None:
+    """Point the grok-build entry at a Rust reader that can read its store.
+
+    The TG-008 fix teaches the Cursor family the session.sqlite layout;
+    until it lands in this tree, this tree's own binary still refuses the
+    grok provider, so the baseline is the fixed binary built in the
+    TG-008 worktree. If neither binary answers, the entry is dropped
+    with a warning rather than staged against a reader that cannot see
+    the store - a parity verdict requires a baseline that can read.
+    """
+
+    import sys
+
+    entry = next((item for item in entries if item["connector"] == "grok-build"), None)
+    if entry is None:
+        return
+    own = worktree / "target/debug/mash-agent-connector"
+    if own.exists() and _answers_to_grok(own):
+        return
+    fixed = worktree.parent / "tg008-grok/target/debug/mash-agent-connector"
+    if fixed.exists() and _answers_to_grok(fixed):
+        entry["rust_bin"] = str(fixed)
+        return
+    entries.remove(entry)
+    print(
+        "warning: no grok-capable Rust reader found; "
+        "the grok-build Tier A store was not staged",
+        file=sys.stderr,
+    )

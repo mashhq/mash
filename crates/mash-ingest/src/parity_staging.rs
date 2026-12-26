@@ -8,7 +8,10 @@
 //! covers everything that needs a builder: Copilot CLI, Copilot Chat, Cursor
 //! Agent + IDE (the GROK family's Cursor-era layouts), OpenCode, the Codex
 //! paginated store, and Antigravity — including the two mandatory defect
-//! fixtures (TG-006 source=17, TG-007 empty-session routing).
+//! fixtures (TG-006 source=17, TG-007 empty-session routing). The GROK Build
+//! `session.sqlite` layout (TG-008) is staged here too; its Rust baseline is
+//! the TG-008-fixed reader, which the harness locates at staging time (see
+//! `connector-sdk/parity/stage.py`) until that fix lands in this tree.
 //!
 //! The test is a no-op unless `PARITY_STAGE_DIR` is set, so a plain
 //! `cargo test` never writes outside its tempdirs. Run it with:
@@ -251,6 +254,94 @@ fn stage_grok(stage: &Path, entries: &mut Vec<Value>) {
     entries.push(entry("grok", "cursor-ide", "grok-ide", "cursor"));
 }
 
+/// The TG-008 Grok Build store, laid out as the agent host writes one:
+/// `agent-host/sessions/<session>/session.sqlite` with a `meta.json`
+/// sidecar, an ItemTable/cursorDiskKV chassis keyed by
+/// `agentHost:sessionManifest` and `agentKv:blob:<sha256>` — the same
+/// synthetic session the TG-008 fix's own tests build.
+fn stage_grok_build(stage: &Path, entries: &mut Vec<Value>) {
+    use prost::Message as _;
+    use sha2::{Digest as _, Sha256};
+
+    const SESSION: &str = "0193c1de-7a55-7c3e-9a4f-2f6d1b0c8e11";
+    const MESSAGES: [&str; 6] = [
+        r#"{"role":"system","content":"You are Grok Build."}"#,
+        r#"{"role":"user","content":"<user_info>\nOS Version: linux\nCurrent working directory: /work/fallback\n</user_info>\nWhy does the importer drop rows?"}"#,
+        r#"{"role":"assistant","id":"1","content":[{"type":"reasoning","text":"check the symbol filter"},{"type":"text","text":"Reading the importer."},{"type":"tool-call","toolCallId":"call-1","toolName":"read_file","args":{"path":"importer.rs"}}]}"#,
+        r#"{"role":"tool","id":"2","content":[{"type":"tool-result","toolCallId":"call-1","toolName":"read_file","result":"fn import() {}"}]}"#,
+        r#"{"role":"assistant","id":"3","content":"Rows without a gene symbol are skipped."}"#,
+        r#"{"role":"user","content":"Earlier conversation summary.","providerOptions":{"cursor":{"isSummary":true}}}"#,
+    ];
+
+    fn put(connection: &Connection, bytes: &[u8]) -> Vec<u8> {
+        let id = Sha256::digest(bytes).to_vec();
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO cursorDiskKV VALUES(?1,?2)",
+                rusqlite::params![format!("agentKv:blob:{}", hex::encode(&id)), bytes],
+            )
+            .unwrap();
+        id
+    }
+
+    let root = stage.join("grok-build");
+    let directory = root.join("agent-host/sessions").join(SESSION);
+    std::fs::create_dir_all(&directory).unwrap();
+    let path = directory.join("session.sqlite");
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .execute_batch(
+            "PRAGMA journal_mode=WAL; \
+             CREATE TABLE ItemTable(key TEXT UNIQUE ON CONFLICT REPLACE,value BLOB); \
+             CREATE TABLE cursorDiskKV(key TEXT UNIQUE ON CONFLICT REPLACE,value BLOB);",
+        )
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO ItemTable VALUES('agentHost:turnModel',?1)",
+            [r#"{"modelId":"grok-4.7"}"#],
+        )
+        .unwrap();
+    let proto_root = crate::cursor::proto::Root {
+        messages: MESSAGES
+            .iter()
+            .map(|message| put(&connection, message.as_bytes()))
+            .collect(),
+        turns: vec![Sha256::digest(b"not a stored blob").to_vec()],
+        workspaces: vec!["file:///work/importer".into()],
+        ..Default::default()
+    };
+    let mut root_bytes = proto_root.encode_to_vec();
+    // Field 5 as a varint and field 22 as a two-byte record, as real
+    // roots carry fields this reader does not interpret.
+    root_bytes.extend([0x28, 0x01, 0xb2, 0x01, 0x02, 0x08, 0x01]);
+    let root_id = put(&connection, &root_bytes);
+    connection
+        .execute(
+            "INSERT OR REPLACE INTO ItemTable VALUES('agentHost:sessionManifest',?1)",
+            [serde_json::to_vec(&json!({
+                "sessionId": SESSION,
+                "createdAtMs": 1_790_762_400_000_i64,
+                "latestRootBlobIdHex": hex::encode(root_id),
+            }))
+            .unwrap()],
+        )
+        .unwrap();
+    drop(connection);
+    std::fs::write(
+        directory.join("meta.json"),
+        serde_json::to_vec(&json!({
+            "sessionId": SESSION,
+            "title": "Importer row loss",
+            "updatedAtMs": 1_790_762_460_000_i64,
+            "workspacePaths": ["/work/sidecar"],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    entries.push(entry("grok-build", "fixture", "grok-build", "grok"));
+}
+
 fn stage_codex_store(stage: &Path, entries: &mut Vec<Value>) {
     let root = stage.join("codex-store");
     std::fs::create_dir_all(&root).unwrap();
@@ -274,6 +365,7 @@ fn stage_tier_a() {
     stage_antigravity(&stage, &mut entries);
     stage_copilot_chat(&stage, &mut entries);
     stage_grok(&stage, &mut entries);
+    stage_grok_build(&stage, &mut entries);
     stage_codex_store(&stage, &mut entries);
     settle_tree(&stage);
     std::fs::write(

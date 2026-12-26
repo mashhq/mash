@@ -439,6 +439,9 @@ parity-antigravity: (_parity "antigravity")
 [group('test')]
 parity-grok: (_parity "grok")
 
+[group('test')]
+parity-grok-build: (_parity "grok-build")
+
 [private]
 _parity connector:
     cd connector-sdk && uv run python -m parity.run --connector {{ connector }}

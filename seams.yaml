@@ -108,7 +108,7 @@ seams:
       - "crates/mash-ingest/src/cursor.rs"
       - "crates/mash-ingest/src/cursor/**"
     fixtures: ["fixtures/cursor-*"]
-    verify: ["just test-connector-cursor-grok", "just parity-grok"]
+    verify: ["just test-connector-cursor-grok", "just parity-grok", "just parity-grok-build"]
     collisions: [ingest-shared-core, shared-fixtures]
     note: >-
       Keyed by module, not provider name: this one module serves the Cursor

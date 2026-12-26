@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -108,6 +109,12 @@ def main() -> int:
     )
     stage_seconds = time.monotonic() - started
     selected = [entry for entry in entries if entry["connector"] == args.connector]
+    if not selected:
+        print(
+            f"error: no staged stores for connector {args.connector!r}",
+            file=sys.stderr,
+        )
+        return 2
     stores = [
         _run_store(worktree, args.stage_dir, specs[args.connector], entry)
         for entry in selected
