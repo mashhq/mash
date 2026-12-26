@@ -70,6 +70,14 @@ pub struct Tables {
 pub struct Schemas {
     pub native_tables: Tables,
 }
+/// A conversation recorded from the Antigravity CLI, whose trajectories
+/// carry the CLI's own source rather than the IDE's or the app's.
+pub fn cli_case() -> Case {
+    serde_json::from_str(include_str!(
+        "../../../../fixtures/antigravity-cli-1.6.4.json"
+    ))
+    .unwrap()
+}
 pub fn fixture() -> Fixture {
     serde_json::from_str(include_str!(
         "../../../../fixtures/antigravity-native-mutations-2.5.5.json"
