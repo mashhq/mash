@@ -20,3 +20,8 @@ Read the root guide first. For durable history publishing and receipts, also rea
   checkpoints, mutations and publication. Keep the existing custom inbox and
   Python `mash.connector` working through upgrades. Non-agent content remains
   outside the product boundary.
+- Python connectors live in `connector-sdk/` and are built on its SDK. When
+  writing or reviewing that Python, follow the Python conventions skill at
+  `.agents/skills/python-coding-conventions/SKILL.md` (also linked under
+  `.claude/skills` and `.codex/skills`); the root guide's Python conventions
+  section states the repository exceptions that take precedence.
