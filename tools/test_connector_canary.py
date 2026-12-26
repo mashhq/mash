@@ -55,7 +55,7 @@ class CanariesTest(unittest.TestCase):
     ) -> None:
         self.assertEqual(
             {channel.reader for channel in CHANNELS.values()},
-            {"antigravity", "claude-code", "codex", "copilot", "cursor", "opencode"},
+            {"antigravity", "claude-code", "codex", "copilot", "cursor", "grok", "opencode"},
         )
 
         def open_feed(url: str, *, timeout: int) -> io.BytesIO:

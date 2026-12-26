@@ -22,6 +22,7 @@ search any history you've indexed, including chats from other agents.
 | GitHub Copilot Chat in VS Code | Chats saved by VS Code on your computer | — |
 | OpenCode | Conversations in the local OpenCode database | Yes, through the OpenCode CLI, in 0.3.3 and later. [What differs](plugin.md#opencode) |
 | Cursor | Command-line chats and supported editor chat formats | Yes, by writing two entries in `~/.cursor`, in 0.3.3 and later. [What differs](plugin.md#cursor) |
+| Grok Build | Session stores saved by the Grok Build agent host | Yes |
 | Antigravity | Conversations saved in local app and IDE databases | Yes, through the Antigravity CLI (`agy`), in 0.3.3 and later. [What differs](plugin.md#antigravity) |
 
 For clients that support local MCP servers over standard input and output,
@@ -50,6 +51,7 @@ These are the histories Ragabond has indexed and searched so far.
 | OpenCode | Recorded history only | Light use | Simulated in CI |
 | Antigravity | Recorded history only | Light use | Recorded history only |
 | Cursor | Recorded history only | Partial | Recorded history only |
+| Grok Build | Light use | Recorded history only | Recorded history only |
 
 - **Daily use** covers hundreds of real chats from an installed agent on that system.
 - **Light use** covers fewer than twenty real chats from an installed agent.

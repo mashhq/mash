@@ -475,6 +475,24 @@ fixture provenance and remaining captured-session validation gates.
 The [Cursor ingestion contract](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/cursor-ingestion-contract.md)
 records first-party fixture provenance and remaining real-session validation gates.
 
+Grok Build is opt-in through `[providers.grok]`; `init` detects
+`~/.grok/agent-host/sessions`. Configure that directory, the `agent-host`
+directory above it, or an explicit `session.sqlite`. The agent host keeps one
+store per session, `sessions/<session>/session.sqlite`, with the Cursor IDE's
+two tables; the `agentHost:sessionManifest` record in `ItemTable` is what
+distinguishes it and supplies the session ID, creation time and latest root.
+Blobs are content-addressed in `cursorDiskKV` under `agentKv:blob:<sha256>`
+and every one read is checked against its digest. The root and its messages
+use the Cursor Agent encodings and limits above, and messages are read in root
+order. The root's turn field is not interpreted, because its meaning in this
+store is unverified: prompts are read from their text, and only summaries the
+provider marks stay out of search prose. The title, last update and a fallback
+project folder come from the `meta.json` beside the store, which is optional
+and tracked as part of the source; without it the title is the first request
+and the last update is the store's last write. `~/.grok/sessions` holds
+prompts only and is not read. Chats carry the `grok` provider and identities
+of their own, distinct from Cursor's.
+
 Antigravity is opt-in through `[providers.antigravity]`; `init` detects
 `~/.gemini/antigravity/conversations` (the Antigravity 2.31 app) and
 `~/.gemini/antigravity-ide/conversations` (IDE 2.5.5). Configure those folders

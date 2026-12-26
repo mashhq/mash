@@ -57,4 +57,7 @@ CHANNELS = {
     "antigravity": cask("antigravity", "antigravity", records_tools=False),
     "antigravity-ide": cask("antigravity", "antigravity-ide", records_tools=False),
     "antigravity-cli": Channel("antigravity", ANTIGRAVITY_CLI_FEED),
+    # Grok Build publishes its current version as a bare version document,
+    # not a JSON publication; its captures are manual (account sign-in).
+    "grok-build": Channel("grok", "https://x.ai/cli/unified/latest"),
 }

@@ -195,7 +195,7 @@ mod tests {
             include_str!("../../../../packaging/connectors/agent-readers/connectors.toml");
         fs::write(readers.join("connectors.toml"), template).unwrap();
         let connectors = catalog::installed(&package.path().join(bin)).unwrap();
-        assert_eq!(connectors.ids().count(), 6);
+        assert_eq!(connectors.ids().count(), 7);
         for id in connectors.ids() {
             assert_eq!(
                 connectors.required(id).unwrap().arguments,

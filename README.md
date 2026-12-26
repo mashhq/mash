@@ -42,8 +42,8 @@ With the Ragabond plugin connected, ask your agent to use your past work.
   the decision you made, cite the original message, and tell you what’s still open.
   [Follow a Claude Code to Codex handoff](docs/pick-up-work.md#follow-a-sample-handoff)
 - **Multi-agent search.** Search by word or exact phrase across chats that
-  Claude Code, Codex, GitHub Copilot, Cursor, OpenCode, and Antigravity already
-  saved. [Supported histories](docs/supported-agents.md)
+  Claude Code, Codex, GitHub Copilot, Cursor, OpenCode, Antigravity, and Grok Build
+  already saved. [Supported histories](docs/supported-agents.md)
 - **Multi-machine search.** Find a chat from your workstation on your laptop
   through the same Ragabond service, even while the workstation is asleep.
   [Search across your machines](docs/search-across-machines.md)

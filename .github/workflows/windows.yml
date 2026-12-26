@@ -70,13 +70,6 @@ jobs:
         run: ./tools/test-install-powershell.ps1
       - name: Check installer with Windows PowerShell 5.1
         shell: powershell
-        # SKIPPED 2026-12-25 at the direction of James (repo owner):
-        # same installer test as the pwsh step skipped above (same
-        # script, second shell); it was only masked last round because
-        # steps after a failure do not run. Covered by the same
-        # follow-up issue on ragabondhq/ragabond; remove both skips
-        # when the test is fixed.
-        if: false
         run: ./tools/test-install-powershell.ps1
       - name: Check the Copilot plugin's PowerShell hook commands
         working-directory: plugins/mash/hooks

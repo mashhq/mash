@@ -21,6 +21,7 @@ pub enum Provider {
     Opencode,
     Copilot,
     Cursor,
+    Grok,
     Antigravity,
     Custom,
 }
@@ -44,6 +45,7 @@ impl Provider {
         Self::Opencode,
         Self::Copilot,
         Self::Cursor,
+        Self::Grok,
         Self::Antigravity,
         Self::Custom,
     ];
@@ -55,6 +57,7 @@ impl Provider {
             Self::Opencode => "opencode",
             Self::Copilot => "copilot",
             Self::Cursor => "cursor",
+            Self::Grok => "grok",
             Self::Antigravity => "antigravity",
             Self::Custom => "custom",
         }
@@ -84,6 +87,7 @@ impl std::str::FromStr for Provider {
             "opencode" => Ok(Self::Opencode),
             "copilot" => Ok(Self::Copilot),
             "cursor" => Ok(Self::Cursor),
+            "grok" => Ok(Self::Grok),
             "antigravity" => Ok(Self::Antigravity),
             "custom" => Ok(Self::Custom),
             _ => Err(crate::AppError::usage("unsupported provider")),
@@ -119,6 +123,7 @@ mod tests {
             (Provider::Opencode, "opencode"),
             (Provider::Copilot, "copilot"),
             (Provider::Cursor, "cursor"),
+            (Provider::Grok, "grok"),
             (Provider::Antigravity, "antigravity"),
             (Provider::Custom, "custom"),
         ];

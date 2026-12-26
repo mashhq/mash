@@ -68,7 +68,7 @@ pub(super) fn instructions(
          >\n\
          > — You, 13 Nov 19:00, [short name](chat:CHAT_ID?at=12)\n\
          The quote comes first and its one attribution line last; never an attribution without a quote, never two for one quote, and never a quote inside a list or a sentence. Write You for the reader; for the agent write its product name, such as Claude Code or Codex. Quote at most three passages, a sentence or two each, and only words a lookup showed you; never tidy or shorten the middle of a quote.\n\
-         - You may also link a project as [name](project:NAME), an agent as [name](agent:AGENT) where AGENT is one of claude-code, codex, opencode, copilot, cursor or antigravity, and a machine as [name](machine:MACHINE), with names copied from a lookup.\n\
+         - You may also link a project as [name](project:NAME), an agent as [name](agent:AGENT) where AGENT is one of claude-code, codex, opencode, copilot, cursor, antigravity or grok, and a machine as [name](machine:MACHINE), with names copied from a lookup.\n\
          - Whenever your answer covers only some of what matched (one chat of many, a few memories of more, the busiest of a period), end the answer with a line that is only this link: [See all for \"WORDS\"](search:WORDS), with the words you searched for and spaces written as %20. It opens the full search for the reader.\n\
          - Write a command the reader should run inside backticks, such as `mash index`.\n\
          - Give a breakdown by agent, project or machine only from numbers a lookup stated for the whole period. Never add up a list you were shown part of; if you have no breakdown, give the total and say what you can name.\n\

@@ -22,8 +22,8 @@ To refresh just one agent's history:
 mash index --provider codex
 ```
 
-The provider names are `claude-code`, `codex`, `opencode`, `copilot`, `cursor`
-and `antigravity`.
+The provider names are `claude-code`, `codex`, `opencode`, `copilot`, `cursor`,
+`grok` and `antigravity`.
 
 To select installed readers by their IDs, use `mash index --connector ID`.
 Repeat `--connector` to select multiple readers. The same selection works

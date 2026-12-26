@@ -121,6 +121,16 @@ fn cursor_accepts(path: &Path, explicit: bool) -> bool {
         || (explicit && path.extension().is_some_and(|e| e == "db"))
 }
 
+fn grok_parse(source: &HistorySource) -> Result<ParsedFile, AppError> {
+    crate::cursor::grok::parse(&source.identity)
+}
+
+fn grok_accepts(path: &Path, explicit: bool) -> bool {
+    // `agent-host/sessions/<session>/session.sqlite`
+    path.file_name().is_some_and(|name| name == "session.sqlite")
+        || (explicit && path.extension().is_some_and(|e| e == "sqlite"))
+}
+
 fn antigravity_parse(source: &HistorySource) -> Result<ParsedFile, AppError> {
     crate::antigravity::parse(&source.identity)
 }
@@ -195,6 +205,16 @@ pub static CONNECTORS: &[ConnectorDef] = &[
         parse: cursor_parse,
         accepts: cursor_accepts,
         expand: Some(crate::cursor::discover),
+        transform: None,
+        decorate: None,
+        parse_cache: false,
+        resume_applies: never_resumes,
+    },
+    ConnectorDef {
+        provider: Provider::Grok,
+        parse: grok_parse,
+        accepts: grok_accepts,
+        expand: Some(crate::cursor::grok::discover),
         transform: None,
         decorate: None,
         parse_cache: false,

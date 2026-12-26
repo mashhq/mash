@@ -22,6 +22,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                 (path, connection)
             }
             Format::WorkspaceState => unreachable!("holds no chats to retrieve"),
+            Format::Grok => unreachable!("read by the grok provider"),
         };
         assert!(path.exists());
         let models = std::path::PathBuf::from(std::env::var_os("MASH_TEST_MODELS_DIR").unwrap());

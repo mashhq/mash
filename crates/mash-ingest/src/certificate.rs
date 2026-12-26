@@ -28,6 +28,7 @@ const fn adapter_interpretation(provider: Provider) -> u32 {
         | Provider::Opencode
         | Provider::Copilot
         | Provider::Cursor
+        | Provider::Grok
         | Provider::Antigravity
         | Provider::Custom => 0,
     }
