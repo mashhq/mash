@@ -220,8 +220,9 @@ def _request(reader: BinaryIO) -> Request | RejectedRequest | None:
 def _write(writer: BinaryIO, payload: bytes) -> None:
     if not 0 < len(payload) <= MAX_FRAME:
         raise InvalidChat("connector message exceeds the frame limit")
-    writer.write(FRAME.pack(len(payload)))
-    writer.write(payload)
+    # One write per frame: a watch thread's `changed` can then never land
+    # between a frame's length prefix and its payload.
+    writer.write(FRAME.pack(len(payload)) + payload)
 
 
 def _send(writer: BinaryIO, value: dict[str, JSON]) -> None:

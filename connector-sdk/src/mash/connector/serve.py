@@ -5,9 +5,10 @@ the names it uses from here.
 """
 
 import sys
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from .chat import Chat
 from .codec import Sequence, encode
@@ -27,11 +28,29 @@ from .connector import (
     Scan,
     SetParseCache,
     Stop,
+    WatchPush,
     _request,
     _send,
     _write,
 )
 from .models import JSON
+from .watch import WATCH_INTERVAL, PushWatch, plain_roots
+
+
+class _Frames:
+    """Serialize whole-frame writes from the serve loop and the watch thread."""
+
+    def __init__(self, inner: BinaryIO) -> None:
+        self._inner = inner
+        self._lock = threading.Lock()
+
+    def write(self, data: bytes) -> int:
+        with self._lock:
+            return self._inner.write(data)
+
+    def flush(self) -> None:
+        with self._lock:
+            self._inner.flush()
 
 
 def _batches(chat: Chat) -> Iterator[list[bytes]]:
@@ -155,6 +174,8 @@ def serve(
     on_configure: Callable[[tuple[Path, ...], bool], None] | None = None,
     read_batch: bool = False,
     read_current: bool = False,
+    watch_push: bool = True,
+    watch_interval: float = WATCH_INTERVAL,
 ) -> None:
     """Serve scans and reads until Mash closes the pipe or asks the reader to stop.
 
@@ -172,9 +193,18 @@ def serve(
     ``read_current`` opt into the host's batch and current-revision reads;
     both are served in request order with per-read isolation, and are only
     advertised in the hello when enabled.
+
+    ``watch_push`` (on by default) advertises push watching. When the host
+    subscribes, every configured root must be a regular file or a directory
+    (or not exist yet); the loop then polls the plain-file stamps under the
+    roots every ``watch_interval`` seconds and pushes ``changed`` when one
+    moves, or ``watch_stopped`` when the roots can no longer be stamped. Any
+    other root refuses the subscription and the host keeps polling. Pass
+    ``watch_push=False`` for a reader whose changes plain-file stamps under
+    its roots cannot see.
     """
     reader = sys.stdin.buffer if reader is None else reader
-    writer = sys.stdout.buffer if writer is None else writer
+    writer = cast(BinaryIO, _Frames(sys.stdout.buffer if writer is None else writer))
     first = _request(reader)
     if first is None:
         return
@@ -187,125 +217,166 @@ def serve(
         hello["read_batch"] = True
     if read_current:
         hello["read_current"] = True
+    if watch_push:
+        hello["watch_push"] = True
     _send(writer, hello)
     writer.flush()
 
+    def push(event: dict[str, JSON]) -> None:
+        _send(writer, event)
+        writer.flush()
+
     roots: tuple[Path, ...] | None = None
-    while (request := _request(reader)) is not None and not isinstance(request, Stop):
-        match request:
-            case RejectedRequest(request_id=request_id):
-                failure: dict[str, JSON] = {
-                    "type": "failed",
-                    "reason": "invalid_configuration",
-                }
-                if request_id is not None:
-                    failure["request_id"] = request_id
-                _send(writer, failure)
-            case Configure(roots=paths, authoritative=authoritative):
-                configured = tuple(Path(path) for path in paths)
-                if on_configure is not None:
-                    try:
-                        on_configure(configured, authoritative)
-                    except Exception:  # noqa: BLE001 - refusal, not death.
-                        _send(
-                            writer,
-                            {"type": "failed", "reason": "invalid_configuration"},
-                        )
+    watch: PushWatch | None = None
+    try:
+        while (request := _request(reader)) is not None and not isinstance(
+            request, Stop
+        ):
+            match request:
+                case RejectedRequest(request_id=request_id):
+                    failure: dict[str, JSON] = {
+                        "type": "failed",
+                        "reason": "invalid_configuration",
+                    }
+                    if request_id is not None:
+                        failure["request_id"] = request_id
+                    _send(writer, failure)
+                case Configure(roots=paths, authoritative=authoritative):
+                    configured = tuple(Path(path) for path in paths)
+                    if on_configure is not None:
+                        try:
+                            on_configure(configured, authoritative)
+                        except Exception:  # noqa: BLE001 - refusal, not death.
+                            _send(
+                                writer,
+                                {"type": "failed", "reason": "invalid_configuration"},
+                            )
+                            writer.flush()
+                            continue
+                    roots = configured
+                    if watch is not None:
+                        watch.retarget(roots)
+                    _send(writer, {"type": "configured"})
+                case WatchPush() if watch_push and roots is not None:
+                    if watch is None:
+                        if not plain_roots(roots):
+                            _send(
+                                writer,
+                                {"type": "failed", "reason": "invalid_configuration"},
+                            )
+                            writer.flush()
+                            continue
+                        # The baseline exists before the host hears
+                        # `watching`, so no change after it is missed.
+                        watch = PushWatch(roots, push, interval=watch_interval)
+                        _send(writer, {"type": "watching"})
                         writer.flush()
+                        watch.start()
                         continue
-                roots = configured
-                _send(writer, {"type": "configured"})
-            case ReadBatch(reads=reads) if roots is not None and read_batch:
-                for pending in reads:
-                    _read_chat(
-                        writer,
-                        Read(
-                            type="read",
-                            request_id=pending.request_id,
-                            source=pending.source,
-                        ),
-                        roots,
-                        read,
-                    )
-            case ReadCurrent(reads=reads) if roots is not None and read_current:
-                for pending in reads:
-                    _read_chat(
-                        writer,
-                        Read(
-                            type="read",
-                            request_id=pending.request_id,
-                            source=pending.source,
-                        ),
-                        roots,
-                        read,
-                        current=True,
-                    )
-            case SetParseCache():
-                # The SDK does not yet participate in the host parse cache.
-                # Report that honestly instead of dying on the request.
-                _send(
-                    writer,
-                    {"type": "parse_cache_configured", "enabled": False},
-                )
-            case Scan(request_id=request_id) if roots is None:
-                _send(
-                    writer,
-                    {
-                        "type": "failed",
-                        "request_id": request_id,
-                        "reason": "invalid_configuration",
-                    },
-                )
-            case Read(request_id=request_id) if roots is None:
-                _send(
-                    writer,
-                    {
-                        "type": "failed",
-                        "request_id": request_id,
-                        "reason": "invalid_configuration",
-                    },
-                )
-            case Scan(request_id=request_id, sessions=sessions) if roots is not None:
-                try:
-                    sources, complete = discover(roots)
-                    if sessions is not None:
-                        selected = set(sessions)
-                        sources = (
-                            source for source in sources if source.key in selected
-                        )
-                    for source in sources:
-                        _send(
+                    # A repeated subscription keeps the one watch it has.
+                    _send(writer, {"type": "watching"})
+                case ReadBatch(reads=reads) if roots is not None and read_batch:
+                    for pending in reads:
+                        _read_chat(
                             writer,
-                            {
-                                "type": "source",
-                                "request_id": request_id,
-                                "source": source.model_dump(mode="json"),
-                            },
+                            Read(
+                                type="read",
+                                request_id=pending.request_id,
+                                source=pending.source,
+                            ),
+                            roots,
+                            read,
                         )
+                case ReadCurrent(reads=reads) if roots is not None and read_current:
+                    for pending in reads:
+                        _read_chat(
+                            writer,
+                            Read(
+                                type="read",
+                                request_id=pending.request_id,
+                                source=pending.source,
+                            ),
+                            roots,
+                            read,
+                            current=True,
+                        )
+                case SetParseCache():
+                    # The SDK does not yet participate in the host parse cache.
+                    # Report that honestly instead of dying on the request.
                     _send(
                         writer,
-                        {
-                            "type": "scan_finished",
-                            "request_id": request_id,
-                            "complete": complete,
-                        },
+                        {"type": "parse_cache_configured", "enabled": False},
                     )
-                except Exception:  # noqa: BLE001 - a scan failure is one request.
+                case Scan(request_id=request_id) if roots is None:
                     _send(
                         writer,
                         {
                             "type": "failed",
                             "request_id": request_id,
-                            "reason": "read_failed",
+                            "reason": "invalid_configuration",
                         },
                     )
-            case Read() if roots is not None:
-                _read_chat(writer, request, roots, read)
-            case _:
-                # Modelled but unsupported by this serving API (configure_inbox,
-                # read_batch, read_current, watch, watch_push, wait_for_change):
-                # the SDK advertises none of those capabilities in its hello,
-                # so a host that sends one gets a correlated refusal, never a
-                # dead connector.
-                _send(writer, {"type": "failed", "reason": "invalid_configuration"})
-        writer.flush()
+                case Read(request_id=request_id) if roots is None:
+                    _send(
+                        writer,
+                        {
+                            "type": "failed",
+                            "request_id": request_id,
+                            "reason": "invalid_configuration",
+                        },
+                    )
+                case Scan() if roots is not None:
+                    _scan(writer, discover, roots, request.request_id, request.sessions)
+                case Read() if roots is not None:
+                    _read_chat(writer, request, roots, read)
+                case _:
+                    # Modelled but unsupported by this serving API
+                    # (configure_inbox, watch, wait_for_change, and any
+                    # capability this serve was not asked to advertise, or
+                    # watch_push before configure): a correlated refusal,
+                    # never a dead connector.
+                    _send(writer, {"type": "failed", "reason": "invalid_configuration"})
+            writer.flush()
+    finally:
+        if watch is not None:
+            watch.stop()
+
+
+def _scan(
+    writer: BinaryIO,
+    discover: Discover,
+    roots: tuple[Path, ...],
+    request_id: int,
+    sessions: list[str] | None,
+) -> None:
+    try:
+        sources, complete = discover(roots)
+        if sessions is not None:
+            selected = set(sessions)
+            sources = (source for source in sources if source.key in selected)
+        for source in sources:
+            _send(
+                writer,
+                {
+                    "type": "source",
+                    "request_id": request_id,
+                    "source": source.model_dump(mode="json"),
+                },
+            )
+        _send(
+            writer,
+            {
+                "type": "scan_finished",
+                "request_id": request_id,
+                "complete": complete,
+            },
+        )
+    except Exception:  # noqa: BLE001 - a scan failure is one request.
+        _send(
+            writer,
+            {
+                "type": "failed",
+                "request_id": request_id,
+                "reason": "read_failed",
+            },
+        )
