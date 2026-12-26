@@ -38,7 +38,7 @@ let {
       <a class="btn sm p" href={issue.fix.href}>{issue.fix.label}<Icon icon={ArrowRightIcon} size={14} state="strong" /></a>
     {:else if issue.fix.kind === "plugin"}
       <CommandCopy text={issue.fix.byHand.command ?? "mash init --yes --no-index"} />
-      <p class="meta">Run it on {issue.fix.machine} after updating Mash there, then restart the agent.</p>
+      <p class="meta">Run it on {issue.fix.machine} after updating Ragabond there, then restart the agent.</p>
     {:else}
       {@const problem = issue.fix.problem}
       <p>{problem.fix}</p>

@@ -1,0 +1,9 @@
+{
+  "query": "token",
+  "route": "#/search?q=token",
+  "results": ["sign-in-tokens", "mobile-keychain-follow-up"],
+  "hrefs": [
+    "#/chat/sign-in-tokens?node=laptop&message=sign-in-tokens-1",
+    "#/chat/mobile-keychain-follow-up?node=workstation&message=mobile-keychain-follow-up-1"
+  ]
+}

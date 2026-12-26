@@ -224,9 +224,10 @@ test("without the service's annotation no Summarize is offered", async ({ page }
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
 });
 
-test("a search match names the chapter it is in, when Mash had the chat's chapters", async ({
+test("search opens the matched message from a compact row with chapter data", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const match = (id: string, chapter?: object) => ({
     chat_id: id,
     node_id: "local",
@@ -250,23 +251,34 @@ test("a search match names the chapter it is in, when Mash had the chat's chapte
     message_id: "m100",
     started_at: Date.UTC(2026, 11, 9, 14, 40),
   };
-  let title: string | undefined;
-  await route(page, "**/api/search?**", (r) =>
-    r.fulfill({
+  await route(page, "**/api/search?**", (r) => {
+    const query = new URL(r.request().url()).searchParams.get("q");
+    const named = query === "mobile";
+    return r.fulfill({
       json: {
-        query: "tokens",
+        query,
         unit: "chats",
-        results: [match("long", { ...second, ...(title ? { title } : {}) }), match("short")],
+        results: [
+          named ? match("named", { ...second, title: "Moving the mobile app" }) : match("long", second),
+          match("short"),
+        ],
         next_offset: null,
       },
-    }),
-  );
-  await page.goto("/#/search?q=tokens");
-  const long = page.getByRole("link", { name: /long fixture chat/ });
-  await expect(long).toContainText("Dec 9, 14:40 · chapter 2 of 3");
-  await expect(page.getByRole("link", { name: /short fixture chat/ })).not.toContainText("chapter");
-  // Once Mashy has named it, the name takes the start's place.
-  title = "Moving the mobile app";
-  await page.goto("/#/search?q=mobile");
-  await expect(long).toContainText("Moving the mobile app · chapter 2 of 3");
+    });
+  });
+  for (const [query, chat] of [["tokens", "long"], ["mobile", "named"]] as const) {
+    await page.goto(`/#/search?q=${query}`);
+    const list = page.getByRole("region", { name: "Chats" });
+    const long = list.getByRole("link", { name: new RegExp(`${chat} fixture chat`) });
+    const short = list.getByRole("link", { name: /short fixture chat/ });
+    await expect(long).toBeVisible();
+    await expect(short).toBeVisible();
+    await expect(long).not.toContainText(/chapter|Moving the mobile app/);
+    await expect(short).not.toContainText("chapter");
+    await expect(
+      page.getByRole("complementary", { name: "Preview" }).getByRole("link", {
+        name: "Open at this message",
+      }),
+    ).toHaveAttribute("href", `#/chat/${chat}?node=local&message=m120`);
+  }
 });

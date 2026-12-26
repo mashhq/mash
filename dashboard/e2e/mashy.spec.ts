@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const editable of [true, false])
-  test(`Mashy says up front that it isn't set up${editable ? "" : " and where to do it"}`, async ({
+  test(`Bondito says up front that it isn't set up${editable ? "" : " and where to do it"}`, async ({
     page,
   }) => {
     let asked = 0;
@@ -84,18 +84,19 @@ for (const editable of [true, false])
       }),
     );
     await page.goto("/");
-    await expect(page.getByRole("link", { name: /Port decision/ }).first()).toBeVisible();
-    await page.getByRole("button", { name: "Open Mashy" }).click();
-    const mashy = page.getByRole("region", { name: "Mashy" });
-    await expect(mashy.getByText("Mashy isn’t set up yet")).toBeVisible();
-    // No questions are offered that Mashy could not answer.
+    const resume = page.getByRole("region", { name: "Port decision", exact: true });
+    await expect(resume.getByRole("link", { name: "Open chat" })).toBeVisible();
+    await page.getByRole("button", { name: "Bondito", exact: true }).click();
+    const mashy = page.getByRole("region", { name: "Bondito" });
+    await expect(mashy.getByText("Bondito isn’t set up yet")).toBeVisible();
+    // No questions are offered that Bondito could not answer.
     await expect(mashy.locator(".mashy-sugg")).toHaveCount(0);
-    await expect(mashy.getByLabel("Ask Mashy about your past chats")).toBeDisabled();
+    await expect(mashy.getByLabel("Ask Bondito about your past chats")).toBeDisabled();
     if (editable) {
-      // The key is asked for right here, and Mashy is ready once it is saved.
+      // The key is asked for right here, and Bondito is ready once it is saved.
       await expect(mashy.getByRole("radio", { name: "OpenRouter" })).toBeChecked();
       await mashy.getByLabel("API key").fill("sk-or-test");
-      await mashy.getByRole("button", { name: "Turn on Mashy" }).click();
+      await mashy.getByRole("button", { name: "Turn on Bondito" }).click();
       await expect
         .poll(() => setups)
         .toEqual([
@@ -106,13 +107,13 @@ for (const editable of [true, false])
             model: "anthropic/claude-haiku-5.5",
           },
         ]);
-      await expect(mashy.getByText("Mashy isn’t set up yet")).toHaveCount(0);
-      await expect(mashy.getByLabel("Ask Mashy about your past chats")).toBeEnabled();
+      await expect(mashy.getByText("Bondito isn’t set up yet")).toHaveCount(0);
+      await expect(mashy.getByLabel("Ask Bondito about your past chats")).toBeEnabled();
       await expect(mashy.getByText("sk-or-test")).toHaveCount(0);
     } else {
       await expect(mashy).toContainText("doesn’t change settings");
       await expect(mashy.getByLabel("API key")).toHaveCount(0);
-      await expect(mashy.getByRole("link", { name: "How to set up Mashy" })).toHaveAttribute(
+      await expect(mashy.getByRole("link", { name: "Choose a model" })).toHaveAttribute(
         "target",
         "_blank",
       );
@@ -120,7 +121,7 @@ for (const editable of [true, false])
     expect(asked).toBe(0);
   });
 
-test("Mashy answers about the open chat, links its sources and reports failures", async ({
+test("Bondito answers about the open chat, links its sources and reports failures", async ({
   page,
 }) => {
   const asked: { messages: { role: string; content: string }[]; open_chat?: { id: string } }[] = [];
@@ -137,8 +138,8 @@ test("Mashy answers about the open chat, links its sources and reports failures"
     return route.fulfill({ contentType: "text/event-stream", body: reply });
   });
   await page.goto("/#/chat/ports");
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  const mashy = page.getByRole("region", { name: "Mashy" });
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
   await expect(mashy.getByText("About: Port decision")).toBeVisible();
   await mashy.getByRole("button", { name: "Summarise this chat" }).click();
   await expect(mashy.getByText("You chose port 8080 in")).toBeVisible();
@@ -170,13 +171,13 @@ test("Mashy answers about the open chat, links its sources and reports failures"
   expect(asked[2]?.messages).toEqual(asked[1]?.messages);
 
   // Closed, the circle stays; opening it again shows the same conversation.
-  await mashy.getByRole("button", { name: "Close Mashy" }).click();
+  await mashy.getByRole("button", { name: "Close Bondito" }).click();
   await expect(mashy).toHaveCount(0);
-  await page.getByRole("button", { name: "Open Mashy" }).click();
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
   await expect(mashy.getByText("Because 8080 was free.")).toBeVisible();
 });
 
-test("on a phone the Back button closes Mashy and returns to it from a linked chat", async ({
+test("on a phone the Back button closes Bondito and returns to it from a linked chat", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 700 });
@@ -192,18 +193,16 @@ test("on a phone the Back button closes Mashy and returns to it from a linked ch
         }),
   );
   await page.goto("/#/");
-  const mashy = page.getByRole("region", { name: "Mashy" });
-  await page.getByRole("button", { name: "Open Mashy" }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
   await expect(mashy).toBeVisible();
-  // The page behind the sheet is not drawn, so none of it shows round a
-  // phone's own bars.
-  await expect(page.locator("#col")).toBeHidden();
+  await expect(page.locator("#col")).toBeVisible();
   await page.goBack();
   await expect(mashy).toHaveCount(0);
   await expect(page.locator("#col")).toBeVisible();
   await expect(page).toHaveURL(/#\/$/);
 
-  await page.getByRole("button", { name: "Open Mashy" }).click();
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
   await mashy.getByRole("textbox").fill("which port?");
   await mashy.getByRole("textbox").press("Enter");
   await mashy.locator("a.mashy-chip").click();
@@ -216,47 +215,34 @@ test("on a phone the Back button closes Mashy and returns to it from a linked ch
   // the chat started with.
   await expect(mashy.locator(".mashy-sugg.next button")).toHaveCount(3);
   // Closing it with its own button leaves the page where it was.
-  await mashy.getByRole("button", { name: "Close Mashy" }).click();
+  await mashy.getByRole("button", { name: "Close Bondito" }).click();
   await expect(mashy).toHaveCount(0);
   await expect(page).toHaveURL(/#\/$/);
 });
 
-test("the Mashy window can be dragged by its header and stays on screen", async ({ page }) => {
+test("Bondito stays in its band when the header is dragged", async ({ page }) => {
   await page.route("**/api/assistant**", (route) =>
     route.fulfill({ json: { enabled: true, model: "test/model" } }),
   );
-  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  const panel = page.locator("#mashy");
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Bondito" });
+  await expect(panel).toBeVisible();
   const before = await panel.boundingBox();
-  if (!before) throw new Error("Mashy did not open");
+  if (!before) throw new Error("Bondito did not open");
   await page.mouse.move(before.x + 120, before.y + 20);
   await page.mouse.down();
   await page.mouse.move(before.x - 180, before.y - 80, { steps: 5 });
   await page.mouse.up();
-  const after = await panel.boundingBox();
-  expect(after?.x).toBeCloseTo(before.x - 300, 0);
-  expect(after?.y).toBeCloseTo(before.y - 100, 0);
-
-  // Dragged far past a corner, the whole window is still visible.
-  await page.mouse.move((after?.x ?? 0) + 120, (after?.y ?? 0) + 20);
-  await page.mouse.down();
-  await page.mouse.move(-500, -500, { steps: 5 });
-  await page.mouse.up();
-  const corner = await panel.boundingBox();
-  expect(corner?.x).toBe(8);
-  expect(corner?.y).toBe(8);
-
-  // The place is kept across a reload, and a double click puts it back.
+  expect(await panel.boundingBox()).toEqual(before);
   await page.reload();
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  expect((await panel.boundingBox())?.x).toBe(8);
-  await page.locator("#mashy > header strong").dblclick();
-  expect((await panel.boundingBox())?.x).toBeCloseTo(before.x, 0);
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  expect(await panel.boundingBox()).toEqual(before);
 });
 
-test("while Mashy looks, a ring turns and what it says changes", async ({ page }) => {
+test("while Bondito looks, a ring turns and what it says changes", async ({ page }) => {
   await page.route("**/api/assistant**", async (route) => {
     if (route.request().method() === "GET")
       return route.fulfill({ json: { enabled: true, model: "test/model" } });
@@ -271,8 +257,8 @@ test("while Mashy looks, a ring turns and what it says changes", async ({ page }
     });
   });
   await page.goto("/#/chat/ports");
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  const mashy = page.getByRole("region", { name: "Mashy" });
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
   await mashy.getByRole("button", { name: "Summarise this chat" }).click();
   await expect(mashy.locator(".mashy-ring")).toBeVisible();
   // A screen reader hears one steady line, not every change.
@@ -311,8 +297,8 @@ test("an answer can quote, point to places, offer the full search and a command 
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  const mashy = page.getByRole("region", { name: "Mashy" });
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
   await mashy.getByRole("button", { name: "What did I work on yesterday?" }).click();
   await expect(mashy.locator("a.mashy-chip.place")).toHaveText([
     "project",
@@ -367,8 +353,8 @@ test("selected text in a transcript can be asked about", async ({ page }) => {
     selection?.removeAllRanges();
     selection?.addRange(range);
   });
-  await page.getByRole("button", { name: "Ask Mashy" }).click();
-  const mashy = page.getByRole("region", { name: "Mashy" });
+  await page.getByRole("button", { name: "Ask Bondito" }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
   await expect(mashy.locator(".mashy-passage")).toContainText("Which port?");
   await mashy.screenshot({ path: process.env.MASHY_SHOT_PICK ?? "test-results/mashy-pick.png" });
   await mashy.getByRole("button", { name: "Explain this in plain words" }).click();
@@ -389,7 +375,7 @@ test("selected text in a transcript can be asked about", async ({ page }) => {
     document.getSelection()?.removeAllRanges();
     document.getSelection()?.addRange(range);
   });
-  await page.getByRole("button", { name: "Ask Mashy" }).click();
+  await page.getByRole("button", { name: "Ask Bondito" }).click();
   const log = mashy.locator(".mashy-log > *");
   await expect(log.last()).toContainText("Was this changed later?");
   await expect(log.nth(-2)).toContainText("Which port?");

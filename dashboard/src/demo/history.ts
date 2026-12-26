@@ -15,7 +15,7 @@ const ownChats: readonly DemoChat[] = [
     places.mobile,
     0.02,
     [
-      user("Use the Mash resume skill to tell me where we left off on mobile sign-in."),
+      user("Use the Ragabond resume skill to tell me where we left off on mobile sign-in."),
       agent(
         "I found the saved storefront decision and the Claude Code chat on your laptop. You said: “OK, go with the tokens. Keep the mobile app on the same scheme.”\n\nThe storefront already uses fifteen-minute access tokens and revokes the refresh token on sign-out. The mobile task is still open: store the refresh token in the device keychain, use it when refreshing an access token, and clear it on sign-out.",
       ),

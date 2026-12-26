@@ -57,10 +57,7 @@ async function mock(page: Page): Promise<URL[]> {
 
 const menu = (page: Page) => page.getByRole("menu", { name: "Show history from" });
 async function openSwitcher(page: Page): Promise<void> {
-  if ((page.viewportSize()?.width ?? 0) <= 800) {
-    await page.getByRole("button", { name: "Open navigation" }).click();
-    await page.locator("#rail .vw-b").click();
-  } else await page.locator("#top .vw-b").click();
+  await page.locator(".sx.shown .vw-b").click();
   await expect(menu(page)).toBeVisible();
 }
 

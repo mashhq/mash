@@ -77,7 +77,7 @@ export const insightReads = {
   "/api/insights/chats": () => themeCatalogFixture(Date.now()),
   "/api/insights/status": (): Answer<"/api/insights/status"> => ({
     available: true,
-    message: "Mash Insights is ready.",
+    message: "Ragabond Insights is ready.",
   }),
   "/api/insights/schema": () => insightSchemaFixture,
 };
@@ -175,7 +175,7 @@ export function insightFixture(
     rows,
     truncated: false,
     warnings: [
-      "Sample history. The demo supports the built-in query patterns; run custom SQL in your own Mash installation.",
+      "Sample history. The demo supports the built-in query patterns; run custom SQL in your own Ragabond installation.",
     ],
     visualization: null,
     provenance: {

@@ -36,7 +36,10 @@ class Refusal {
 }
 const refuse = (status: number, message: string): Refusal => new Refusal(status, message);
 const notInDemo = (what: string): Refusal =>
-  refuse(403, `${what} is switched off in the demo. Install Mash to use it on your own history.`);
+  refuse(
+    403,
+    `${what} is switched off in the demo. Install Ragabond to use it on your own history.`,
+  );
 
 function updatedAt(chat: DemoChat, now: number): number {
   return Math.round(now - chat.daysAgo * DAY);
@@ -123,7 +126,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
         (!machines.length || machines.includes(chat.machine)) &&
         (!projects.length || projects.includes(chat.project)) &&
         updatedAt(chat, now) >= since &&
-        // As Mash does, subagent chats are left out unless the search asks.
+        // Include subagent chats only when the search requests them.
         (!chat.subagent || params.get("include_subagents") === "true"),
     )
     .flatMap((chat) => {
@@ -168,7 +171,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
     results,
     next_offset: null,
     notice:
-      "Demo search matches exact words and phrases. Installed Mash also supports prefixes, small typos, and optional search by meaning.",
+      "Demo search matches exact words and phrases. Installed Ragabond also supports prefixes, small typos, and optional search by meaning.",
   };
 }
 
@@ -189,7 +192,7 @@ function view(params: URLSearchParams, now: number): Answer<"/api/view"> | Refus
   return { id, messages: messages(chat, now) };
 }
 
-/** Every demo chat that touched one reference, oldest first, as `mash dash` pages them. */
+/** Return the demo chats that touched a reference, paginated oldest first. */
 function touching(params: URLSearchParams, now: number): Answer<"/api/reference"> {
   const [kind, key] = [params.get("kind") ?? "", params.get("key") ?? ""];
   const offset = Number(params.get("offset") ?? 0);
@@ -217,7 +220,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   },
   "/api/insights/time-zone": () => ({ time_zone: demoTimeZone, source: "configured" }),
   "/api/insights/builder/catalog": () =>
-    refuse(403, "Builder catalog discovery is available in an installed Mash instance."),
+    refuse(403, "Builder catalog discovery is available in an installed Ragabond instance."),
   "/api/health": () => ({ build: tools.build_revision }),
   "/api/assistant": () => ({ enabled: false, model: null }), // the demo has no model to ask
   "/api/assistant/models": () => refuse(404, "No assistant is configured in the demo."),
@@ -312,7 +315,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
                 state: "unverified" as const,
                 message:
                   "Codex hook trust record exists; only Codex can verify its hash against the effective hook definition.",
-                remediation: "Open /hooks in Codex, review and trust the current Mash hooks.",
+                remediation: "Open /hooks in Codex, review and trust the current Ragabond hooks.",
               },
             ]
           : []),
@@ -324,7 +327,7 @@ function isRead(path: string): path is ReadPath {
   return Object.hasOwn(reads, path);
 }
 
-/** The answer `mash dash` would give to one request, from the demo's history. */
+/** Answer a dashboard request using the demo history. */
 export function respond(url: string, method: string, now: number): Reply {
   const { pathname, searchParams } = new URL(url, "http://demo.invalid");
   const answer =
@@ -332,7 +335,7 @@ export function respond(url: string, method: string, now: number): Reply {
       ? notInDemo("Changing anything")
       : isRead(pathname)
         ? reads[pathname](searchParams, now)
-        : refuse(404, "This part of Mash is not in the demo.");
+        : refuse(404, "This part of Ragabond is not in the demo.");
   return answer instanceof Refusal
     ? { status: answer.status, body: { error: { message: answer.message } } }
     : { status: 200, body: answer };
@@ -357,7 +360,7 @@ function projectChanged(sent: Sent<"/api/projects/change">): Reply {
     : { status: 200, body: answer };
 }
 
-/** Installed by the demo's entry point in place of requests to `mash dash`. */
+/** The demo entry point installs this handler in place of dashboard requests. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
   const sent = typeof init.body === "string" ? JSON.parse(init.body) : null;

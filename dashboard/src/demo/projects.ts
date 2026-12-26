@@ -4,7 +4,7 @@ import { records } from "./records";
 import type { DemoChat } from "./writing";
 
 // The demo's projects. The storefront was renamed (its earlier address is
-// joined to it, as Mash joins a rename by itself), the billing service has
+// joined to it, as Ragabond joins a rename by itself), the billing service has
 // worktrees, the runbooks are a folder with no repository that someone named
 // and joined a second folder to, and one scratch folder is in no project.
 // Changes made on the page are kept until it is reloaded.
@@ -67,7 +67,7 @@ export function resetProjects(): void {
 
 const keyOf = (identifier: Identifier) =>
   identifier.kind === "folder" ? `${identifier.node_id}:${identifier.path}` : identifier.address;
-/** An address in Mash's one spelling, such as `github.com/owner/name`. */
+/** An address in Ragabond's one spelling, such as `github.com/owner/name`. */
 function address(repository: string): string {
   return repository
     .replace(/^[a-z+]+:\/\//, "")

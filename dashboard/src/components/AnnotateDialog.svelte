@@ -91,7 +91,7 @@ const refused = $derived(estimate ? blocked(estimate) : undefined);
   }
   .an-f {
     margin: 12px 0 0;
-    color: var(--status-bad-text);
+    color: var(--text-strong);
     font-size: 13px;
   }
   .an-a {

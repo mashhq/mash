@@ -55,7 +55,7 @@ const plural = (count: number, word: string): string => `${count} ${word}${count
 const writer = $derived.by(() => {
   if (!writeup) return "";
   const by = writeup.generated_by;
-  if (by.via === "mashy") return by.model ? `Mashy (${by.model})` : "Mashy";
+  if (by.via === "mashy") return by.model ? `Bondito (${by.model})` : "Bondito";
   return by.agent && isAgent(by.agent) ? agentInfo(by.agent).name : (by.agent ?? "your agent");
 });
 const when = $derived(
@@ -72,8 +72,8 @@ const when = $derived(
 <footer class="card foot" aria-label="About this reflection">
   <div class="about">
     {#if read}<p>Read {plural(read.chats, "chat")} from {plural(read.agents.length, "agent")} on {plural(read.machines.length, "machine")}.</p>{/if}
-    {#if writeup}<p>Written by {writer} on {when}, from your Mash history.</p>
-    {:else}<p>Counted by Mash from your history. Nothing written yet.</p>{/if}
+    {#if writeup}<p>Written by {writer} on {when}, from your Ragabond history.</p>
+    {:else}<p>Counted by Ragabond from your history. Nothing written yet.</p>{/if}
   </div>
   <div class="controls">
     <button class="btn sm" type="button" disabled={refreshing} onclick={onrefresh}><Icon icon={ArrowClockwiseIcon} size={14} />{refreshing ? "Refreshing…" : "Refresh"}</button>

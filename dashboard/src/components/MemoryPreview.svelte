@@ -188,6 +188,6 @@ const EVIDENCE = 2;
     color: var(--text-strong);
   }
   .pv-open:hover {
-    color: var(--accent);
+    color: var(--text-strong);
   }
 </style>

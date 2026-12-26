@@ -469,7 +469,7 @@ test("Export downloads the entire chat as safe HTML and Markdown", async ({ page
   // At the start of the chat nothing loads above the menu to move it.
   await page.getByRole("button", { name: "First message" }).click();
   await expect(page.locator("#message-message-0")).toBeInViewport();
-  const openExport = page.getByRole("button", { name: "Export", exact: true });
+  const openExport = page.getByRole("button", { name: "Chat actions", exact: true });
   for (const format of ["Markdown", "HTML"]) {
     await openExport.click();
     const downloaded = page.waitForEvent("download");

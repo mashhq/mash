@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Mashy streams its answer after direct lookups and can stop a pending lookup", async ({
+test("Bondito streams its answer after direct lookups and can stop a pending lookup", async ({
   page,
 }) => {
   await page.route("**/api/assistant**", (route) =>
@@ -36,13 +36,13 @@ test("Mashy streams its answer after direct lookups and can stop a pending looku
   const ready = page.waitForResponse((response) => response.url().includes("/api/assistant"));
   await page.goto("/");
   await ready;
-  await page.getByRole("button", { name: "Open Mashy" }).click();
-  const mashy = page.getByRole("region", { name: "Mashy" });
+  await page.getByRole("button", { name: "Bondito", exact: true }).click();
+  const mashy = page.getByRole("region", { name: "Bondito" });
   const send = async (event: unknown) =>
     page.evaluate((detail) => {
       window.dispatchEvent(new CustomEvent("mash-test-answer", { detail }));
     }, event);
-  await mashy.getByLabel("Ask Mashy about your past chats").fill("What did we decide?");
+  await mashy.getByLabel("Ask Bondito about your past chats").fill("What did we decide?");
   await mashy.getByRole("button", { name: "Send", exact: true }).click();
   await expect(mashy.getByRole("status")).toHaveText("Searching your history…");
   await send({ type: "text", delta: "I will look up the decision." });
@@ -57,7 +57,7 @@ test("Mashy streams its answer after direct lookups and can stop a pending looku
     mashy.getByText("The final decision was to use the demo port.", { exact: true }),
   ).toBeVisible();
   await expect(mashy.getByText("Answer in progress", { exact: true })).toHaveCount(0);
-  await mashy.getByLabel("Ask Mashy about your past chats").fill("And next?");
+  await mashy.getByLabel("Ask Bondito about your past chats").fill("And next?");
   await mashy.getByRole("button", { name: "Send", exact: true }).click();
   await expect(mashy.getByRole("status")).toHaveText("Searching your history…");
   await mashy.getByRole("button", { name: "Stop", exact: true }).click();

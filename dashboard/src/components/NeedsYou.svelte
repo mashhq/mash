@@ -35,9 +35,9 @@ let { count }: { count: number } = $props();
     align-items: center;
     gap: 2px;
     font-weight: var(--weight-label);
-    color: var(--accent);
+    color: var(--text-body);
   }
   a:hover {
-    color: var(--accent-strong);
+    color: var(--text-strong);
   }
 </style>

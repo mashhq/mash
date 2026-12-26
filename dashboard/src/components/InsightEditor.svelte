@@ -76,7 +76,7 @@ function run(): void {
     <ToggleGroup.Root type="single" value={mode} onValueChange={changeMode} aria-label="Query editor">
       <ToggleGroup.Item value="visual">Build a query</ToggleGroup.Item><ToggleGroup.Item value="sql">SQL</ToggleGroup.Item>
     </ToggleGroup.Root>
-    <a href="#/settings?section=assistant">Ask Mashy about your history</a>
+    <a href="#/settings?section=assistant">Ask Bondito about your history</a>
   </div>
   {#if mode === "visual"}
     <div class="builder">
@@ -122,7 +122,7 @@ function run(): void {
   dl { margin-bottom: 0; } dt { font: 11px var(--type-mono); color: var(--text-body); } small { display: block; color: var(--text-faint); font-size: 10px; }
   dd { margin: 4px 0 12px; font-size: 11px; color: var(--text-muted); }
   :global(.insighteditor-code) { font: 11px/1.6 var(--type-mono); overflow: auto; }
-  .problem { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--status-warn); color: var(--text-body); line-height: 1.6; overflow-wrap: anywhere; }
+  .problem { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--status-needs-you); color: var(--text-body); line-height: 1.6; overflow-wrap: anywhere; }
   .run { display: flex; gap: 8px; margin-top: 20px; }
   @media (max-width: 700px) { .sql-layout { grid-template-columns: minmax(0, 1fr); } .builder { flex-wrap: wrap; } aside { max-height: 240px; } }
 </style>

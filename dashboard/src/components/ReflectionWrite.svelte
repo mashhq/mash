@@ -7,10 +7,10 @@ import type { Reflection } from "../lib/api";
 import type { Period } from "../lib/reflectionPeriod";
 import { settingsHref } from "../lib/route.svelte";
 
-// How the written part of a month stands. Mashy writes a month by itself
+// How the written part of a month stands. Bondito writes a month by itself
 // when it is opened with nothing written, so here it is shown writing,
 // failing with a way to try again, or offered again for a month whose
-// history changed; without Mashy, where to set it up. `stale` says the
+// history changed; without Bondito, where to set it up. `stale` says the
 // earlier writeup no longer matches.
 let {
   period,
@@ -22,7 +22,7 @@ let {
   onwrite,
 }: {
   period: Period;
-  /** Whether Mashy is set up and on. */
+  /** Whether Bondito is set up and on. */
   mashy: boolean;
   stale?: boolean;
   /** The month's chats: with none, there is nothing to write. */
@@ -33,7 +33,7 @@ let {
   onwrite: () => void;
 } = $props();
 const failure = $derived(refused || (writing?.state === "failed" ? writing.reason : ""));
-// About to start: an unwritten month Mashy writes by itself.
+// About to start: an unwritten month Bondito writes by itself.
 const busy = $derived(
   !failure && (writing?.state === "writing" || (!stale && mashy && chats > 0 && writing === null)),
 );
@@ -41,10 +41,10 @@ const busy = $derived(
 
 <section class="card write" class:stale={stale && !busy} aria-labelledby="reflection-write" aria-busy={busy}>
   {#if busy}
-    <h2 id="reflection-write" role="status"><span class="spark"><Icon icon={SparkleIcon} size={16} /></span>Mashy is writing your month…</h2>
+    <h2 id="reflection-write" role="status"><span class="spark"><Icon icon={SparkleIcon} size={16} /></span>Bondito is writing your month…</h2>
     <p>It reads the chats of {period.short} and cites a message for every claim. This takes a minute or two; the numbers below are already counted.</p>
   {:else if failure}
-    <h2 id="reflection-write"><Icon icon={WarningIcon} size={16} state="strong" />Mashy could not write {period.short}</h2>
+    <h2 id="reflection-write"><Icon icon={WarningIcon} size={16} state="strong" />Bondito could not write {period.short}</h2>
     <p role="alert">{failure}</p>
     {#if mashy}<div class="actions"><button class="btn" type="button" onclick={onwrite}><Icon icon={ArrowClockwiseIcon} size={15} />Try again</button></div>{/if}
   {:else}
@@ -58,7 +58,7 @@ const busy = $derived(
       <h2 id="reflection-write">{period.short} is not written yet</h2>
     {/if}
     {#if !mashy && chats > 0}
-      <p>Mashy writes your month once its model service is set up. <a class="a" href={settingsHref("assistant")}>Set up Mashy</a></p>
+      <p>Bondito writes your month once its model service is set up. <a class="a" href={settingsHref("assistant")}>Set up Bondito</a></p>
     {:else if stale && chats > 0}
       <div class="actions"><button class="btn p" type="button" onclick={onwrite}><Icon icon={SparkleIcon} size={15} state="strong" />Write again</button></div>
     {/if}
@@ -67,9 +67,9 @@ const busy = $derived(
 
 <style>
   .write { display: grid; gap: 12px; }
-  .write.stale { border-color: var(--status-warn-text); }
+  .write.stale { border-color: var(--status-needs-you); }
   h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; color: var(--text-strong); letter-spacing: -0.02em; }
-  .stale h2 { color: var(--status-warn-text); }
+  .stale h2 { color: var(--text-strong); }
   p { margin: 0; color: var(--text-muted); font-size: 13.5px; line-height: 1.6; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .spark { display: inline-flex; color: var(--text-muted); animation: breathe 2.4s ease-in-out infinite; }

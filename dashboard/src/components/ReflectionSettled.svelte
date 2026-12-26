@@ -115,7 +115,7 @@ const more = (shown: number, all: number) =>
       </div>
     {/each}
   {/if}
-  <p class="note">Counted by Mash from your saved memory{more(memory.changed_mind.length, memory.changes)}{more(memory.ended.length, memory.endings)}.</p>
+  <p class="note">Counted by Ragabond from your saved memory{more(memory.changed_mind.length, memory.changes)}{more(memory.ended.length, memory.endings)}.</p>
 </section>
 
 <style>

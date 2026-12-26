@@ -20,7 +20,7 @@ const detail = $derived(
   ["Load failed", "Failed to fetch", "NetworkError when attempting to fetch resource."].includes(
     message,
   )
-    ? "Could not reach Mash. Check your connection and that the dashboard server is running, then retry."
+    ? "Could not reach Ragabond. Check your connection and that the dashboard server is running, then retry."
     : message,
 );
 </script>

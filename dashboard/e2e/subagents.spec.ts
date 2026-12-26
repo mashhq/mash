@@ -172,23 +172,18 @@ for (const width of [1440, 390]) {
       await page.goto("/#/search");
       const list = page.locator("#reslist");
       await expect(list.getByText(parent.title)).toBeVisible();
-      await expect(list.locator(".chatrow").filter({ hasText: parent.title })).toContainText(
-        "2 subagents",
-      );
       await expect(list.getByText(windows.subagent.label)).toHaveCount(0);
       // A subagent whose parent is not here stays a row of its own.
-      await expect(list.getByText("Popper")).toBeVisible();
-      await expect(list.getByText("subagent of a chat not on this machine")).toBeVisible();
+      await expect(list.getByRole("link", { name: /Popper/ })).toHaveAttribute("href", /#\/chat\/codex-child\?/);
       // A title that reads like a brief is no evidence.
       await expect(list.getByText(plain.title)).toBeVisible();
-      await expect(page.getByText("3 chats · 2 subagent chats folded in")).toBeVisible();
+      await expect(list.locator("[data-row]")).toHaveCount(3);
       await shoot(page, "list-folded");
       await page.goto("/#/search?subagents=shown");
       await expect(list.getByText(windows.subagent.label)).toBeVisible();
-      await expect(
-        list.locator(".chatrow").filter({ hasText: windows.subagent.label }),
-      ).toContainText(`subagent of ${parent.title}`);
-      await expect(page.getByText("5 chats", { exact: true })).toBeVisible();
+      await expect(list.locator(".chatrow").filter({ hasText: windows.subagent.label }))
+        .toHaveAttribute("href", /#\/chat\/agent-windows\?/);
+      await expect(list.locator("[data-row]")).toHaveCount(5);
     });
 
     test("a parent lists its subagents and links the call that started one", async ({ page }) => {
@@ -224,7 +219,7 @@ for (const width of [1440, 390]) {
       ).toBeVisible();
     });
 
-    test("search leaves subagent chats out unless asked, then labels them", async ({ page }) => {
+    test("search leaves subagent chats out unless asked", async ({ page }) => {
       await page.goto("/#/search?q=windows+tests");
       const results = page.locator(".results");
       await expect(
@@ -235,19 +230,17 @@ for (const width of [1440, 390]) {
       ).toHaveCount(0);
       await expect(page.locator(".chip", { hasText: "subagents: hidden" })).toBeAttached();
       await shoot(page, "search");
-      // Asked to, a search includes them, each labelled with its parent.
+      // Asked to, a search includes the subagent chat as its own row.
       await page.goto("/#/search?q=windows+tests&subagent_hits=included");
       const hit = results.locator(".chatrow").filter({ hasText: windows.subagent.label });
-      await expect(hit).toContainText(`subagent of ${parent.title}`);
+      await expect(hit).toBeVisible();
       await expect(page.locator(".chip", { hasText: "subagents: included" })).toBeAttached();
       await shoot(page, "search-included");
     });
   });
 }
 
-test("a search that matched only subagent chats says so and offers to include them", async ({
-  page,
-}) => {
+test("a search that matched only subagent chats offers to include them", async ({ page }) => {
   await mock(page);
   // Registered last, so it answers first: only the subagent mentions this.
   await page.route("**/api/search?**", (route) => {
@@ -269,14 +262,12 @@ test("a search that matched only subagent chats says so and offers to include th
     });
   });
   await page.goto("/#/search?q=old+wording");
-  await expect(
-    page.getByText("Chats your agents started as subagents are left out of search."),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No chats match" })).toBeVisible();
   await page.getByRole("link", { name: "Include subagent chats" }).click();
   await expect(page).toHaveURL(/subagent_hits=included/);
   await expect(
     page.locator(".results .chatrow").filter({ hasText: windows.subagent.label }),
-  ).toContainText(`subagent of ${parent.title}`);
+  ).toBeVisible();
 });
 
 test("a session copied over SSH is listed once, from the machine it ran on", async ({ page }) => {
@@ -304,10 +295,8 @@ test("a session copied over SSH is listed once, from the machine it ran on", asy
   const list = page.locator("#reslist");
   const rows = list.locator(".chatrow").filter({ hasText: original.title });
   await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText("xenia");
-  await expect(rows).not.toContainText("ran over SSH");
-  await expect(list.locator(".chatrow").filter({ hasText: lone.title })).toContainText(
-    "ran over SSH",
-  );
-  await expect(page.getByText("2 chats", { exact: true })).toBeVisible();
+  await expect(rows).toHaveAttribute("href", /[?&]node=xenia(?:&|$)/);
+  await expect(list.locator(".chatrow").filter({ hasText: lone.title }))
+    .toHaveAttribute("href", /#\/chat\/lone-copy\?/);
+  await expect(list.locator("[data-row]")).toHaveCount(2);
 });

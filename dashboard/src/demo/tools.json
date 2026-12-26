@@ -488,7 +488,7 @@
     },
     {
       "name": "describe_analytics",
-      "description": "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical history.",
+      "description": "Describe Ragabond Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical history.",
       "inputSchema": {
         "properties": {},
         "type": "object"
@@ -500,7 +500,7 @@
     },
     {
       "name": "doctor",
-      "description": "Examine this machine and say what is wrong and how to repair it: configuration, service readiness, pending uploads, the watcher, running Mash processes, agent integrations and the agent's own transcript retention. Each finding is ok, warning or problem, with its cause and the command that repairs it. healthy is false when any problem is found. Changes nothing: never indexes, migrates, downloads or restarts. Use status for readiness and freshness figures.",
+      "description": "Examine this machine and say what is wrong and how to repair it: configuration, service readiness, pending uploads, the watcher, running Ragabond processes, agent integrations and the agent's own transcript retention. Each finding is ok, warning or problem, with its cause and the command that repairs it. healthy is false when any problem is found. Changes nothing: never indexes, migrates, downloads or restarts. Use status for readiness and freshness figures.",
       "inputSchema": {
         "properties": {},
         "type": "object"
@@ -512,7 +512,7 @@
     },
     {
       "name": "export_history",
-      "description": "Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence. The archive contains sensitive canonical history.",
+      "description": "Export this machine's canonical history from the configured Ragabond service to a new private directory, including attachments, memories and deletion evidence. The archive contains sensitive canonical history.",
       "inputSchema": {
         "properties": {
           "directory": {
@@ -606,7 +606,7 @@
                         "type": "string"
                       },
                       "session_id": {
-                        "description": "The citing agent's own session: its host session ID or chat ID. Mash\ncites the latest retained message in that chat containing the quote.",
+                        "description": "The citing agent's own session: its host session ID or chat ID. Ragabond\ncites the latest retained message in that chat containing the quote.",
                         "type": "string"
                       }
                     },
@@ -834,7 +834,7 @@
     },
     {
       "name": "forget",
-      "description": "Forget a chat or message owned by this machine in the Mash service. Returns the committed history revision.",
+      "description": "Forget a chat or message owned by this machine in the Ragabond service. Returns the committed history revision.",
       "inputSchema": {
         "properties": {
           "chat_id": {
@@ -1023,7 +1023,7 @@
     },
     {
       "name": "import_history",
-      "description": "Verify and import a canonical archive into the configured Mash service. Requires a newly configured machine with an unused upload queue. Preserves chat, message and memory identities and rebuilds search data. Retrying the same archive resolves the original operation receipt.",
+      "description": "Verify and import a canonical archive into the configured Ragabond service. Requires a newly configured machine with an unused upload queue. Preserves chat, message and memory identities and rebuilds search data. Retrying the same archive resolves the original operation receipt.",
       "inputSchema": {
         "properties": {
           "directory": {
@@ -1043,7 +1043,7 @@
     },
     {
       "name": "index",
-      "description": "Read configured native agent histories and upload them to the Mash service. Pending uploads survive interruptions and resume with the same receipt identity. full rereads admitted sources. Provider and time selectors limit discovery. Reports progress when the request carries a progress token.",
+      "description": "Read configured native agent histories and upload them to the Ragabond service. Pending uploads survive interruptions and resume with the same receipt identity. full rereads admitted sources. Provider and time selectors limit discovery. Reports progress when the request carries a progress token.",
       "inputSchema": {
         "properties": {
           "all_history": {
@@ -1330,7 +1330,7 @@
     },
     {
       "name": "query_analytics",
-      "description": "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions.",
+      "description": "Run parameterized read-only analytical SQL against Ragabond Insights views. Returns bounded rows, source provenance and optional chart specification. Inspect describe_analytics first; source coverage and truncation must qualify conclusions.",
       "inputSchema": {
         "properties": {
           "chart": {
@@ -1756,7 +1756,7 @@
     },
     {
       "name": "record",
-      "description": "Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note. A note is anything else the person asks you to keep, such as where something runs; save one only on their request. Cite evidence by message_id, or your own session by session_id with an exact quote, which Mash ingests before validating the citation. An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates. Revise to correct, supersede when the choice changed. Pass operation_id so a retry is safe, and the expected revision when editing. Link marks two established, current records in one scope as supports or contradicts. Forget removes every revision. Every field sits at the top level: a create is {operation_id, action: \"create\", scope, kind, state, statement, recorded_by, evidence: [{quote, message_id or session_id}]}. Call help with topic=records for the rules.",
+      "description": "Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note. A note is anything else the person asks you to keep, such as where something runs; save one only on their request. Cite evidence by message_id, or your own session by session_id with an exact quote, which Ragabond ingests before validating the citation. An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates. Revise to correct, supersede when the choice changed. Pass operation_id so a retry is safe, and the expected revision when editing. Link marks two established, current records in one scope as supports or contradicts. Forget removes every revision. Every field sits at the top level: a create is {operation_id, action: \"create\", scope, kind, state, statement, recorded_by, evidence: [{quote, message_id or session_id}]}. Call help with topic=records for the rules.",
       "inputSchema": {
         "properties": {
           "action": {
@@ -1829,7 +1829,7 @@
                   "type": "string"
                 },
                 "session_id": {
-                  "description": "The citing agent's own session: its host session ID or chat ID. Mash\ncites the latest retained message in that chat containing the quote.",
+                  "description": "The citing agent's own session: its host session ID or chat ID. Ragabond\ncites the latest retained message in that chat containing the quote.",
                   "type": "string"
                 }
               },

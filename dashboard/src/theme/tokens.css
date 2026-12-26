@@ -11,7 +11,7 @@
  * selected, and butter used only as light: on matches, saved memory and the
  * current state. Agents keep their own colours on small tiles.
  *
- * Mash has one theme, dark. There is no light theme to keep in step.
+ * The dashboard has one dark theme.
  */
 :root {
   /* Type. */
@@ -28,6 +28,41 @@
   --surface-well: #0f0e0c;
   --surface-hover: rgba(255, 250, 240, 0.05);
   --surface-field: #23211d;
+  --bg-field: #121110;
+  --bg-selected: #1c1b19;
+  --graph-divider: #2a2825;
+  --brand-red: #e70001;
+  --on-red: #ffffff;
+  --band-context: 300px;
+  --band-rail: 56px;
+  --rail-width: var(--band-rail);
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --radius-control: 8px;
+  --radius-focus: 10px;
+  --radius-composer: 10px;
+  --radius-palette: 12px;
+  --radius-full: 999px;
+  --motion-short: 100ms;
+  --motion-medium: 200ms;
+  --motion-long: 300ms;
+  --ease-decelerate-in: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate-out: cubic-bezier(0.3, 0, 1, 1);
+  --type-title: var(--weight-strong) 24px / 30px var(--type-sans);
+  --type-section: var(--weight-strong) 17px / 24px var(--type-sans);
+  --type-body: var(--weight-regular) 15px / 23px var(--type-sans);
+  --type-list: var(--weight-regular) 14px / 20px var(--type-sans);
+  --type-list-strong: var(--weight-strong) 14px / 20px var(--type-sans);
+  --type-list-sm: var(--weight-regular) 13px / 18px var(--type-sans);
+  --type-group: var(--weight-regular) 12px / 16px var(--type-sans);
   /* Text. */
   --text-strong: #f3efe6;
   --text-body: #e2ddd2;
@@ -60,7 +95,6 @@
   --radius-7: 12px;
   --radius-8: 14px;
   --radius-9: 16px;
-  --radius-10: 20px;
   --radius-tile-sm: 5px;
   --radius-tile: 6px;
   --radius-box: 10px;
@@ -69,7 +103,6 @@
   --radius-round: 50%;
   /* Shadows: soft and layered, so raised panels lift off the page; rings do the separating, shadows give depth. The scrim dims the page behind the drawer. */
   --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.3), 0 20px 44px -18px rgba(0, 0, 0, 0.7);
-  --shadow-fab: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 22px -8px rgba(0, 0, 0, 0.6);
   --shadow-panel: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 20px 40px -20px rgba(0, 0, 0, 0.6);
   --shadow-pick: 0 0 0 1px rgba(255, 250, 240, 0.08), 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.5);
@@ -78,7 +111,6 @@
   --accent: #f0be3c;
   --accent-strong: #f5c84b;
   /* Every icon in the sidebar (its sections, the Chats caret and pages, Manage and the projects) in one colour; the words keep the text's colours. */
-  --rail-icon: var(--accent);
   /* Distinguishable analytical series on the dark dashboard surface. */
   --chart-1: #f0be3c;
   --chart-2: #85b8cc;
@@ -117,28 +149,9 @@
   --find-soft-bg: rgba(245, 200, 75, 0.18);
   --find-current-bg: #f5c84b;
   --find-current-line: rgba(232, 176, 42, 0.8);
-  --notify: #e8b02a;
-  /* Status: one green, amber and red per theme; fills are soft tints carrying the same colour as text. */
-  --status-ok: #5bc48c;
-  --status-warn: #e8b02a;
-  --status-bad: #f08a6c;
-  --status-ok-bg: rgba(91, 196, 140, 0.14);
-  --status-ok-text: #5bc48c;
-  --status-warn-bg: rgba(232, 176, 42, 0.16);
-  --status-warn-text: #e8b02a;
-  --status-bad-bg: rgba(240, 138, 108, 0.14);
-  --status-bad-text: #f08a6c;
-  --status-ok-dot: #5bc48c;
-  --status-warn-dot: #e8b02a;
-  --status-bad-dot: #f08a6c;
-  --status-running-dot: #e8b02a;
-  /* More status roles: blue for information (a match by meaning, something live), and a neutral
-     tone for states that are not faults (quiet, not indexed, unknown). Each state also carries an
-     icon and its word, so colour never stands alone (see lib/tone.ts). */
-  --status-info-bg: rgba(142, 168, 230, 0.15);
-  --status-info-text: #8ea8e6;
-  --status-neutral-bg: var(--surface-muted);
-  --status-neutral-text: var(--text-muted);
+  --status-needs-you: #e8b02a;
+  --status-working: #5bc48c;
+  --status-quiet: #8f897d;
   /* Memory kinds: a decision is butter, a preference blue, a note teal; the same tint on the tile,
      the pill and the icon wherever a kind is shown, always beside its icon. */
   --kind-decision-bg: rgba(245, 200, 75, 0.18);
@@ -166,12 +179,11 @@
   --icon-tint-6: var(--chart-6);
   --icon-tint-7: var(--chart-7);
   --icon-tint-8: var(--chart-8);
-  /* Weight: Geist ships at 400, 500 and 600. Labels, nav and row titles are 500 and headings 600,
-     as on the boards. Small muted text is 500, since light text on a dark ground thins. */
+  /* Body and metadata use 400. Labels and headings use 600. */
   --weight-regular: 400;
-  --weight-label: 500;
+  --weight-label: 600;
   --weight-strong: 600;
-  --weight-meta: 500;
+  --weight-meta: 400;
   --font-smoothing: antialiased;
   /* Icon weight: Phosphor draws each glyph in several weights, chosen by lib/icon.svelte.ts from
      these roles. Small icons (15px and under) are bold so they sit with the text beside them,
@@ -183,12 +195,12 @@
   --icon-weight-large: regular;
   --icon-weight-on: fill;
   --icon-weight-strong: bold;
-  /* Mashy: the lavender of Mashy's bowl is Mashy's alone. */
-  --mashy-pick-bg: #2c3350;
-  --mashy-pick-text: #f3efe6;
-  --mashy-dot: #8e9dd6;
-  --mashy-surface: #1f2333;
-  --mashy-surface-text: #f3efe6;
+  /* The assistant panel uses a lavender accent. */
+  --bondito-pick-bg: #2c3350;
+  --bondito-pick-text: #f3efe6;
+  --bondito-dot: #8e9dd6;
+  --bondito-surface: #1f2333;
+  --bondito-surface-text: #f3efe6;
   /* The reader's own messages: a raised bubble with a hairline ring, as in the wireframes. */
   --you-bg: #23211d;
   --you-text: #f3efe6;

@@ -65,6 +65,6 @@ async function flip(): Promise<void> {
     margin: 6px 0 0;
   }
   .lo-f {
-    color: var(--status-bad-text);
+    color: var(--text-strong);
   }
 </style>

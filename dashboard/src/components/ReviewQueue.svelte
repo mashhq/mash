@@ -97,7 +97,7 @@ const decide: Decide = async (decision, operation) => {
   }
   .rq-o {
     font-size: 13px;
-    color: var(--status-ok-text);
+    color: var(--text-strong);
   }
   .rq-o:empty {
     display: none;

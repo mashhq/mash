@@ -64,25 +64,25 @@
 /* Status cards are soft tints of their colour, so they keep the page's own
    text colours in both themes; the hairline takes the status colour. */
 .card.bad {
-  border-color: var(--status-bad-bg);
+  border-color: var(--bg-selected);
 }
 .card.warn {
-  border-color: var(--status-warn-bg);
+  border-color: var(--bg-selected);
 }
 .card.ok {
-  border-color: var(--status-ok-bg);
+  border-color: var(--bg-selected);
 }
 .card.butter {
   background: var(--selected-bg);
 }
 .card.bad {
-  background: var(--status-bad-bg);
+  background: var(--bg-selected);
 }
 .card.warn {
-  background: var(--status-warn-bg);
+  background: var(--bg-selected);
 }
 .card.ok {
-  background: var(--status-ok-bg);
+  background: var(--bg-selected);
 }
 a.card:hover {
   color: var(--text-strong);
@@ -290,7 +290,7 @@ input.radio:checked {
 }
 .loaderr-mark {
   margin-top: 1px;
-  color: var(--status-bad);
+  color: var(--text-strong);
 }
 .loaderr strong {
   display: block;
@@ -574,12 +574,12 @@ a.stats > *:hover,
   color: var(--text-strong);
 }
 .check.on {
-  background: var(--status-ok-bg);
-  color: var(--status-ok-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .check.warn {
-  background: var(--status-warn-bg);
-  color: var(--status-warn-text);
+  background: var(--bg-selected);
+  color: var(--text-strong);
 }
 .check > svg {
   width: 12px;

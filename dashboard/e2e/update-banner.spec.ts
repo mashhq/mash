@@ -43,7 +43,7 @@ test("the app's banner offers a newer version and goes away on Later", async ({ 
   await inApp(page, offer);
   await mockShell(page);
   await page.goto("/#/");
-  const banner = page.getByRole("complementary", { name: "Mash update" });
+  const banner = page.getByRole("complementary", { name: "Ragabond update" });
   await expect(banner).toContainText("Mash 1.5.0 is available");
   await expect(banner).toContainText("You have 1.4.0.");
   await expect(banner.getByRole("link", { name: "Download update" })).toHaveAttribute(
@@ -64,7 +64,7 @@ test("Update and restart asks the app to install and shows it at work", async ({
   await inApp(page, { ...offer, way: "install" });
   await mockShell(page);
   await page.goto("/#/");
-  const banner = page.getByRole("complementary", { name: "Mash update" });
+  const banner = page.getByRole("complementary", { name: "Ragabond update" });
   await expect(banner.getByRole("button", { name: "Update and restart" })).toBeVisible();
   expect(await asked(page)).not.toContain("update_install");
   await banner.getByRole("button", { name: "Update and restart" }).click();
@@ -80,7 +80,7 @@ test("the banner appears at once when the app says to look", async ({ page }) =>
   await mockShell(page);
   await page.goto("/#/");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  const banner = page.getByRole("complementary", { name: "Mash update" });
+  const banner = page.getByRole("complementary", { name: "Ragabond update" });
   await expect(banner).toHaveCount(0);
   await page.evaluate(
     (answer) => {
@@ -104,7 +104,7 @@ test("the banner fits a narrow window", async ({ page }) => {
   });
   await mockShell(page);
   await page.goto("/#/");
-  const banner = page.getByRole("complementary", { name: "Mash update" });
+  const banner = page.getByRole("complementary", { name: "Ragabond update" });
   await expect(banner).toContainText("Mash couldn’t update to 1.5.0");
   await expect(banner).toContainText("signature check");
   await expect(banner.getByRole("link", { name: "Download instead" })).toBeVisible();
@@ -119,5 +119,5 @@ test("a browser shows no banner", async ({ page }) => {
   await mockShell(page);
   await page.goto("/#/");
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await expect(page.getByRole("complementary", { name: "Mash update" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Ragabond update" })).toHaveCount(0);
 });

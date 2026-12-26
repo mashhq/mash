@@ -99,7 +99,7 @@ test("the quick panel lists recent chats, searches as you type and opens a match
 }) => {
   const typed = await mock(page);
   await page.goto("/#/quick");
-  const field = page.getByRole("textbox", { name: "Search Mash" });
+  const field = page.getByRole("textbox", { name: "Search Ragabond" });
   await expect(field).toBeFocused();
   // The panel stands alone: no rail or dashboard search box.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
@@ -107,7 +107,7 @@ test("the quick panel lists recent chats, searches as you type and opens a match
   const recent = page.getByRole("listbox", { name: "Recent chats" }).getByRole("option");
   await expect(recent).toHaveCount(3);
   await expect(recent.first()).toHaveAttribute("aria-selected", "true");
-  // Under the chats, Mash's own pages are suggested.
+  // Under the chats, Ragabond's own pages are suggested.
   await expect(page.getByRole("listbox", { name: "Suggestions" }).getByRole("option")).toHaveCount(
     3,
   );
@@ -141,7 +141,7 @@ test("Escape clears the query before anything else, and the menu reaches the mai
 }) => {
   await mock(page);
   await page.goto("/#/quick");
-  const field = page.getByRole("textbox", { name: "Search Mash" });
+  const field = page.getByRole("textbox", { name: "Search Ragabond" });
   await field.fill("deplo");
   await field.press("Escape");
   await expect(field).toHaveValue("");
@@ -153,7 +153,7 @@ test("Escape clears the query before anything else, and the menu reaches the mai
   const more = page.getByRole("button", { name: "Actions" });
   await more.click();
   // Linux has no Command key: the keycaps name Ctrl, which is what applies.
-  const openMash = page.getByRole("menuitem", { name: "Open Mash", exact: true });
+  const openMash = page.getByRole("menuitem", { name: "Open Ragabond", exact: true });
   await expect(openMash).toContainText("CtrlO");
   await expect(openMash).toHaveAttribute("aria-keyshortcuts", "Control+O");
   await expect(page.getByRole("menuitem", { name: /Settings…/ })).toHaveAttribute(
@@ -186,7 +186,7 @@ test("on a Mac the shortcuts are written with Command", async ({ page }) => {
     "Meta+Enter",
   );
   await page.getByRole("button", { name: "Actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Open Mash", exact: true })).toContainText("⌘O");
+  await expect(page.getByRole("menuitem", { name: "Open Ragabond", exact: true })).toContainText("⌘O");
   await expect(page.getByRole("menuitem", { name: /Settings…/ })).toHaveAttribute(
     "aria-keyshortcuts",
     "Meta+,",
@@ -206,7 +206,7 @@ test("copying a row's link says so", async ({ page }) => {
   await expect(page.getByRole("listbox", { name: "Recent chats" }).getByRole("option")).toHaveCount(
     3,
   );
-  await page.getByRole("textbox", { name: "Search Mash" }).press("Control+c");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).press("Control+c");
   await expect(page.getByRole("status")).toHaveText("Link copied");
   expect(await page.evaluate(() => (window as unknown as { copies: string[] }).copies)).toEqual([
     expect.stringMatching(/#\/chat\/c1\?node=laptop$/),
@@ -224,18 +224,18 @@ test("ages move on while the panel stays open", async ({ page }) => {
   await expect(first).toContainText("5h");
 });
 
-test("when Mash isn't responding the panel says so, searches still fail visibly, and retry recovers", async ({
+test("when Ragabond isn't responding the panel says so, searches still fail visibly, and retry recovers", async ({
   page,
 }) => {
   await page.route("**/api/**", (route) => route.abort());
   await page.goto("/#/quick");
   const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Mash isn’t responding.");
-  await expect(alert.getByRole("link", { name: "Open Mash" })).toHaveAttribute("href", "#/");
+  await expect(alert).toContainText("Ragabond isn’t responding.");
+  await expect(alert.getByRole("link", { name: "Open Ragabond" })).toHaveAttribute("href", "#/");
   await expect(page.getByRole("status")).toHaveText("Search unavailable");
-  await page.getByRole("textbox", { name: "Search Mash" }).fill("deplo");
-  await expect(alert).toContainText("Mash couldn’t search.");
-  await expect(alert).toContainText("Could not reach Mash.");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).fill("deplo");
+  await expect(alert).toContainText("Ragabond couldn’t search.");
+  await expect(alert).toContainText("Could not reach Ragabond.");
 
   await page.unroute("**/api/**");
   await mock(page);
@@ -243,7 +243,7 @@ test("when Mash isn't responding the panel says so, searches still fail visibly,
   await expect(
     page.getByRole("listbox", { name: "Matching chats" }).getByRole("option"),
   ).toHaveCount(2);
-  await page.getByRole("textbox", { name: "Search Mash" }).fill("");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).fill("");
   await expect(page.getByRole("listbox", { name: "Recent chats" }).getByRole("option")).toHaveCount(
     3,
   );
@@ -264,8 +264,8 @@ test("with no chats yet the panel offers the next step", async ({ page }) => {
     route.fulfill({ json: { local_node: "laptop", truncated: false, chats: [] } }),
   );
   await page.goto("/#/quick");
-  await expect(page.getByText("Mash isn’t set up on this machine yet.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Mash to set up" })).toHaveAttribute(
+  await expect(page.getByText("Ragabond isn’t set up on this machine yet.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Ragabond to set up" })).toHaveAttribute(
     "href",
     "#/setup",
   );
@@ -302,7 +302,7 @@ test("the footer is honest while a new machine indexes, and when search is down"
 test("Control+, opens settings from the field", async ({ page }) => {
   await mock(page);
   await page.goto("/#/quick");
-  await page.getByRole("textbox", { name: "Search Mash" }).press("Control+,");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).press("Control+,");
   await expect(page).toHaveURL(/#\/settings$/);
 });
 
@@ -359,7 +359,7 @@ test("the panel follows the viewing scope chosen in the dashboard", async ({ pag
     3,
   );
   await expect(page.getByText("Deploy the workstation build")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Search Mash" }).fill("deploy");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).fill("deploy");
   const options = page.getByRole("listbox", { name: "Matching chats" }).getByRole("option");
   await expect(options).toHaveCount(1);
   await expect(options.first()).toContainText("the deploy step retries");
@@ -400,13 +400,13 @@ test("⌘K opens the selected chat's actions, which search and run from the keyb
     }),
   );
   await page.goto("/#/quick");
-  const field = page.getByRole("textbox", { name: "Search Mash" });
+  const field = page.getByRole("textbox", { name: "Search Ragabond" });
   await expect(page.getByRole("listbox", { name: "Recent chats" }).getByRole("option")).toHaveCount(
     2,
   );
   await field.press("Control+k");
   const menu = page.getByRole("menu", { name: "Actions" });
-  await expect(menu.getByRole("menuitem", { name: "Open in Mash" })).toHaveAttribute(
+  await expect(menu.getByRole("menuitem", { name: "Open in Ragabond" })).toHaveAttribute(
     "href",
     `#/chat/${codex}?node=laptop`,
   );
@@ -431,7 +431,7 @@ test("⌘K opens the selected chat's actions, which search and run from the keyb
   // A chat of another machine opens nothing on this one: no agent, no resume command.
   await field.press("ArrowDown");
   await field.press("Control+k");
-  await expect(menu.getByRole("menuitem", { name: "Open in Mash" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Open in Ragabond" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: /Open in Codex|resume/ })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Show memory from this chat" })).toHaveAttribute(
     "href",
@@ -480,7 +480,7 @@ test("a match reads as plain words, and a wide panel previews the message", asyn
   );
   await page.setViewportSize({ width: 800, height: 540 });
   await page.goto("/#/quick");
-  await page.getByRole("textbox", { name: "Search Mash" }).fill("deploy");
+  await page.getByRole("textbox", { name: "Search Ragabond" }).fill("deploy");
   const option = page.getByRole("listbox", { name: "Matching chats" }).getByRole("option");
   await expect(option).toHaveCount(1);
   await expect(option).toContainText("…access tokens that expire, and the deploy…");

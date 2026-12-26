@@ -80,7 +80,7 @@ export function chatMemoryParams(chat: {
   });
 }
 
-/** Mash's full search for the same words: other machines, identifiers, meaning. */
+/** Ragabond's full search for the same words: other machines, identifiers, meaning. */
 export function fullSearchTarget(query: string, desktop: boolean): string {
   const route = searchHref(query.trim() ? { q: query.trim() } : {});
   return desktop ? shareLink(route, "", true) : route;
@@ -137,7 +137,7 @@ export function ariaShortcut(shortcut: string, modifier: QuickKeys["modifier"]):
 }
 
 /**
- * The suggestions under the chats: Mash's own pages the panel can open. Full
+ * The suggestions under the chats: Ragabond's own pages the panel can open. Full
  * search (every machine, by meaning too) comes first, and takes the typed
  * words with it; Memory and Machines are offered before anything is typed.
  */
@@ -179,25 +179,25 @@ export interface QuickEmpty {
 }
 
 /**
- * The next step for a machine with no chats yet, from `mash status`: set Mash
+ * The next step for a machine with no chats yet, from `mash status`: set Ragabond
  * up, wait for the watcher's first pass, index (Settings says how), or connect
- * an agent whose chats Mash can read. Without status it says only that there
+ * an agent whose chats Ragabond can read. Without status it says only that there
  * are none.
  */
 export function quickEmpty(status: Status | undefined): QuickEmpty {
   if (!status) return { text: "No chats yet." };
   if (!status.configuration.loaded)
     return {
-      text: "Mash isn’t set up on this machine yet.",
-      action: { label: "Open Mash to set up", route: "#/setup" },
+      text: "Ragabond isn’t set up on this machine yet.",
+      action: { label: "Open Ragabond to set up", route: "#/setup" },
     };
   if (status.server?.state !== "ready")
     return {
-      text: "The Mash server is unavailable.",
+      text: "The Ragabond server is unavailable.",
       action: { label: "Check the connection", route: "#/settings" },
     };
   if ((status.uploads?.pending_sources ?? 0) > 0 || status.watching)
-    return { text: "Mash is uploading your chats. They’ll appear here shortly." };
+    return { text: "Ragabond is uploading your chats. They’ll appear here shortly." };
   return {
     text: "No chats are indexed yet.",
     action: { label: "Choose histories to upload", route: "#/setup" },

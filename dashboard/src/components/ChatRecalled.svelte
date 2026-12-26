@@ -1,6 +1,6 @@
 <script lang="ts">
-// Beside a chat: the memories its agent was given at the start by Mash's
-// plugin or asked Mash for during it, as the service's usage log tells. It
+// Beside a chat: the memories its agent was given at the start by Ragabond's
+// plugin or asked Ragabond for during it, as the service's usage log tells. It
 // answers "what did the agent know here?". Each is its topic tile, its
 // statement and how it reached the chat, linked to the memory. The log
 // holds reads only since it began, so the list says since when when that
@@ -51,7 +51,7 @@ const day = (instant: number): string =>
       {/if}
     {/each}
   </ul>
-  {#if since !== null}<p class="since">Since {day(since)}, the oldest read Mash's usage log holds.</p>{/if}
+  {#if since !== null}<p class="since">Since {day(since)}, the oldest read Ragabond's usage log holds.</p>{/if}
 </div>
 {/if}
 

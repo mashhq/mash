@@ -152,10 +152,10 @@ async function comparePrevious(): Promise<void> {
 
 <style>
   .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }
-  aside h3 { font-size: 11px; font-weight: 500; color: var(--text-muted); margin: 16px 0 8px; }
+  aside h3 { font-size: 11px; font-weight: var(--weight-strong); color: var(--text-muted); margin: 16px 0 8px; }
   aside button { display: grid; width: 100%; gap: 6px; padding: 12px; text-align: left; background: none; border: var(--border-outline); border-radius: var(--radius-5); margin-bottom: 6px; color: var(--text-body); }
   aside button:hover, aside button.chosen { background: var(--surface-raised); }
-  strong { font-size: 13px; font-weight: 500; } small { font-size: 11px; color: var(--text-muted); }
+  strong { font-size: 13px; font-weight: var(--weight-strong); } small { font-size: 11px; color: var(--text-muted); }
   .detail { min-width: 0; display: grid; align-content: start; gap: 20px; }
   header, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   header { justify-content: space-between; gap: 16px; }
