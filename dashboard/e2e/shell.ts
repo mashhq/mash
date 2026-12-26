@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-/** The rail's links. Below 800px the rail is a drawer and its links are hidden until opened. */
+/** The rail's links. The rail is always shown, slimmed to icons on a narrow screen. */
 export function rail(page: Page): Locator {
   return page.getByRole("navigation", { name: "Main" });
 }
@@ -11,11 +11,10 @@ export function searchBox(page: Page): Locator {
 
 /** Shows the top bar's search field on a phone, where it waits behind "Show search". */
 
-/** Opens the drawer on a narrow screen; the rail is always shown on a wide one. */
+/** The rail needs no opening: the redesign shows it at every width. Kept so
+ * callers written for the old drawer shell still read plainly. */
 export async function openRail(page: Page): Promise<void> {
-  const burger = page.getByRole("button", { name: "Open navigation" });
-  if ((await burger.isVisible()) && (await burger.getAttribute("aria-expanded")) !== "true")
-    await burger.click();
+  void page;
 }
 
 /**
