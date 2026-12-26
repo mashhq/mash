@@ -2,7 +2,7 @@
 use super::{Checkpoint, Queue, capture};
 use crate::{
     AppError,
-    config::{ConfiguredConnector, LegacyInbox, SharedConfig},
+    config::{ConfiguredConnector, SharedConfig},
     connectors::manifest::{self, Catalog},
     provider::Provider,
     shared::client::ingestion::drain,
@@ -11,16 +11,7 @@ use mash_ingest::{
     IndexOptions, discovery,
     ingestion::{Command, Observation},
 };
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-    time::SystemTime,
-};
-#[cfg(test)]
-mod legacy;
-mod migration;
-#[cfg(test)]
-mod order;
+use std::{collections::BTreeMap, path::Path, time::SystemTime};
 mod process;
 mod progress;
 mod readers;
@@ -106,14 +97,6 @@ impl<'a> Packages<'a> {
     fn selects(self, id: &str) -> bool {
         self.only.is_empty() || self.only.iter().any(|selected| selected == id)
     }
-
-    fn migrating(
-        self,
-        includes_inbox: bool,
-    ) -> impl Iterator<Item = (&'a String, &'a ConfiguredConnector)> {
-        self.custom()
-            .filter(move |(id, _)| includes_inbox || self.selects(id))
-    }
 }
 
 pub async fn run(
@@ -131,17 +114,7 @@ pub async fn run(
         } else {
             Catalog::default()
         };
-    run_scan(
-        config,
-        directory,
-        options,
-        policy,
-        packages,
-        &bundled,
-        #[cfg(test)]
-        false,
-    )
-    .await
+    run_scan(config, directory, options, policy, packages, &bundled).await
 }
 
 async fn run_scan(
@@ -151,28 +124,18 @@ async fn run_scan(
     policy: Policy,
     packages: Packages<'_>,
     bundled: &Catalog,
-    #[cfg(test)] legacy_fixture: bool,
 ) -> Result<Summary, AppError> {
     let path = directory.to_owned();
     let controls =
         crate::blocking(move || crate::connectors::control::Controls::load(&path)).await?;
     let readers = plan_readers(&options, packages, &controls);
-    #[cfg(test)]
-    let skip_preflight = legacy_fixture;
-    #[cfg(not(test))]
-    let skip_preflight = false;
-    if !skip_preflight {
-        preflight(&readers, bundled)?;
-    }
+    preflight(&readers, bundled)?;
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
     let pass_count = readers.len();
-    let includes_inbox = readers.iter().any(readers::Reader::is_inbox);
-    let (isolated, migrated_inboxes) =
-        prepare_custom(&queue.directory, packages, includes_inbox).await?;
-    let retired_inboxes: BTreeSet<_> = migrated_inboxes.keys().cloned().collect();
+    prepare_custom(&queue.directory, packages).await?;
     // A delta left over from an interrupted pass is sent whole when this
     // pass reads its source: its checkpoint did not advance.
     queue.take_rejected_delta();
@@ -182,28 +145,12 @@ async fn run_scan(
     for reader in readers {
         let pass = process::PassConfig {
             roots: reader.roots.to_vec(),
-            authoritative: reader.authoritative(options.roots_are_authoritative, isolated),
+            authoritative: reader.authoritative(options.roots_are_authoritative),
             reach: &options.reach,
             provider: reader.provider,
-            legacy_inbox: migrated_inboxes.get(reader.id),
             scan: new_scan(config, cutoff, &recipe, &policy)?,
         };
-        #[cfg(test)]
-        if legacy_fixture {
-            queue = Box::pin(legacy::run(
-                config,
-                queue,
-                pass,
-                &retired_inboxes,
-                &mut summary,
-            ))
-            .await?;
-            continue;
-        }
-        let Some(connector) = reader
-            .load_for_scan(bundled, &retired_inboxes, &mut summary)
-            .await
-        else {
+        let Some(connector) = reader.load_for_scan(bundled, &mut summary).await else {
             continue;
         };
         queue = Box::pin(process::run(config, queue, &connector, pass, &mut summary)).await?;
@@ -226,21 +173,12 @@ fn new_scan(
     })
 }
 
-async fn prepare_custom(
-    directory: &Path,
-    packages: Packages<'_>,
-    includes_inbox: bool,
-) -> Result<(bool, BTreeMap<String, LegacyInbox>), AppError> {
-    let configured = packages.migrating(includes_inbox).next().is_some();
-    let migrated = packages
-        .migrating(includes_inbox)
-        .filter_map(|(id, connector)| Some((id.clone(), connector.legacy_inbox.clone()?)))
-        .collect();
+async fn prepare_custom(directory: &Path, packages: Packages<'_>) -> Result<(), AppError> {
+    let configured = packages.custom().next().is_some();
     let directory = directory.to_owned();
     crate::blocking(move || {
-        let isolated = custom_scans(&directory, configured)?;
-        let retired = migration::retire_inboxes(&directory, migrated)?;
-        Ok((isolated || !retired.is_empty(), retired))
+        custom_scans(&directory, configured)?;
+        Ok(())
     })
     .await
 }

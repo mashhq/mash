@@ -36,7 +36,6 @@ pub(super) struct Parsed {
     source: Source,
     native: SourceStamp,
     file: ParsedFile,
-    exporter_error: Option<String>,
 }
 
 #[derive(Default)]
@@ -44,7 +43,6 @@ pub(super) struct Outcome {
     pub(super) state: SourceState,
     pub(super) malformed: u64,
     pub(super) issue: Option<mash_ingest::diagnostics::RecordIssue>,
-    pub(super) exporter_error: Option<String>,
     /// An unchanged source for the scan's next observation batch.
     pub(super) observation: Option<Observation>,
     /// Whether this source queued a command to send now.
@@ -142,29 +140,23 @@ impl Parse {
             kept,
             _writer,
         } = self;
-        let result = read_legacy_source(provider, &history, &mut native, kept.as_ref());
-        let (file, exporter_error) = super::super::inbox::diagnose(result, provider, &history)?;
+        let file = read_source(provider, &history, &mut native, kept.as_ref())?;
         native.verify(&history.identity)?;
         Ok(Parsed {
             provider,
             source,
             native,
             file,
-            exporter_error,
         })
     }
 }
 
-fn read_legacy_source(
+fn read_source(
     provider: Provider,
     history: &HistorySource,
     stamp: &mut SourceStamp,
     kept: Option<&mash_ingest::resume::Kept>,
 ) -> Result<ParsedFile, AppError> {
-    if provider == Provider::Custom {
-        return mash_ingest::inbox::parse_with_retries(history, stamp, kept);
-    }
-    #[cfg(test)]
     return match kept {
         Some(kept) => mash_ingest::resume::parse_with_retries(history, stamp, provider, kept),
         None => mash_ingest::parse_source_with_retries(
@@ -185,10 +177,6 @@ fn read_legacy_source(
             }),
         ),
     };
-    #[cfg(not(test))]
-    Err(AppError::internal(
-        "legacy parsing is only available for the custom inbox",
-    ))
 }
 
 /// Queue what parsing the source left: its chat, its removal or its
@@ -204,13 +192,11 @@ pub(super) fn finish(
         source,
         native,
         file,
-        exporter_error,
         ..
     } = parsed;
     let current = stamp(provider, &native, &scan.recipe)?;
     let mut outcome = Outcome {
         enqueued: true,
-        exporter_error,
         malformed: file.malformed_records,
         issue: file.first_record_issue,
         ..Outcome::default()

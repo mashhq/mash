@@ -30,7 +30,6 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
         policy.clone(),
         Packages::default(),
         &bundled,
-        false,
     )
     .await
     .unwrap();
@@ -56,7 +55,6 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
         policy,
         Packages::default(),
         &bundled,
-        false,
     )
     .with_subscriber(dispatcher)
     .await

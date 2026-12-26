@@ -20,17 +20,6 @@ pub struct Package {
     protocol: u16,
     #[serde(default)]
     pub connectors: Vec<Declaration>,
-    pub legacy_inbox: Option<InboxReader>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct InboxReader {
-    pub executable: PathBuf,
-    #[serde(default)]
-    pub arguments: Vec<String>,
-    #[serde(default)]
-    history_roots: Vec<locations::Root>,
 }
 
 #[derive(Deserialize)]
@@ -52,9 +41,7 @@ pub fn decode(contents: &str) -> Result<Package, AppError> {
             "connector protocol version does not match Mash",
         ));
     }
-    if manifest.connectors.len() > 32
-        || (manifest.connectors.is_empty() && manifest.legacy_inbox.is_none())
-    {
+    if manifest.connectors.len() > 32 || manifest.connectors.is_empty() {
         return Err(AppError::configuration(
             "invalid connector count in package",
         ));
@@ -63,12 +50,6 @@ pub fn decode(contents: &str) -> Result<Package, AppError> {
         .connectors
         .iter()
         .map(|member| &member.history_roots)
-        .chain(
-            manifest
-                .legacy_inbox
-                .iter()
-                .map(|inbox| &inbox.history_roots),
-        )
     {
         if roots.len() > 32 || roots.iter().any(|root| !root.valid()) {
             return Err(AppError::configuration("invalid connector history root"));

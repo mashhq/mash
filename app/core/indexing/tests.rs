@@ -63,7 +63,6 @@ fn index_options_select_connector_ids_instead_of_provider_groups() {
             package: configuration.path.with_file_name("package"),
             roots: vec![configuration.path.with_file_name("history")],
             runtime_paths: Vec::new(),
-            legacy_inbox: None,
             signed: None,
         },
     );

@@ -22,11 +22,13 @@ impl Fixture {
         let upstream = rusqlite::Connection::open(&db).unwrap();
         upstream.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE ItemTable(key TEXT PRIMARY KEY, value TEXT);").unwrap();
         let parent = db.parent().unwrap();
-        let chats = parent.join(if parent.file_name().is_some_and(|n| n == "globalStorage") {
-            "emptyWindowChatSessions"
-        } else {
-            "chatSessions"
-        });
+        let chats = parent.join(
+            if parent.file_name().is_some_and(|n| n == "globalStorage") {
+                "emptyWindowChatSessions"
+            } else {
+                "chatSessions"
+            },
+        );
         std::fs::create_dir(&chats).unwrap();
         std::fs::write(
             root.join("workspace.json"),

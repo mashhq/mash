@@ -65,7 +65,7 @@ def publish(report: Result, repo: str, run_id: str) -> None:
     reproduction = (
         "Re-run the capture with the same version using "
         f"`just connector-canary capture {report.channel} {report.version} "
-        "--reader target/debug/mash-agent-connector`. "
+        "--reader target/debug/connectors/agent-readers/mash-agent-connector-py`. "
         if CHANNELS[report.channel].credential or report.channel in FIXTURE_CHANNELS
         else "Replay the two revisions from the matching desktop release. "
     )

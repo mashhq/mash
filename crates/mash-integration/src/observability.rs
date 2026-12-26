@@ -153,7 +153,9 @@ async fn parser_threads_inherit_request_context_without_recording_source_content
             let parsed = mash_ingest::parse_source_with_retries(
                 &history,
                 &mut stamp,
-                mash_ingest::Parser::Custom(|source| mash_ingest::parsers::parse_claude(&source.identity.path)),
+                mash_ingest::Parser::Custom(|source| {
+                    mash_ingest::parsers::parse_claude(&source.identity.path)
+                }),
             )?;
             assert_eq!(parsed.chat.unwrap().messages.len(), 1);
             Ok(())

@@ -14,7 +14,7 @@ readers=connectors/agent-readers
 package="$(dirname "$artifact")/$readers"
 installed="$(dirname "$destination")/$readers"
 if [[ $(basename "$artifact") == mash && -d "$package" && ! "$package" -ef "$installed" ]]; then
-    bash "$(dirname "$0")/stage-connector-readers.sh" "$package/mash-agent-connector" "$installed"
+    bash "$(dirname "$0")/stage-connector-readers.sh" --copy "$package" "$installed"
 fi
 if [[ -f "$destination" && -x "$destination" ]] && cmp -s -- "$artifact" "$destination"; then
     exit 0

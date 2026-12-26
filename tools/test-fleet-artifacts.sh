@@ -90,11 +90,10 @@ archive() { # archive DIRECTORY TRIPLE MARKER
     printf 'protocol = 1\n' > "$staging/$readers/connectors.toml"
     if [[ $triple == *windows* ]]; then
         for name in mash.exe mash-server.exe; do printf 'MZ%s %s\n' "$marker" "$name" > "$staging/$name"; done
-        printf 'MZ%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector.exe"
         (cd "$staging" && python3 -m zipfile -c "$directory/mash-$triple.zip" mash.exe mash-server.exe connectors)
     else
         for name in mash mash-server; do printf '\177ELF%s %s\n' "$marker" "$name" > "$staging/$name"; done
-        printf '\177ELF%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector"
+        printf '%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector-py"
         tar -C "$staging" -czf "$directory/mash-$triple.tar.gz" mash mash-server "$readers"
     fi
     rm -rf "$staging"
@@ -128,8 +127,8 @@ archive "$FAKE_GH/release/v9.9.9" "$linux" released
 expect 0 fetch release:v9.9.9 "$platform" "$scratch/report"
 grep -q 'released mash$' "$out/mash" && grep -q 'released mash-server$' "$out/mash-server"
 [[ -x "$out/mash" && $(cat "$out/mash.revision") == "$head" ]]
-[[ -x "$out/connectors/agent-readers/mash-agent-connector" ]]
-grep -q 'released reader$' "$out/connectors/agent-readers/mash-agent-connector"
+[[ -x "$out/connectors/agent-readers/mash-agent-connector-py" ]]
+grep -q 'released reader$' "$out/connectors/agent-readers/mash-agent-connector-py"
 grep -Fxq 'protocol = 1' "$out/connectors/agent-readers/connectors.toml"
 sha256sum --check --quiet "$out/mash.sha256"
 grep -q "using release v9.9.9" "$scratch/report"
@@ -241,7 +240,6 @@ chmod 755 "$scratch/bin/ssh" "$scratch/bin/scp"
 expect 0 fetch commit '{"asset":"x86_64-pc-windows-msvc","windows_host":"winbox","windows_checkout":"C:\\mash-src"}' "$scratch/report"
 grep -q 'built mash.exe$' "$FAKE_GH/staged/mash.exe"
 grep -qF 'scp winbox:C:/mash-src/target/release/mash-server.exe' "$FAKE_GH/remote"
-grep -qF 'scp winbox:C:/mash-src/target/release/connectors/agent-readers/mash-agent-connector.exe' "$FAKE_GH/remote"
 grep -qF 'scp winbox:C:/mash-src/target/release/connectors/agent-readers/connectors.toml' "$FAKE_GH/remote"
 [[ $(tail -n 1 "$FAKE_GH/remote") == *"mash.revision' -Value '$head'"* ]]
 rm "$scratch/bin/ssh" "$scratch/bin/scp"

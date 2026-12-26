@@ -155,10 +155,6 @@ def stage(mash: Path, server: Path, releases: Path, revision: str) -> Path:
     if source_readers.exists() or source_readers.is_symlink():
         if source_readers.is_symlink() or source_readers.parent.is_symlink():
             raise Failure("candidate reader package contains a symlink")
-        files[readers / "mash-agent-connector"] = (
-            source_readers / "mash-agent-connector",
-            True,
-        )
         files[readers / "mash-agent-connector-py"] = (
             source_readers / "mash-agent-connector-py",
             True,
@@ -167,7 +163,6 @@ def stage(mash: Path, server: Path, releases: Path, revision: str) -> Path:
         layout[Path(".")].add("connectors")
         layout[readers.parent] = {"agent-readers"}
         layout[readers] = {
-            "mash-agent-connector",
             "mash-agent-connector-py",
             "connectors.toml",
         }

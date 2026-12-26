@@ -26,7 +26,6 @@ pub struct Connector {
     arguments: Vec<OsString>,
     executable_revision: ExecutableRevision,
     signed: Option<(PathBuf, SignedConnector)>,
-    retired_exporters: Option<BTreeSet<String>>,
     sandbox: Option<Sandbox>,
 }
 
@@ -73,14 +72,9 @@ impl Connector {
             &self.arguments,
             roots,
             authoritative,
-            self.retired_exporters.clone(),
             mounts,
         )
         .await
-    }
-
-    pub(crate) fn is_legacy_inbox(&self) -> bool {
-        self.retired_exporters.is_some()
     }
 }
 
@@ -155,7 +149,6 @@ fn resolve_reader(
     let (executable, metadata) = connector_package::resolve_executable(package, path)?;
     Ok(Connector {
         signed: None,
-        retired_exporters: None,
         sandbox: None,
         id,
         executable,
@@ -185,12 +178,6 @@ mod tests {
         };
         let readers = package.path().join(root).join("agent-readers");
         fs::create_dir_all(&readers).unwrap();
-        let executable = readers.join(if cfg!(windows) {
-            "mash-agent-connector.exe"
-        } else {
-            "mash-agent-connector"
-        });
-        fs::copy(std::env::current_exe().unwrap(), executable).unwrap();
         let python_executable = readers.join(if cfg!(windows) {
             "mash-agent-connector-py.exe"
         } else {
@@ -227,40 +214,6 @@ mod tests {
                 "connector {id} must run the Python readers"
             );
         }
-        let legacy = connectors.inbox(BTreeSet::new()).unwrap();
-        assert!(legacy.is_legacy_inbox());
-        assert_eq!(legacy.arguments, [OsString::from("legacy-inbox")]);
-    }
-
-    #[test]
-    fn an_inbox_package_supplies_its_own_launch_arguments_and_needs_no_other_reader() {
-        let package = tempfile::tempdir().unwrap();
-        let inbox = package.path().join("connectors/inbox");
-        fs::create_dir_all(&inbox).unwrap();
-        fs::copy(std::env::current_exe().unwrap(), inbox.join("reader.exe")).unwrap();
-        fs::write(
-            inbox.join("connectors.toml"),
-            r#"protocol = 1
-[legacy_inbox]
-executable = "reader.exe"
-arguments = ["--migrate", "one argument"]
-"#,
-        )
-        .unwrap();
-        let catalog = catalog::installed(package.path()).unwrap();
-        assert_eq!(catalog.ids().count(), 0);
-        let reader = catalog
-            .inbox(BTreeSet::from(["old-exporter".into()]))
-            .unwrap();
-        assert_eq!(
-            reader.arguments,
-            [OsString::from("--migrate"), OsString::from("one argument")]
-        );
-        assert_eq!(
-            reader.retired_exporters,
-            Some(BTreeSet::from(["old-exporter".into()]))
-        );
-        assert_eq!(reader.id, crate::provider::Provider::Custom.as_str());
     }
 
     #[test]

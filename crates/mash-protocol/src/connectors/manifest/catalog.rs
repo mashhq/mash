@@ -1,14 +1,13 @@
 //! Discover packages installed beside the host executable.
-use super::{AppError, Connector, Package, connector_package, resolve_declaration, resolve_reader};
+use super::{AppError, Connector, Package, connector_package, resolve_declaration};
 use std::{
-    collections::{BTreeMap, BTreeSet, btree_map::Entry},
+    collections::{BTreeMap, btree_map::Entry},
     path::{Path, PathBuf},
 };
 
 #[derive(Default)]
 pub struct Catalog {
     readers: BTreeMap<String, Result<Connector, String>>,
-    inbox: Option<Result<Connector, String>>,
     unavailable: Option<String>,
 }
 
@@ -26,22 +25,6 @@ impl Catalog {
             None => Err(AppError::configuration(self.unavailable.clone().unwrap_or_else(|| {
                 format!("history connector {id} is missing; reinstall Mash with its connector packages")
             }))),
-        }
-    }
-
-    pub fn inbox(&self, retired_exporters: BTreeSet<String>) -> Result<Connector, AppError> {
-        match &self.inbox {
-            Some(Ok(reader)) => {
-                let mut reader = reader.clone();
-                reader.retired_exporters = Some(retired_exporters);
-                Ok(reader)
-            }
-            Some(Err(message)) => Err(AppError::configuration(message.clone())),
-            None => Err(AppError::configuration(
-                self.unavailable
-                    .clone()
-                    .unwrap_or_else(|| "the legacy inbox reader package is missing".into()),
-            )),
         }
     }
 
@@ -64,19 +47,6 @@ impl Catalog {
                     ));
                 }
             }
-        }
-        if let Some(inbox) = package.legacy_inbox {
-            self.inbox = Some(if self.inbox.is_some() {
-                Err("more than one legacy inbox reader is installed".into())
-            } else {
-                resolve_reader(
-                    directory,
-                    crate::provider::Provider::Custom.as_str().into(),
-                    &inbox.executable,
-                    inbox.arguments,
-                )
-                .map_err(|error| error.error.message)
-            });
         }
     }
 

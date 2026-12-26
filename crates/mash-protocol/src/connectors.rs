@@ -3,11 +3,10 @@
 use crate::AppError;
 use mash_ingest::{
     NormalizedMessage,
-    connector::{self, Chat, Event, Failure, InboxFile, PendingRead, ReadOutcome, Request, Source},
+    connector::{self, Chat, Event, Failure, PendingRead, ReadOutcome, Request, Source},
 };
 use mash_model::platform::connector::{self as platform_process, Child, Mounts, Spawned};
 use std::{
-    collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     path::{Path, PathBuf},
     time::Duration,
@@ -39,16 +38,9 @@ pub struct Process {
     watch_push: bool,
     read_batch: bool,
     read_current: bool,
-    mode: Mode,
     parse_cache: ParseCache,
     mounts: Mounts,
     scratch: platform_process::Scratch,
-}
-
-#[derive(PartialEq, Eq)]
-enum Mode {
-    Reader,
-    Inbox,
 }
 
 enum ParseCache {
@@ -60,7 +52,6 @@ enum ParseCache {
 pub struct Discovery {
     pub sources: Vec<Source>,
     pub complete: bool,
-    pub(crate) inbox_files: BTreeMap<String, InboxFile>,
 }
 
 pub struct Snapshot {
@@ -69,7 +60,6 @@ pub struct Snapshot {
     pub outcome: ReadOutcome,
     pub malformed_records: u64,
     pub first_record_issue: Option<mash_model::diagnostics::RecordIssue>,
-    pub(crate) inbox_problem: Option<String>,
 }
 
 pub(crate) enum ReadError {
@@ -90,7 +80,6 @@ impl Process {
         args: &[OsString],
         roots: Vec<PathBuf>,
         authoritative: bool,
-        retired_exporters: Option<BTreeSet<String>>,
         mounts: Mounts,
     ) -> Result<Self, AppError> {
         if !program.is_absolute() {
@@ -117,25 +106,13 @@ impl Process {
             watch_push: false,
             read_batch: false,
             read_current: false,
-            mode: if retired_exporters.is_some() {
-                Mode::Inbox
-            } else {
-                Mode::Reader
-            },
             parse_cache: ParseCache::Unsupported,
             mounts,
             scratch,
         };
-        let configuration = match retired_exporters {
-            Some(retired_exporters) => Request::ConfigureInbox {
-                roots,
-                authoritative,
-                retired_exporters,
-            },
-            None => Request::Configure {
-                roots,
-                authoritative,
-            },
+        let configuration = Request::Configure {
+            roots,
+            authoritative,
         };
         timeout(STARTUP, process.configure(configuration))
             .await
@@ -297,7 +274,6 @@ impl Process {
     {
         let PendingRead { request_id, source } = read;
         let mut chat = None;
-        let mut inbox_problem = None;
         loop {
             match self.receive().await.map_err(ReadError::Connector)? {
                 Event::Chat {
@@ -319,17 +295,6 @@ impl Process {
                         .await
                         .map_err(ReadError::Staging)?;
                 }
-                Event::InboxReadProblem {
-                    request_id: id,
-                    reason,
-                } if id == request_id
-                    && self.mode == Mode::Inbox
-                    && chat.is_none()
-                    && inbox_problem.is_none()
-                    && reason.chars().count() <= 1024 =>
-                {
-                    inbox_problem = Some(reason);
-                }
                 Event::ReadFinished {
                     request_id: id,
                     source: observed,
@@ -341,7 +306,6 @@ impl Process {
                         || self.read_current
                             && observed.key == source.key
                             && (source.revision.is_empty() || !observed.revision.is_empty()))
-                    && (inbox_problem.is_none() || outcome == ReadOutcome::Incomplete)
                     && match outcome {
                         ReadOutcome::Complete => chat.is_some(),
                         ReadOutcome::Empty => chat.is_none(),
@@ -356,7 +320,6 @@ impl Process {
                             outcome,
                             malformed_records,
                             first_record_issue,
-                            inbox_problem,
                         },
                         staged,
                     ));

@@ -7,10 +7,8 @@ Separately installed packages use the same process protocol. Existing provider
 IDs remain part of stored history and the public API.
 The seven agent readers are the Python implementations in `connector-sdk`,
 packaged as the self-contained `mash-agent-connector-py` executable; their
-behaviour is pinned by the parity harness in that directory. The Rust
-`mash-agent-connector` executable now serves only the legacy inbox migration
-reader, declared with the same executable and argument fields under
-`[legacy_inbox]`. A distribution may place that entry in a package of its own.
+behaviour is pinned by the parity harness in that directory. There is no
+Rust reader executable anymore.
 [Issue #458](https://github.com/mashhq/mash/issues/458)
 
 ## Upstream release canaries
@@ -214,19 +212,13 @@ The Python `mash.connector` package provides a process entry point for custom
 readers. It keeps the chat and message models and their identity rules, and
 uses the same pipe protocol as other connectors.
 
-For explicitly configured legacy inbox roots, the bundled reader package
-also declares an importer for existing snapshots and committed append logs.
-It uses the same pipe, watcher and upload queue, keeps the old source and
-message identities, and reports malformed files while continuing to read
-other files. Its configuration includes the retired exporters to skip.
-
-A connector can take over history written by the old Python SDK. Its
-`legacy_inbox` configuration supplies the original root and export format,
-and its pipe source key must be the original chat ID. The host derives the
-SDK's old filename and reuses the inbox contribution's source key. The queue
-records this choice before publication, and later inbox scans skip the same
-exporter even if the connector is disabled. Other exporters keep their own
-inbox history.
+The file-based inbox framework was removed: no reader scans inbox
+directories, and the `legacy_inbox` connector configuration is gone. Chats
+the inbox imported stay in the index. The snapshot and append-log
+interchange format itself lives on as the custom-connector wire format,
+decoded by `mash-ingest`'s `interchange` module and written by the Python
+SDK. Reports written by past inbox scans remain readable by the dashboard
+status page.
 
 ## Supervision and measurement
 

@@ -117,7 +117,13 @@ bundle="$scratch/unpacked/$readers"
 [[ ! -L "$scratch/unpacked/connectors" && ! -L $bundle &&
     -f "$bundle/connectors.toml" && ! -L "$bundle/connectors.toml" ]] ||
     refuse "$asset: $archive from $origin has an incomplete reader package."
-for name in mash mash-server "$readers/mash-agent-connector"; do
+# Windows bundles stage the manifest only for now; every other bundle
+# carries the Python readers beside it.
+if [[ $asset != *windows* ]]; then
+    [[ -f "$bundle/mash-agent-connector-py" && ! -L "$bundle/mash-agent-connector-py" ]] ||
+        refuse "$asset: $archive from $origin has an incomplete reader package."
+fi
+for name in mash mash-server; do
     binary="$scratch/unpacked/$name$suffix"
     [[ -f $binary && ! -L $binary ]] || refuse "$asset: $archive from $origin has no $name$suffix."
     header=$(od -An -tx1 -N$(( ${#magic} / 2 )) "$binary" | tr -d ' \n')
@@ -135,7 +141,7 @@ if [[ -n $host ]]; then
     staged="$checkout\\target\\release"
     windows_readers=${readers//\//\\}
     ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"New-Item -ItemType Directory -Force -Path '$staged\\$windows_readers' | Out-Null; Remove-Item -Force -ErrorAction SilentlyContinue '$staged\\mash.revision'\""
-    for name in mash.exe mash-server.exe "$readers/mash-agent-connector.exe" "$readers/connectors.toml"; do
+    for name in mash.exe mash-server.exe "$readers/connectors.toml"; do
         digest=$(sha256sum "$scratch/unpacked/$name")
         digest=${digest%% *}
         scp "${transport[@]}" "$scratch/unpacked/$name" "$host:${staged//\\//}/$name"
@@ -149,9 +155,9 @@ else
     [[ $cli == /* && $server == /* ]] || { echo 'mash_artifacts needs absolute "mash" and "mash_server" output paths.' >&2; exit 2; }
     destination="$(dirname "$cli")/$readers"
     mkdir -p "$destination"
-    install -m 0755 "$bundle/mash-agent-connector" "$destination/mash-agent-connector.incoming"
+    install -m 0755 "$bundle/mash-agent-connector-py" "$destination/mash-agent-connector-py.incoming"
     install -m 0644 "$bundle/connectors.toml" "$destination/connectors.toml.incoming"
-    mv -f -- "$destination/mash-agent-connector.incoming" "$destination/mash-agent-connector"
+    mv -f -- "$destination/mash-agent-connector-py.incoming" "$destination/mash-agent-connector-py"
     mv -f -- "$destination/connectors.toml.incoming" "$destination/connectors.toml"
     place() {
         local from=$1 to=$2

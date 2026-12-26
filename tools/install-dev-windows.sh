@@ -23,7 +23,7 @@ if ((Get-Content (Join-Path \$built 'mash.revision') -ErrorAction SilentlyContin
     throw 'the staged build is not this revision; build it first'
 }
 \$readers = 'connectors\\agent-readers'
-foreach (\$name in 'mash-agent-connector.exe', 'connectors.toml') {
+foreach (\$name in 'connectors.toml') {
     if (-not (Test-Path -PathType Leaf (Join-Path \$built "\$readers\\\$name"))) {
         throw 'the staged build has no complete connector package'
     }
@@ -35,7 +35,7 @@ Get-Process mash, mash-server -ErrorAction SilentlyContinue | Stop-Process -Forc
 try {
     \$readerDestination = Join-Path '$destination' \$readers
     New-Item -ItemType Directory -Force -Path \$readerDestination | Out-Null
-    foreach (\$name in 'mash-agent-connector.exe', 'connectors.toml') {
+    foreach (\$name in 'connectors.toml') {
         Copy-Item -Force (Join-Path \$built "\$readers\\\$name") \$readerDestination
     }
     foreach (\$name in 'mash.exe', 'mash-server.exe') {

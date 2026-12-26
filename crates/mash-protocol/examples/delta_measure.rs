@@ -33,9 +33,7 @@ fn read(
         mash_ingest::resume::parse(path, provider, &mut stamp, kept)?.0
     } else {
         match provider {
-            mash_model::provider::Provider::ClaudeCode => {
-                mash_ingest::parsers::parse_claude(path)?
-            }
+            mash_model::provider::Provider::ClaudeCode => mash_ingest::parsers::parse_claude(path)?,
             _ => mash_ingest::parsers::parse_codex(path)?,
         }
     };

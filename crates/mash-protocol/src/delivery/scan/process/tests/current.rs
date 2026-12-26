@@ -41,7 +41,6 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
         policy.clone(),
         Packages::default(),
         &bundled,
-        false,
     )
     .await
     .unwrap();
@@ -60,7 +59,6 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
             package: directory.to_owned(),
             roots: Vec::new(),
             runtime_paths: Vec::new(),
-            legacy_inbox: None,
             signed: None,
         },
     )]);
@@ -82,7 +80,6 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
             ..Packages::default()
         },
         &Catalog::default(),
-        false,
     )
     .await
     .unwrap();
@@ -118,7 +115,6 @@ async fn a_missing_shipped_reader_does_not_stop_a_healthy_reader() {
         },
         Packages::default(),
         &bundled,
-        false,
     )
     .await
     .unwrap();

@@ -433,9 +433,6 @@ class RolloutTests(unittest.TestCase):
         destination = Path("connectors/agent-readers")
         readers = self.config.artifact_mash.parent / destination
         readers.mkdir(parents=True)
-        binary = readers / "mash-agent-connector"
-        binary.write_bytes(b"synthetic reader")
-        binary.chmod(0o755)
         python_binary = readers / "mash-agent-connector-py"
         python_binary.write_bytes(b"synthetic python reader")
         python_binary.chmod(0o755)
@@ -450,7 +447,6 @@ class RolloutTests(unittest.TestCase):
         candidate = stage(*args)
         self.assertEqual(stage(*args), candidate)
         staged = candidate.parent / destination
-        self.assertEqual((staged / binary.name).read_bytes(), binary.read_bytes())
         self.assertEqual(
             (staged / python_binary.name).read_bytes(), python_binary.read_bytes()
         )

@@ -118,9 +118,7 @@ def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
         text=True,
     )
     if staging.returncode == 0 and (stage_dir / "rust-manifest.json").exists():
-        entries: list[dict] = json.loads(
-            (stage_dir / "rust-manifest.json").read_text()
-        )
+        entries: list[dict] = json.loads((stage_dir / "rust-manifest.json").read_text())
     elif preserved and hold is not None:
         print(
             "note: Rust parity staging is retired; reusing the preserved "

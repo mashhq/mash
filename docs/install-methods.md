@@ -115,7 +115,7 @@ From the checkout, build the CLI, service and reader executable, then stage
 the reader package. Use Git Bash on Windows for the staging command.
 
 ```sh
-cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector
+cargo build --release --locked --bin mash --bin mash-server
 bash tools/stage-connector-readers.sh target/release
 ```
 

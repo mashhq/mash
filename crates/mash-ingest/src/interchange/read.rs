@@ -14,13 +14,13 @@ pub struct Export {
 /// and verify the source through the ordinary ingestion source-stamp boundary.
 pub fn decode(bytes: &[u8], exporter: &str, append: bool) -> Result<Export, AppError> {
     if bytes.len() as u64 > MAX_BYTES {
-        return Err(AppError::usage("inbox file exceeds 256 MiB"));
+        return Err(AppError::usage("interchange file exceeds 256 MiB"));
     }
     if append {
         return log(bytes, exporter);
     }
     let snapshot: Snapshot = serde_json::from_slice(bytes)
-        .map_err(|error| AppError::usage(format!("invalid inbox snapshot: {error}")))?;
+        .map_err(|error| AppError::usage(format!("invalid interchange snapshot: {error}")))?;
     snapshot.header.validate(exporter)?;
     let mut messages = snapshot.messages;
     validate(&mut messages, snapshot.header.version)?;

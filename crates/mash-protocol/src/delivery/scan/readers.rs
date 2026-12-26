@@ -1,5 +1,5 @@
 //! Bind installed reader IDs to approved roots and canonical history scopes.
-use super::{Packages, Summary, migration};
+use super::{Packages, Summary};
 use crate::{
     AppError,
     config::ConfiguredConnector,
@@ -11,15 +11,11 @@ use crate::{
     provider::Provider,
 };
 use mash_ingest::IndexOptions;
-use std::{
-    collections::BTreeSet,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 enum Source<'a> {
     Release,
     Configured(&'a ConfiguredConnector),
-    Inbox,
 }
 
 pub(super) struct Reader<'a> {
@@ -31,32 +27,22 @@ pub(super) struct Reader<'a> {
 }
 
 impl Reader<'_> {
-    pub(super) fn is_inbox(&self) -> bool {
-        matches!(self.source, Source::Inbox)
-    }
-
-    pub(super) fn authoritative(&self, requested: bool, isolated_inbox: bool) -> bool {
+    pub(super) fn authoritative(&self, requested: bool) -> bool {
         // The service scopes deletion by canonical provider. An independent
         // connector cannot prune other exporters' contributions.
-        requested && (self.provider != Provider::Custom || self.is_inbox() && !isolated_inbox)
+        requested && self.provider != Provider::Custom
     }
 
-    fn resolve(
-        &self,
-        bundled: &Catalog,
-        retired: &BTreeSet<String>,
-    ) -> Result<Connector, AppError> {
+    fn resolve(&self, bundled: &Catalog) -> Result<Connector, AppError> {
         match self.source {
             Source::Release => bundled.required(self.id).cloned(),
             Source::Configured(settings) => manifest::resolve(self.id, settings),
-            Source::Inbox => bundled.inbox(retired.clone()),
         }
     }
 
     pub(super) async fn load_for_scan(
         &self,
         bundled: &Catalog,
-        retired: &BTreeSet<String>,
         summary: &mut Summary,
     ) -> Option<Connector> {
         let reader = if let Source::Configured(settings) = self.source {
@@ -64,7 +50,7 @@ impl Reader<'_> {
             let id = self.id.to_owned();
             crate::blocking(move || manifest::resolve(&id, &settings)).await
         } else {
-            self.resolve(bundled, retired)
+            self.resolve(bundled)
         };
         match reader {
             Ok(connector) => Some(connector),
@@ -84,11 +70,7 @@ pub(super) fn plan_readers<'a>(
 ) -> Vec<Reader<'a>> {
     let named = options.providers.iter().map(|(&provider, roots)| {
         let id = provider.as_str();
-        let source = if provider == Provider::Custom {
-            Source::Inbox
-        } else {
-            packages.get(id).map_or(Source::Release, Source::Configured)
-        };
+        let source = packages.get(id).map_or(Source::Release, Source::Configured);
         Reader {
             id,
             roots,
@@ -114,7 +96,7 @@ pub(super) fn preflight(readers: &[Reader<'_>], bundled: &Catalog) -> Result<(),
     // When every selected release reader is missing, report that before opening the queue.
     let mut candidates = readers.iter().map(|reader| match reader.source {
         Source::Release => bundled.required(reader.id).map(|_| ()),
-        Source::Configured(_) | Source::Inbox => Ok(()),
+        Source::Configured(_) => Ok(()),
     });
     if let Some(Err(error)) = candidates.next()
         && !candidates.any(|candidate| candidate.is_ok())
@@ -139,54 +121,20 @@ pub fn watch_plan(
     } else {
         Catalog::default()
     };
-    let inbox = readers
-        .iter()
-        .any(Reader::is_inbox)
-        .then(|| inbox_watch_state(directory, packages));
     let mut files = Vec::new();
     let mut specs = Vec::new();
-    let no_retired = BTreeSet::new();
     for reader in readers {
-        let (retired, isolated) = if reader.is_inbox() {
-            let Some(Ok((retired, isolated))) = &inbox else {
-                continue;
-            };
-            (retired, *isolated)
-        } else {
-            (&no_retired, false)
-        };
         // The index pass reports a broken package and still runs healthy peers.
-        let Ok(connector) = reader.resolve(&bundled, retired) else {
+        let Ok(connector) = reader.resolve(&bundled) else {
             continue;
         };
         files.extend(connector.watch_mount_points(reader.roots));
         specs.push(Spec {
             connector,
             roots: reader.roots.to_vec(),
-            authoritative: reader.authoritative(options.roots_are_authoritative, isolated),
+            authoritative: reader.authoritative(options.roots_are_authoritative),
             generation: reader.control.generation,
         });
     }
     Ok((files, specs))
-}
-
-fn inbox_watch_state(
-    directory: &Path,
-    packages: Packages<'_>,
-) -> Result<(BTreeSet<String>, bool), AppError> {
-    let mut retired: BTreeSet<_> = migration::load_retired_inboxes(directory)?
-        .into_keys()
-        .collect();
-    retired.extend(
-        packages
-            .migrating(true)
-            .filter_map(|(id, connector)| connector.legacy_inbox.as_ref().map(|_| id.clone())),
-    );
-    let isolated = !retired.is_empty()
-        || packages.migrating(true).next().is_some()
-        || directory
-            .join("custom-connectors")
-            .try_exists()
-            .map_err(AppError::io)?;
-    Ok((retired, isolated))
 }
