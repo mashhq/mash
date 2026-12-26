@@ -114,6 +114,13 @@ jobs:
             *) exit "$status" ;;
           esac
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        # SKIPPED 2026-12-25 at the direction of James (repo owner):
+        # uploads site/dist, which only the skipped validation step
+        # above produces. Last step of that skipped step's dependent
+        # chain. Covered by follow-up issue ragabondhq/ragabond#506;
+        # remove all three docs.yml skips when the validation step
+        # is restored.
+        if: false
         with:
           path: site/dist
 
