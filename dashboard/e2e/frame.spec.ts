@@ -65,7 +65,7 @@ test("rows and buttons show the arrow; a link out of Mash shows the hand", async
   expect(await cursor("#rail button")).toBe("default");
   await page.evaluate(() => {
     const out = document.createElement("a");
-    out.href = "https://getmash.io/";
+    out.href = "https://ragabond.ai/";
     out.id = "out";
     out.textContent = "docs";
     document.body.append(out);
@@ -82,7 +82,7 @@ test("rows and buttons show the arrow; a link out of Mash shows the hand", async
 
 test("in a browser a right-click on a chat opens the dashboard's own menu", async ({ page }) => {
   await inShell(page);
-  const row = page.locator(".oc-row").first();
+  const row = page.locator(".home-row").first();
   await row.click({ button: "right" });
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Copy Link"]);
@@ -117,6 +117,9 @@ test("in the app a right-click with no menu of Mash's opens nothing, but fields 
   await page.getByRole("button", { name: "Search", exact: true }).click();
   expect(await held("#q")).toBe(false);
   await page.keyboard.press("Escape");
+  // The palette leaves with an animation; once it has gone, the selection
+  // made next is the one the right-click sees.
+  await expect(page.locator("#q")).toBeHidden();
   await page.locator("#main h1").first().selectText();
   expect(await held("#main h1")).toBe(false);
 });

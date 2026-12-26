@@ -45,6 +45,8 @@ test("the search box shows chats that mention what is typed, and falls back to t
     });
   });
   await page.goto("/#/");
+  // Search lives in the palette now: the rail's Search button opens it.
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await searchBox(page).fill("deplo");
   const said = page.getByRole("link", { name: /Fix the deploy script's retry loop/ });
   await expect(said).toBeVisible();
@@ -215,8 +217,8 @@ test("Check for updates looks for newly indexed matches with the applied query a
   indexed = true;
   await searchBox(page).fill("unsubmitted draft");
   expect(requests).toHaveLength(1);
-  // On a phone the one Check for updates is in the navigation drawer.
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  // On a phone the rail is still shown, slimmed to icons, and the one
+  // Check for updates sits in its foot.
   await page
     .locator("#rail")
     .getByRole("button", { name: "Check for updates", exact: true })
@@ -272,7 +274,7 @@ test("an empty chat list points to history setup", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "No chats to show" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Check history setup" })).toHaveAttribute(
     "href",
-    "https://getmash.io/troubleshooting/#nothing-is-indexed-yet",
+    "https://ragabond.ai/troubleshooting/#nothing-is-indexed-yet",
   );
   await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
 });
