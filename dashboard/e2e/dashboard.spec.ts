@@ -244,7 +244,10 @@ test("real API shapes, explicit search, source identity, safe content and stable
   ).toBeVisible();
   expect(searchRequests).toBe(1);
   // The palette keeps its own box in the document; the page box is the one in main.
-  await page.getByRole("main").getByRole("textbox", { name: "Search your history" }).fill("unsubmitted draft");
+  await page
+    .getByRole("main")
+    .getByRole("textbox", { name: "Search your history" })
+    .fill("unsubmitted draft");
   await page.clock.runFor(31_000);
   expect(searchRequests).toBe(1);
   // The redesign shows the matched message in the preview pane beside the

@@ -34,17 +34,22 @@ import ChatHeader from "./ChatHeader.svelte";
 import ChatSidebar from "./ChatSidebar.svelte";
 import FindBar from "./FindBar.svelte";
 import HitMap from "./HitMap.svelte";
+import MemoryPreview from "./MemoryPreview.svelte";
+import MemoryRow from "./MemoryRow.svelte";
 import MessageActions from "./MessageActions.svelte";
 import MessageBody from "./MessageBody.svelte";
 import QueryError from "./QueryError.svelte";
-import MemoryPreview from "./MemoryPreview.svelte";
-import MemoryRow from "./MemoryRow.svelte";
 import SavedMemory from "./SavedMemory.svelte";
 import SubagentList from "./SubagentList.svelte";
 import SubagentSpawns from "./SubagentSpawns.svelte";
 import ToolStep from "./ToolStep.svelte";
 
-let { id, node, messageId, memoryView = false }: { id: string; node: string; messageId: string; memoryView?: boolean } = $props();
+let {
+  id,
+  node,
+  messageId,
+  memoryView = false,
+}: { id: string; node: string; messageId: string; memoryView?: boolean } = $props();
 const catalogue = createQuery(() => catalogOptions);
 const machine = $derived(node || "");
 const displayMachine = $derived(machine || catalogue.data?.localNode || "Local");

@@ -1,0 +1,8 @@
+{
+  "source_sha256": "c9878e06b8795d611bd54549de989ad902ae71c9685538055529cd4c94a8a7e3",
+  "lines": 483,
+  "responsibility": "The chat route page: one chat transcript with its header actions (find in chat, copy session ID, export), the sessions sidebar across desktop and phone widths, subagent children, and the memory view of records saved from the chat.",
+  "alternative": "Extract the memory view and the sessions sidebar into sibling components owned by this page.",
+  "decision": "Keep as one file for now. The Cycle 5 growth is two features of this same page, and both already live in child components (ChatHeader, MemoryRow); what this file holds is the page state and layout glue. Revisit the split if it nears 500 lines.",
+  "evidence": "Grew 457 to 483 lines in the Cycle 5 redesign merge (80cbc3a90); the added code is the ChatHeader integration and the memoryView/MemoryRow block (git diff 2a5b8aff9..041e5a008 for this file). Dashboard unit suite 842/842 and the full browser suite pass on the merged tree."
+}

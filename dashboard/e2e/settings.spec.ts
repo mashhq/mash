@@ -290,7 +290,9 @@ test("Bondito is switched off and given another model where an assistant is conf
   });
 });
 
-test("Bondito is set up from settings by choosing a service and pasting a key", async ({ page }) => {
+test("Bondito is set up from settings by choosing a service and pasting a key", async ({
+  page,
+}) => {
   const sent: Record<string, unknown>[] = [];
   let enabled = false;
   await mock(page, settings, []);

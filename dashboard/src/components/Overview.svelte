@@ -32,30 +32,41 @@ const waiting = createQuery(() => {
     },
   };
 });
-const needsReview = $derived(new Set(
-  (waiting.data?.page.records ?? []).flatMap((record) => {
-    const current = record.revisions.find((revision) => revision.revision === record.currentRevision);
-    return current?.review === "candidate" ? current.evidence.map((source) => source.chatId) : [];
-  }),
-));
+const needsReview = $derived(
+  new Set(
+    (waiting.data?.page.records ?? []).flatMap((record) => {
+      const current = record.revisions.find(
+        (revision) => revision.revision === record.currentRevision,
+      );
+      return current?.review === "candidate" ? current.evidence.map((source) => source.chatId) : [];
+    }),
+  ),
+);
 const statuses = ["Needs you", "Working", "Quiet"] as const;
 const markers = { "Needs you": "needs-you", Working: "working", Quiet: "quiet" } as const;
 function status(chat: ChatSummary): (typeof statuses)[number] {
   if (needsReview.has(chat.id)) return "Needs you";
   return chat.subagent?.finished === false ? "Working" : "Quiet";
 }
-const groups = $derived(statuses.map((label) => ({
-  label,
-  rows: chats.filter((chat) => status(chat) === label),
-})));
+const groups = $derived(
+  statuses.map((label) => ({
+    label,
+    rows: chats.filter((chat) => status(chat) === label),
+  })),
+);
 const nativeAgents = Object.keys(agents) as NativeAgent[];
 const now = Date.now();
 const key = (chat: ChatSummary) => JSON.stringify([chat.machine, chat.id]);
 let selected = $state("");
-const current = $derived(chats.find((chat) => key(chat) === selected) ??
-  groups.find((group) => group.rows.length)?.rows[0]);
+const current = $derived(
+  chats.find((chat) => key(chat) === selected) ??
+    groups.find((group) => group.rows.length)?.rows[0],
+);
 function menu(event: MouseEvent, chat: ChatSummary): void {
-  contextMenu.show(event, chatMenu(chat, chatHref(chat.id, chat.machine), onThisMachine(chat, local)));
+  contextMenu.show(
+    event,
+    chatMenu(chat, chatHref(chat.id, chat.machine), onThisMachine(chat, local)),
+  );
 }
 </script>
 

@@ -186,7 +186,9 @@ test("on a Mac the shortcuts are written with Command", async ({ page }) => {
     "Meta+Enter",
   );
   await page.getByRole("button", { name: "Actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Open Ragabond", exact: true })).toContainText("⌘O");
+  await expect(page.getByRole("menuitem", { name: "Open Ragabond", exact: true })).toContainText(
+    "⌘O",
+  );
   await expect(page.getByRole("menuitem", { name: /Settings…/ })).toHaveAttribute(
     "aria-keyshortcuts",
     "Meta+,",

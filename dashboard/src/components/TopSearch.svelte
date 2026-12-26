@@ -21,7 +21,11 @@ import AgentMark from "./AgentMark.svelte";
 import MachineIcon from "./MachineIcon.svelte";
 
 /** The key the shortcut hint names: ⌘ on a Mac, Ctrl elsewhere. */
-let { modifier = "", field = "q", onsubmit }: { modifier?: string; field?: string; onsubmit?: () => void } = $props();
+let {
+  modifier = "",
+  field = "q",
+  onsubmit,
+}: { modifier?: string; field?: string; onsubmit?: () => void } = $props();
 
 const client = useQueryClient();
 // Suggestions follow the viewing scope, as the results page does.

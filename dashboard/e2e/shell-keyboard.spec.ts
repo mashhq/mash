@@ -122,11 +122,17 @@ test("the scoped token query preserves the demo search route and result order", 
   await expect.poll(() => new URL(page.url()).hash).toBe(baseline.route);
   const rows = page.locator("#reslist [data-row]");
   await expect(rows).toHaveCount(baseline.results.length);
-  await expect.poll(() => rows.evaluateAll((items) => items.map((row) => {
-    const hash = new URL((row as HTMLAnchorElement).href).hash;
-    const [path = ""] = hash.split("?", 1);
-    return decodeURIComponent(path.slice("#/chat/".length));
-  }))).toEqual(baseline.results);
+  await expect
+    .poll(() =>
+      rows.evaluateAll((items) =>
+        items.map((row) => {
+          const hash = new URL((row as HTMLAnchorElement).href).hash;
+          const [path = ""] = hash.split("?", 1);
+          return decodeURIComponent(path.slice("#/chat/".length));
+        }),
+      ),
+    )
+    .toEqual(baseline.results);
 });
 
 test("on a short screen the rail can scroll to its last destination", async ({ page }) => {

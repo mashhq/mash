@@ -37,8 +37,8 @@ import Transfer from "./components/Transfer.svelte";
 import UpdateBanner from "./components/UpdateBanner.svelte";
 import { agentInfo, agents } from "./lib/agents";
 import { isAgent } from "./lib/api";
-import { FIND_EVENT } from "./lib/findField";
 import { appUpdate } from "./lib/appUpdate.svelte";
+import { FIND_EVENT } from "./lib/findField";
 import { connect, onChange, throttle } from "./lib/live";
 import { catalogOptions, stableRead } from "./lib/queries";
 import { router } from "./lib/route.svelte";
@@ -99,7 +99,8 @@ $effect(() => {
 $effect(() => appUpdate.watch());
 const route = $derived(router.current);
 const memoryView = $derived(
-  route.page === "chat" && new URLSearchParams(location.hash.split("?")[1]).get("view") === "memory",
+  route.page === "chat" &&
+    new URLSearchParams(location.hash.split("?")[1]).get("view") === "memory",
 );
 // A machine that has not been set up opens on setup, once per visit.
 $effect(() => {
@@ -178,8 +179,11 @@ function searchShortcut(event: KeyboardEvent): void {
   if (
     event.key.toLowerCase() !== "k" ||
     !(event.metaKey || event.ctrlKey) ||
-    event.altKey || event.shiftKey || !palette
-  ) return;
+    event.altKey ||
+    event.shiftKey ||
+    !palette
+  )
+    return;
   event.preventDefault();
   void showSearch();
 }
