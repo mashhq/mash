@@ -18,6 +18,8 @@ pub(super) struct Wire {
 impl Wire {
     pub(super) async fn start(config: &Path, models: &Path) -> Self {
         let exe = std::env::current_exe().unwrap();
+        let home = config.with_file_name("home");
+        std::fs::create_dir(&home).unwrap();
         let mut child = Command::new(&exe)
             .arg("fixture-front")
             .arg("--config")
@@ -25,6 +27,9 @@ impl Wire {
             .arg("--models-dir")
             .arg(models)
             .current_dir(config.parent().unwrap())
+            .env("HOME", &home)
+            .env("USERPROFILE", &home)
+            .env_remove("MASH_USAGE")
             .env("MASH_BIN", &exe)
             .env("MASH_MCP_ALLOW_SQL", "1")
             .env("MASH_MCP_ALLOW_MASHY", "1")

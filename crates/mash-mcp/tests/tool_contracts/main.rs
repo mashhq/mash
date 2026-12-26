@@ -10,13 +10,10 @@ mod analytics;
 mod history;
 mod maintenance;
 mod records;
+mod seed;
 mod wire;
 
 fn main() -> ExitCode {
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
     let mut args = std::env::args_os().skip(1);
     if matches!(
         args.next().as_deref().and_then(std::ffi::OsStr::to_str),
@@ -28,7 +25,7 @@ fn main() -> ExitCode {
         assert_eq!(args.next().unwrap(), "--models-dir");
         let models_dir = args.next().map(PathBuf::from);
         assert!(args.next().is_none());
-        return match runtime.block_on(mash_mcp::run(
+        return match runtime().block_on(mash_mcp::run(
             Paths { config, models_dir },
             mash_mcp::Offered::All,
         )) {
@@ -40,30 +37,74 @@ fn main() -> ExitCode {
         };
     }
     let args = libtest_mimic::Arguments::from_args();
-    let trial =
-        libtest_mimic::Trial::test("registered_tools_have_wire_contract_fixtures", move || {
-            runtime.block_on(contracts());
+    let trials = [
+        (
+            "local_tools_have_wire_contract_fixtures",
+            local_contracts as fn(),
+        ),
+        (
+            "service_tools_have_wire_contract_fixtures",
+            service_contracts,
+        ),
+    ]
+    .into_iter()
+    .map(|(name, test)| {
+        libtest_mimic::Trial::test(name, move || {
+            test();
             Ok(())
-        });
-    libtest_mimic::run(&args, vec![trial]).exit_code()
+        })
+    })
+    .collect();
+    libtest_mimic::run(&args, trials).exit_code()
 }
 
-async fn contracts() {
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+}
+
+const LOCAL_TOOLS: [&str; 3] = ["help", "mash_call", "models_install"];
+
+fn local_contracts() {
+    runtime().block_on(async {
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join("node.toml");
+        std::fs::write(&config, "version=1\nproviders={}\n").unwrap();
+        let models = root.path().join("models");
+        // A regular file fails model-install admission before it can download.
+        std::fs::write(&models, "fixture file").unwrap();
+        let mut wire = Wire::start(&config, &models).await;
+        let tools = wire.request("tools/list", json!({})).await;
+        assert_eq!(
+            registry(),
+            tool_names(&tools["result"]["tools"]),
+            "the fixture session must expose the full registry"
+        );
+        let mut coverage = Coverage::default();
+        let mut fixture = Fixture {
+            wire: &mut wire,
+            coverage: &mut coverage,
+        };
+        maintenance::local_tools(&mut fixture, &models).await;
+        wire.close().await;
+        coverage.check(&LOCAL_TOOLS.into_iter().map(str::to_owned).collect());
+    });
+}
+
+fn service_contracts() {
+    runtime().block_on(service_fixture());
+}
+
+async fn service_fixture() {
     let root = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(root.path()).await;
-    let (config, models) = history::configure(root.path(), &backend.configuration());
+    seed::history(&backend).await;
+    let config = root.path().join("node.toml");
+    let models = root.path().join("models");
+    std::fs::write(&config, backend.configuration()).unwrap();
     let mut wire = Wire::start(&config, &models).await;
-
-    let tools = wire.request("tools/list", json!({})).await;
-    let offered = tool_names(&tools["result"]["tools"]);
-    let catalogue = serde_json::to_value(mash_mcp::console::Console::catalogue().unwrap()).unwrap();
-    let mut registered = tool_names(&catalogue["tools"]);
-    // The front adds this route outside the back-end registry.
-    registered.insert("mash_call".to_owned());
-    assert_eq!(
-        registered, offered,
-        "the fixture session must expose the full registry"
-    );
 
     let mut coverage = Coverage::default();
     let mut fixture = Fixture {
@@ -76,16 +117,21 @@ async fn contracts() {
     maintenance::exercise(&mut fixture, root.path(), &source).await;
     wire.close().await;
     backend.cleanup().await;
-    maintenance::local_tools(&mut coverage).await;
+    maintenance::assistant(&mut coverage).await;
 
-    assert_eq!(
-        registered, coverage.well_formed,
-        "well-formed request fixtures"
-    );
-    assert_eq!(
-        registered, coverage.boundary,
-        "malformed or boundary request fixtures"
-    );
+    let mut registered = registry();
+    for tool in LOCAL_TOOLS {
+        assert!(registered.remove(tool), "{tool} is no longer registered");
+    }
+    coverage.check(&registered);
+}
+
+fn registry() -> BTreeSet<String> {
+    let catalogue = serde_json::to_value(mash_mcp::console::Console::catalogue().unwrap()).unwrap();
+    let mut registered = tool_names(&catalogue["tools"]);
+    // The front adds this route outside the back-end registry.
+    registered.insert("mash_call".to_owned());
+    registered
 }
 
 fn tool_names(tools: &Value) -> BTreeSet<String> {
@@ -102,6 +148,16 @@ fn tool_names(tools: &Value) -> BTreeSet<String> {
 struct Coverage {
     well_formed: BTreeSet<String>,
     boundary: BTreeSet<String>,
+}
+
+impl Coverage {
+    fn check(&self, tools: &BTreeSet<String>) {
+        assert_eq!(*tools, self.well_formed, "well-formed request fixtures");
+        assert_eq!(
+            *tools, self.boundary,
+            "malformed or boundary request fixtures"
+        );
+    }
 }
 
 struct Fixture<'a> {

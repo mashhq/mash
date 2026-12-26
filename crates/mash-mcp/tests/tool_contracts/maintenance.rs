@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 pub(super) async fn exercise(fixture: &mut Fixture<'_>, root: &Path, source: &Source) {
-    let status = fixture.data("status", json!({})).await;
+    let status = fixture.data("status", json!({"detail":"extended"})).await;
     assert_eq!(status["configuration"]["loaded"], true);
     assert_eq!(status["server"]["state"], "ready");
     assert!(status["runtime"]["contract_fingerprint"].is_string());
@@ -15,33 +15,6 @@ pub(super) async fn exercise(fixture: &mut Fixture<'_>, root: &Path, source: &So
     let doctor = fixture.no_arguments("doctor", "healthy").await;
     assert!(doctor["healthy"].is_boolean());
     assert!(doctor["findings"][0]["state"].is_string(), "{doctor}");
-
-    let help = fixture.data("help", json!({"tool":"search"})).await;
-    assert_eq!(help["tool"]["name"], "search");
-    assert_eq!(help["tool"]["inputSchema"]["type"], "object");
-    fixture
-        .usage(
-            "help",
-            json!({"tool":"absent-fixture-tool"}),
-            "absent-fixture-tool",
-        )
-        .await;
-
-    let forwarded = fixture
-        .data(
-            "mash_call",
-            json!({"tool":"help","arguments":{"tool":"search"}}),
-        )
-        .await;
-    assert_eq!(forwarded["tool"], help["tool"]);
-    assert_eq!(forwarded["examples"], help["examples"]);
-    fixture
-        .usage(
-            "mash_call",
-            json!({"tool":"mash_call"}),
-            "cannot call itself",
-        )
-        .await;
 
     let archive = root.join("archive");
     let exported = fixture
@@ -71,6 +44,45 @@ pub(super) async fn exercise(fixture: &mut Fixture<'_>, root: &Path, source: &So
     import(fixture.coverage, &archive).await;
 }
 
+pub(super) async fn local_tools(fixture: &mut Fixture<'_>, models: &Path) {
+    let help = fixture.data("help", json!({"tool":"search"})).await;
+    assert_eq!(help["tool"]["name"], "search");
+    assert_eq!(help["tool"]["inputSchema"]["type"], "object");
+    fixture
+        .usage(
+            "help",
+            json!({"tool":"absent-fixture-tool"}),
+            "absent-fixture-tool",
+        )
+        .await;
+    fixture.malformed("help", json!({"tool":false})).await;
+
+    let forwarded = fixture
+        .data(
+            "mash_call",
+            json!({"tool":"help","arguments":{"tool":"search"}}),
+        )
+        .await;
+    assert_eq!(forwarded["tool"], help["tool"]);
+    assert_eq!(forwarded["examples"], help["examples"]);
+    fixture
+        .usage(
+            "mash_call",
+            json!({"tool":"mash_call"}),
+            "cannot call itself",
+        )
+        .await;
+
+    let tool = "models_install";
+    let install = fixture.call(tool, json!({}), true).await;
+    assert_error(tool, &install, "io", true, "");
+    fixture.coverage.well_formed.insert(tool.to_owned());
+    let omitted = fixture.call(tool, Value::Null, true).await;
+    assert_eq!(omitted, install);
+    fixture.coverage.boundary.insert(tool.to_owned());
+    assert_eq!(std::fs::read_to_string(models).unwrap(), "fixture file");
+}
+
 async fn import(coverage: &mut Coverage, archive: &Path) {
     let root = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(root.path()).await;
@@ -92,7 +104,7 @@ async fn import(coverage: &mut Coverage, archive: &Path) {
     backend.cleanup().await;
 }
 
-pub(super) async fn local_tools(coverage: &mut Coverage) {
+pub(super) async fn assistant(coverage: &mut Coverage) {
     let root = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -103,9 +115,7 @@ pub(super) async fn local_tools(coverage: &mut Coverage) {
     std::fs::write(&config, format!(
         "version=1\nproviders={{}}\n[server]\napi_url='http://{address}'\ngroup_id='group'\nnode_id='machine'\ntoken_env='MASH_TEST_API_TOKEN'\n"
     )).unwrap();
-    // A regular file fails model-install admission before it can download.
     let models = root.path().join("models");
-    std::fs::write(&models, "fixture file").unwrap();
     let mut wire = Wire::start(&config, &models).await;
     let mut fixture = Fixture {
         wire: &mut wire,
@@ -125,14 +135,6 @@ pub(super) async fn local_tools(coverage: &mut Coverage) {
         .malformed("ask_mashy", json!({"question":false}))
         .await;
 
-    let tool = "models_install";
-    let install = fixture.call(tool, json!({}), true).await;
-    assert_error(tool, &install, "io", true, "");
-    fixture.coverage.well_formed.insert(tool.to_owned());
-    let omitted = fixture.call(tool, Value::Null, true).await;
-    assert_eq!(omitted, install);
-    fixture.coverage.boundary.insert(tool.to_owned());
-    assert_eq!(std::fs::read_to_string(&models).unwrap(), "fixture file");
     wire.close().await;
     task.abort();
 }

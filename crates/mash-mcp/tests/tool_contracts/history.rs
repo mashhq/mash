@@ -1,6 +1,5 @@
 use super::{Fixture, json};
 use serde_json::Value;
-use std::path::{Path, PathBuf};
 
 pub(super) const START: i64 = 1_767_225_600_000; // 2026-01-01 UTC
 pub(super) const DAY: i64 = 86_400_000;
@@ -12,36 +11,10 @@ pub(super) struct Source {
     pub(super) anchor: Value,
 }
 
-pub(super) fn configure(root: &Path, configuration: &str) -> (PathBuf, PathBuf) {
-    let chats = root.join("chats");
-    std::fs::create_dir(&chats).unwrap();
-    let message = json!({
-        "type":"user", "sessionId":"fixture-session", "uuid":"fixture-message",
-        "timestamp":"2026-01-01T00:00:00Z",
-        "message":{"role":"user","content":[
-            {"type":"text","text":QUOTE},
-            {"type":"document","title":"notes.txt","source":{
-                "type":"base64","media_type":"text/plain","data":"Zml4dHVyZSBub3Rlcw=="
-            }}
-        ]}
-    });
-    std::fs::write(chats.join("fixture-session.jsonl"), format!("{message}\n")).unwrap();
-    let config = root.join("node.toml");
-    std::fs::write(
-        &config,
-        format!(
-            "{}\n[providers.claude-code]\nroots=[{:?}]\n[attachments]\nshare_files=true\n",
-            configuration.replace("providers={}\n", ""),
-            chats.to_str().unwrap()
-        ),
-    )
-    .unwrap();
-    (config, root.join("models"))
-}
-
 pub(super) async fn exercise(fixture: &mut Fixture<'_>) -> Source {
     let index = fixture.data("index", json!({"all_history":true})).await;
-    assert_eq!(index["uploaded_sources"], 1, "{index}");
+    assert_eq!(index["uploaded_sources"], 0, "{index}");
+    assert_eq!(index["incomplete_scans"], 0, "{index}");
     fixture.malformed("index", json!({"full":"yes"})).await;
 
     let listed = fixture
@@ -148,7 +121,7 @@ async fn attachments(fixture: &mut Fixture<'_>, message_id: &Value) {
     );
     assert_eq!(
         retrieved["content"][1]["resource"]["blob"],
-        "Zml4dHVyZSBub3Rlcw=="
+        super::seed::BLOB
     );
     fixture
         .malformed("get_attachment", json!({"message_id":message_id}))
