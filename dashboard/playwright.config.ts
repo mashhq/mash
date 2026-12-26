@@ -35,10 +35,20 @@ export default defineConfig({
   ...(liveUrl
     ? {}
     : {
-        webServer: {
-          command: `pnpm run dev --host 127.0.0.1 --port ${port} --strictPort`,
-          url: baseURL,
-          reuseExistingServer: false,
-        },
+        webServer: [
+          {
+            command: `pnpm run dev --host 127.0.0.1 --port ${port} --strictPort`,
+            url: baseURL,
+            reuseExistingServer: false,
+          },
+          // The demo specs (macro-surfaces, bondito-band) drive the demo
+          // build at its fixed address; start it with the suite so the
+          // specs run from a clean checkout too.
+          {
+            command: "pnpm run dev:demo --host 127.0.0.1 --port 8000 --strictPort",
+            url: "http://127.0.0.1:8000/demo/",
+            reuseExistingServer: false,
+          },
+        ],
       }),
 });
