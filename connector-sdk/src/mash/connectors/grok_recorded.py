@@ -100,8 +100,11 @@ def _entries(message: _NativeMessage) -> list[_Entry]:
                 prose_canonical.append(part.text)
                 prose_projection.append(part.text)
             elif part.kind == "file":
-                # `Option::unwrap_or`: a missing name is `attachment`, an
-                # explicit empty name stays empty. `or` conflates the two.
+                # `Option::unwrap_or` substitutes only for None. An explicit
+                # "" stays empty: `push_str("File: ")` then `push('\n')`
+                # has `String::capacity` 8. The `attachment` fallback is
+                # 32. Retained text uses that capacity
+                # (`crates/mash-ingest/src/messages.rs` line 91).
                 name = "attachment" if part.filename is None else part.filename
                 context(f"File: {name}")
             elif part.kind == "image":

@@ -77,10 +77,10 @@ class _Metadata:
 
 
 def _observed_name(value: str | None) -> str | None:
-    """ModelAttribution::observed: `<synthetic>` is not an observed model.
+    """`identity` (`crates/mash-model/src/tools/execution.rs` line 62).
 
-    Protobuf strings are absent as `None` or `""`. Both, and the
-    `<synthetic>` stand-in, fall through.
+    `<synthetic>` is not an observed model. Protobuf strings are absent
+    as `None` or `""`. Both, and the `<synthetic>` stand-in, fall through.
     """
 
     if not value or value == "<synthetic>":
@@ -89,11 +89,14 @@ def _observed_name(value: str | None) -> str | None:
 
 
 def _model(metadata: _StepMetadata | None) -> tuple[str | None, str | None]:
-    """metadata.rs: (observed, requested) model attribution.
+    """(observed, requested) model attribution.
 
-    A `<synthetic>` chat or model name is absent, so attribution falls
-    through to the other name and then to the generator enum, as
-    `ModelAttribution::observed` does.
+    A `<synthetic>` chat or model name is absent
+    (`crates/mash-model/src/tools/execution.rs` line 62), so attribution
+    falls through to the other name and then to a positive
+    `generator_model`
+    (`crates/mash-ingest/src/antigravity/proto.rs` line 120) as
+    `antigravity:model:N`.
     """
 
     if metadata is None:

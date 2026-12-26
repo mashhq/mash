@@ -1,10 +1,14 @@
 """An explicit empty Grok filename stays empty.
 
-`cursor/text.rs` uses `filename.as_deref().unwrap_or("attachment")`, so a
-missing name renders `File: attachment\\n` and an explicit `""` renders
-`File: \\n`. The Rust reader then charges `String::capacity()` of that
-line: 8 bytes for the empty name, 32 for the `attachment` fallback.
-`part.filename or "attachment"` used to conflate the two and charge 32.
+Rust `Option::unwrap_or` substitutes only for `None`: a missing name
+renders `File: attachment\\n` and an explicit `""` renders `File: \\n`.
+The line is `push_str("File: {name}")` then `push('\\n')` on an empty
+`String`. Alloc growth (minimum 8, then doubling) makes
+`String::capacity` 8 for the empty name and 32 for `attachment`.
+Retained message text is charged that way at
+`crates/mash-ingest/src/messages.rs` line 91
+(`message.content.capacity()`). `part.filename or "attachment"`
+conflated absence with `""` and charged 32.
 """
 
 import json

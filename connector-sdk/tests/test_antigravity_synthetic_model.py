@@ -1,9 +1,12 @@
 """`<synthetic>` is not an observed Antigravity model.
 
-The Rust baseline (`ModelAttribution::observed` in
-`crates/mash-model/src/tools/execution.rs`, applied by
-`antigravity/metadata.rs`) drops that stand-in and falls through to the
-generator enum. Charging it as `tools.model.observed` is the gap.
+`identity` in `crates/mash-model/src/tools/execution.rs` line 62 drops
+that stand-in (`*value != "<synthetic>"`). `ModelAttribution::observed`
+uses it, and `crates/mash-model/src/tools/tests.rs` line 60 asserts the
+result is `None`. An absent name falls through to a positive
+`generator_model` (`crates/mash-ingest/src/antigravity/proto.rs` line
+120), kept as `antigravity:model:N` (`docs/internal/agent-history.md`
+line 50). Charging `<synthetic>` itself is the gap.
 """
 
 from mash.connector import Message, ToolCall, ToolResult
