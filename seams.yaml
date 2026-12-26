@@ -581,15 +581,21 @@ seams:
   # --- S8: analytics & graph -------------------------------------------------------
   - id: query-language
     family: S8
-    grade: unverifiable
-    lanes: blocked:unverifiable
+    grade: leaky
+    lanes: assigned-only
     scope: ["crates/mash-query/**"]
+    verify: ["just test mash-query"]
     note: >-
-      A handful of inline tests is far below what a lane needs to verify
-      against; the dispatcher refuses query-language lanes until a real
-      test suite lands (sharpening item 7, not yet landed). The analytics
-      vertical itself is the analytics-semantics collision point across
-      http-api and mcp-tools, not a path-owning seam.
+      Sharpening item 7 landed: crates/mash-query/tests/ is a real suite
+      over the public surface (the validation policy, reference, phrase
+      and identifier matching, and a known-content corpus run), so work
+      here verifies in isolation with `just test mash-query`. The grade
+      is leaky, not lane-safe: the crate's rules are the search contract
+      its sole consumer (mash-storage, in core-internals) compiles
+      against, so a semantics change is a cross-seam event and lanes
+      stay assigned-only. The analytics vertical itself is the
+      analytics-semantics collision point across http-api and mcp-tools,
+      not a path-owning seam.
 
   # --- S9: CLI -----------------------------------------------------------------------
   - id: cli
