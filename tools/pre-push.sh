@@ -256,6 +256,22 @@ if any '^crates/mash-history/(migrations/|released-migrations\.sha384$)|^tools/c
     fi
 fi
 
+# The structural checks this script does not run inline above -
+# architecture, seams and the Cranelift aliases - through the single
+# entry point (tools/checks, `just checks`), scoped to the same changed
+# files. The structural checks it does run inline (line limit, agent
+# guides, CSS budget, released migrations) are not repeated there: the
+# runner's manifest is the one description of the set, and --only names
+# exactly the remainder.
+if any '(^|/)Cargo\.toml$|^\.cargo/config\.toml$|^seams\.yaml$|^tools/(check_architecture|check_seams|check_cranelift_aliases)\.py$|^tools/checks/'; then
+    if command -v python3 >/dev/null; then
+        check 'structural checks' 'run just checks for the full structural set' \
+            in_dir . python3 -B tools/checks/run.py --only architecture,seams,cranelift-aliases --files-from - <<< "$files"
+    else
+        skip 'structural checks: python3 is not installed'
+    fi
+fi
+
 rust_root=$(printf '%s\n' "$files" | grep -E '\.rs$' | grep -Ev '^desktop/src-tauri/' | head -n 1)
 rust_desktop=$(under 'desktop/src-tauri/' '\.rs$' | head -n 1)
 if [[ -z $rust_root && -z $rust_desktop ]]; then
