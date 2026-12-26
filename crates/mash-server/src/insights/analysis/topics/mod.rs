@@ -4,6 +4,7 @@
 mod csr;
 #[path = "../matrix.rs"]
 pub(super) mod matrix;
+#[cfg(test)]
 pub(super) mod random;
 #[path = "../stopwords.rs"]
 mod stopwords;

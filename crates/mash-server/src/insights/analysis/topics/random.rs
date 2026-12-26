@@ -3,12 +3,20 @@
 //! Retained upstream notices: `../THIRD_PARTY_NOTICES.txt` (including MT19937).
 use super::{Result, Work};
 
+#[expect(
+    dead_code,
+    reason = "the cached normal serves draws the retired LDA fit consumed; the stream is kept intact for parity"
+)]
 pub(in super::super) struct RandomState {
     state: [u32; 624],
     position: usize,
     normal: Option<f64>,
 }
 
+#[expect(
+    dead_code,
+    reason = "normal and lda_gamma served the retired LDA fit; kept intact so the shared NumPy stream stays byte-identical to its parity-tested source"
+)]
 impl RandomState {
     pub fn new(seed: u32) -> Self {
         let mut state = [0; 624];
