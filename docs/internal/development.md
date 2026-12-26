@@ -1000,6 +1000,17 @@ with a cold cache) to a change of the MCP surface:
 | `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it (`just generate-skills`); the plugins' version is the release's to raise |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
+| `Cargo.toml`, `.cargo/config.toml`, `seams.yaml`, `tools/checks/` | `tools/checks/run.py --only architecture,seams,cranelift-aliases` (the structural remainder) | Run `just checks` for the full structural set |
+
+The structural checks also have a single entry point of their own:
+`just checks` (`tools/checks/run.py`) runs the full set — architecture,
+the Cranelift aliases, released migrations, file lines, the CSS budget,
+agent guides and seams — and `--changed [--against REV]`, `--worktree`
+or `--files-from FILE` runs only the checks a set of changed files calls
+for. Which checks exist and which files select each is declared once in
+`tools/checks/manifest.py`; the runner invokes the existing
+`tools/check_*.py` scripts, and the pre-push hook delegates the three it
+does not run inline (architecture, seams, Cranelift aliases) to it.
 
 It runs no test suite, and builds only the history skill's generator: in this
 checkout, never a temporary one, and only into the checkout's own Cargo

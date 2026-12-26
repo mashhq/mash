@@ -37,10 +37,19 @@ git init -q "$work"
 mkdir -p "$work/tools" "$work/.githooks" "$work/src" "$work/dashboard/src/lib" "$work/dashboard/node_modules/.bin"
 cp "$repository/tools/pre-push.sh" "$repository/tools/install-hooks.sh" \
     "$repository/tools/check_file_lines.py" "$repository/tools/file_growth.py" \
-    "$repository/tools/check_css_budget.py" "$repository/tools/target-dir.sh" "$work/tools/"
+    "$repository/tools/check_css_budget.py" "$repository/tools/target-dir.sh" \
+    "$repository/tools/check_cranelift_aliases.py" "$work/tools/"
+cp -r "$repository/tools/checks" "$work/tools/checks"
 cp "$repository/.githooks/pre-push" "$work/.githooks/"
 : > "$work/tools/file-lines-baseline.txt"
 printf '[package]\nname = "fixture"\nversion = "0.0.0"\nedition = "2021"\n' > "$work/Cargo.toml"
+mkdir -p "$work/.cargo"
+cat > "$work/.cargo/config.toml" <<'CARGO'
+[alias]
+build-clif = ["build", "-Zcodegen-backend", "--config", "profile.dev.package.fixture.codegen-backend=\"cranelift\""]
+run-clif = ["run", "-Zcodegen-backend", "--config", "profile.dev.package.fixture.codegen-backend=\"cranelift\""]
+test-clif = ["nextest", "run", "-Zcodegen-backend", "--config", "profile.dev.package.fixture.codegen-backend=\"cranelift\""]
+CARGO
 printf 'pub fn one() -> u8 {\n    1\n}\n' > "$work/src/lib.rs"
 printf 'export const a = 1;\n' > "$work/dashboard/src/lib/a.ts"
 printf 'export const b = 1;\n' > "$work/dashboard/src/lib/b.ts"
@@ -115,6 +124,19 @@ expect 1 'a global stylesheet that shrank without its budget' 'check_css_budget.
 (cd "$work" && python3 -B tools/check_css_budget.py --update) > /dev/null || fail 'the budget is lowered'
 commit budget
 expect 0 'a global stylesheet that shrank with its budget' 'css budget'
+reset_work
+
+# The structural remainder runs through tools/checks: the fixture's only
+# workspace package is `fixture`, so an alias set naming it passes and one
+# missing it fails. The architecture and seams scripts are not in the
+# fixture, so the scoped runner skips them with a note.
+printf '# the Cranelift aliases\n' >> "$work/.cargo/config.toml"
+commit cranelift
+expect 0 'the Cranelift aliases cover the workspace' 'ok +structural checks'
+sed -i '/test-clif/d' "$work/.cargo/config.toml"
+commit cranelift-missing
+expect 1 'a workspace crate missing from an alias' 'pre-push FAILED +structural checks'
+grep -q 'test-clif does not name fixture' "$scratch/output" || fail 'the missing alias entry is named'
 reset_work
 
 : > "$BIOME_CALLS"

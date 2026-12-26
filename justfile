@@ -405,6 +405,12 @@ architecture-check *args:
 seams-check *args:
     python3 tools/check_seams.py "$@"
 
+# Run the structural checks from one place (tools/checks): the full set, or a scoped subset with --changed [--against REV] / --files-from FILE
+[group('quality')]
+[positional-arguments]
+checks *args:
+    python3 -B tools/checks/run.py "$@"
+
 # Discover upstream reader releases, capture a CLI session, or replay a synthetic fixture
 [group('test')]
 [positional-arguments]
