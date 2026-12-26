@@ -362,6 +362,12 @@ agent-guides:
 architecture-check *args:
     python3 tools/check_architecture.py "$@"
 
+# Check seams.yaml covers every tracked path exactly once, or validate a lane set with --lanes FILE
+[group('quality')]
+[positional-arguments]
+seams-check *args:
+    python3 tools/check_seams.py "$@"
+
 # Discover upstream reader releases, capture a CLI session, or replay a synthetic fixture
 [group('test')]
 [positional-arguments]
