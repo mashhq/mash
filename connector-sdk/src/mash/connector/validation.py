@@ -46,6 +46,20 @@ def _identifier(value: str) -> str:
     return value
 
 
+def _revision(value: str) -> str:
+    # A wire revision is the connector's opaque checkpoint token. The Rust
+    # readers emit the checkpoint fingerprint, which is the empty string
+    # for a plain file source, so — unlike an identifier — a revision may
+    # be empty. Length and control-character limits still apply.
+    if len(_utf8(value)) > 256 or any(
+        ord(char) < 32 or 127 <= ord(char) <= 159 for char in value
+    ):
+        raise ValueError(
+            "revisions need at most 256 UTF-8 bytes and no control characters"
+        )
+    return value
+
+
 def _label(value: str) -> str:
     if len(_utf8(value)) > 4096 or "\0" in value:
         raise ValueError("chat metadata needs at most 4096 UTF-8 bytes and no NUL")
@@ -59,6 +73,7 @@ def _text(value: str) -> str:
 
 
 type Identifier = Annotated[str, AfterValidator(_identifier)]
+type Revision = Annotated[str, AfterValidator(_revision)]
 type Label = Annotated[str, AfterValidator(_label)]
 type Text = Annotated[str, AfterValidator(_text)]
 type Timestamp = Annotated[int, Field(ge=-(2**63), lt=2**63)]
