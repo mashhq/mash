@@ -76,16 +76,34 @@ class _Metadata:
         self.subagent = _message(fields, 8) is not None
 
 
+def _observed_name(value: str | None) -> str | None:
+    """`identity` (`crates/mash-model/src/tools/execution.rs` line 62).
+
+    `<synthetic>` is not an observed model. Protobuf strings are absent
+    as `None` or `""`. Both, and the `<synthetic>` stand-in, fall through.
+    """
+
+    if not value or value == "<synthetic>":
+        return None
+    return value
+
+
 def _model(metadata: _StepMetadata | None) -> tuple[str | None, str | None]:
-    """metadata.rs: (observed, requested) model attribution."""
+    """(observed, requested) model attribution.
+
+    A `<synthetic>` chat or model name is absent
+    (`crates/mash-model/src/tools/execution.rs` line 62), so attribution
+    falls through to the other name and then to a positive
+    `generator_model`
+    (`crates/mash-ingest/src/antigravity/proto.rs` line 120) as
+    `antigravity:model:N`.
+    """
 
     if metadata is None:
         return None, None
-    observed: str | None = None
-    if metadata.chat_model_name:
-        observed = metadata.chat_model_name
-    elif metadata.model_name:
-        observed = metadata.model_name
+    observed = _observed_name(metadata.chat_model_name) or _observed_name(
+        metadata.model_name
+    )
     if observed is None and metadata.generator_model > 0:
         observed = f"antigravity:model:{metadata.generator_model}"
     requested: str | None = None
