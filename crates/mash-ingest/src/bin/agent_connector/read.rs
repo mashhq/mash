@@ -1,7 +1,7 @@
 //! Parse independent snapshots concurrently and stream each in scan order.
 use super::{Reply, cache::Cache};
 use mash_ingest::{
-    HistorySource, ParsedFile, Parser, SourceStamp, codex_session_source,
+    HistorySource, ParsedFile, Parser, SourceStamp,
     connector::{self, Event, Failure, MAX_PARALLEL_READS, PendingRead, ReadOutcome, Source},
     ingestion, parse_source_with_retries, resume,
 };
@@ -158,11 +158,6 @@ fn parse<'a>(
             }
             Err(error) => return Err(read_failure(&error)),
         };
-    if provider == Provider::Codex
-        && let Some(session) = history.identity.session.as_deref()
-    {
-        confirm_codex_revision(history, session, &mut stamp)?;
-    }
     Ok(Prepared {
         history,
         stamp,
@@ -176,25 +171,6 @@ fn read_failure(error: &AppError) -> Failure {
         mash_model::ErrorKind::SourceChanged => Failure::SourceChanged,
         _ => Failure::ReadFailed,
     }
-}
-
-fn confirm_codex_revision(
-    history: &HistorySource,
-    session: &str,
-    stamp: &mut SourceStamp,
-) -> Result<(), Failure> {
-    let current = codex_session_source(&history.identity.path, session)
-        .map_err(|_| Failure::ReadFailed)?
-        .filter(|current| current.identity == history.identity)
-        .ok_or(Failure::SourceChanged)?;
-    // The logical content token came from discovery. Match a freshly read
-    // token to the same physical snapshot as the parsed messages.
-    stamp
-        .verify(&history.identity)
-        .map_err(|_| Failure::SourceChanged)?;
-    stamp.content = current.content;
-    stamp.activity_ns = current.activity_ns;
-    Ok(())
 }
 
 fn parse_history(
@@ -213,7 +189,7 @@ fn parse_history(
             Err(_) => {}
         }
     }
-    parse_source_with_retries(history, stamp, Parser::Native(provider))
+    parse_source_with_retries(history, stamp, Parser::Inbox)
 }
 
 fn emit(

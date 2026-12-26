@@ -170,7 +170,19 @@ fn read_legacy_source(
         None => mash_ingest::parse_source_with_retries(
             history,
             stamp,
-            mash_ingest::Parser::Native(provider),
+            mash_ingest::Parser::Custom(match provider {
+                Provider::ClaudeCode => |source: &mash_ingest::HistorySource| {
+                    mash_ingest::parsers::parse_claude(&source.identity.path)
+                },
+                Provider::Codex => |source: &mash_ingest::HistorySource| {
+                    mash_ingest::parsers::parse_codex(&source.identity.path)
+                },
+                _ => |_: &mash_ingest::HistorySource| {
+                    Err(AppError::internal(
+                        "provider is read by the Python connectors, not in-process",
+                    ))
+                },
+            }),
         ),
     };
     #[cfg(not(test))]

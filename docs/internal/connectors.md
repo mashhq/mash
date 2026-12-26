@@ -5,9 +5,12 @@ the host. The manifest declares each reader's executable and arguments and the
 package's protocol version. Node configuration supplies the history roots.
 Separately installed packages use the same process protocol. Existing provider
 IDs remain part of stored history and the public API.
-The distribution's legacy inbox migration reader uses the same executable
-and argument fields under `[legacy_inbox]`. A distribution may place that
-entry in a package of its own.
+The seven agent readers are the Python implementations in `connector-sdk`,
+packaged as the self-contained `mash-agent-connector-py` executable; their
+behaviour is pinned by the parity harness in that directory. The Rust
+`mash-agent-connector` executable now serves only the legacy inbox migration
+reader, declared with the same executable and argument fields under
+`[legacy_inbox]`. A distribution may place that entry in a package of its own.
 [Issue #458](https://github.com/mashhq/mash/issues/458)
 
 ## Upstream release canaries
@@ -63,9 +66,9 @@ provider's usual environment variable, such as `OPENAI_API_KEY`. Use a new
 private directory with `--keep` when you need the native files for debugging.
 
 ```bash
-cargo build --locked -p mash-ingest --bin mash-agent-connector
+python3 tools/build-connector-python.py target/debug/mash-agent-connector-py
 just connector-canary capture codex VERSION \
-  --reader target/debug/mash-agent-connector --keep /path/to/private-canary
+  --reader target/debug/mash-agent-connector-py --keep /path/to/private-canary
 ```
 
 For a desktop writer, use the exact release and a fresh authenticated profile.
@@ -79,7 +82,7 @@ copy so the probe can replay them at an identical path.
 
 ```bash
 just connector-canary verify antigravity VERSION \
-  --reader target/debug/mash-agent-connector \
+  --reader target/debug/mash-agent-connector-py \
   --before /path/to/private-canary/before/* --after /path/to/private-canary/after/*
 ```
 

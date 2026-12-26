@@ -1,6 +1,4 @@
-use crate::copilot::chat::{discovery, parse};
-use crate::discovery::discover_history_files;
-use crate::{AppError, Chat, HistorySource, IndexOptions, provider::Provider};
+use crate::{IndexOptions, provider::Provider};
 use serde_json::{Value, json};
 use std::{io::Write, path::PathBuf};
 
@@ -23,7 +21,12 @@ impl Fixture {
         let db = root.join("state.vscdb");
         let upstream = rusqlite::Connection::open(&db).unwrap();
         upstream.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE ItemTable(key TEXT PRIMARY KEY, value TEXT);").unwrap();
-        let chats = discovery::directory(&db).unwrap();
+        let parent = db.parent().unwrap();
+        let chats = parent.join(if parent.file_name().is_some_and(|n| n == "globalStorage") {
+            "emptyWindowChatSessions"
+        } else {
+            "chatSessions"
+        });
         std::fs::create_dir(&chats).unwrap();
         std::fs::write(
             root.join("workspace.json"),
@@ -49,13 +52,6 @@ impl Fixture {
     }
     pub fn write(&self, extension: &str, value: &str) {
         std::fs::write(self.chats.join(format!("chat-session.{extension}")), value).unwrap();
-    }
-    pub fn sources(&self) -> Result<Vec<HistorySource>, AppError> {
-        discover_history_files(Provider::Copilot, std::slice::from_ref(&self.db), true)
-            .map(|d| d.sources)
-    }
-    pub fn parse(&self) -> Result<Chat, AppError> {
-        parse(&self.sources()?.remove(0)).map(|p| p.chat.unwrap())
     }
     pub fn options(&self) -> IndexOptions {
         IndexOptions {

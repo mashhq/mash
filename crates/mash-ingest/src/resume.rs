@@ -288,11 +288,26 @@ pub(crate) fn retry(
     Err(AppError::source_changed())
 }
 
-/// Whether a source is read by [`parse`]: the provider's registry
-/// declaration admits its class (the native file families, custom
-/// JSONL), as `parse_stable_source` captures them.
+/// Whether a source is read by [`parse`]: its provider's class
+/// admits it (the native file families, custom JSONL), as
+/// `parse_stable_source` captures them.
 pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
-    (crate::registry::for_provider(provider).resume_applies)(source)
+    (match provider {
+        // The two JSONL families resume; the store families and the
+        // Python-read providers do not. The inbox resumes its JSONL
+        // exports only.
+        Provider::ClaudeCode | Provider::Codex => true,
+        Provider::Custom => source
+            .identity
+            .path
+            .extension()
+            .is_some_and(|value| value == "jsonl"),
+        Provider::Opencode
+        | Provider::Copilot
+        | Provider::Cursor
+        | Provider::Grok
+        | Provider::Antigravity => false,
+    })
         && source.identity.session.is_none()
         && source.dependencies.is_empty()
 }

@@ -17,7 +17,9 @@ pub(super) struct Cache {
 
 impl Cache {
     pub(super) fn supported(provider: Provider) -> bool {
-        mash_ingest::registry::for_provider(provider).parse_cache
+        // The parse cache serves the one family this binary still
+        // reads; the Python connectors keep their own state.
+        provider == Provider::Custom
     }
 
     pub(super) fn open(root: &Path, provider: Provider) -> Option<Self> {

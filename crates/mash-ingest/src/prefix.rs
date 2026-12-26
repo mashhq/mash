@@ -247,11 +247,12 @@ mod tests {
         ] {
             let path = root.path().join(format!("{}.jsonl", provider.as_str()));
             std::fs::write(&path, text).unwrap();
-            let expected = crate::Parser::Native(provider)
-                .parse(&crate::HistorySource::file(&path))
-                .unwrap()
-                .chat
-                .unwrap();
+            let parse_file = match provider {
+                crate::provider::Provider::ClaudeCode => crate::parsers::parse_claude,
+                crate::provider::Provider::Codex => crate::parsers::parse_codex,
+                _ => unreachable!(),
+            };
+            let expected = parse_file(&path).unwrap().chat.unwrap();
             let stamp = crate::source_stamp(&path).unwrap();
             let (file, proof) = capture(&path, &stamp).unwrap();
             std::fs::OpenOptions::new()
@@ -272,13 +273,7 @@ mod tests {
                 expected.messages.inline()[0].id
             );
             assert_eq!(captured.messages.len(), 1);
-            let mut stamp = crate::source_stamp(&path).unwrap();
-            let parsed = crate::parse_stable_source(
-                &crate::HistorySource::file(&path),
-                &mut stamp,
-                crate::Parser::Native(provider),
-            )
-            .unwrap();
+            let parsed = parse_file(&path).unwrap();
             assert_eq!(parsed.malformed_records, 1);
             assert!(parsed.chat.is_none());
         }
