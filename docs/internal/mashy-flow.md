@@ -1,6 +1,6 @@
 # Mashy from question to answer
 
-[Architecture](architecture.md) · [Mashy user guide](../mashy.md) · [MCP contract](../mcp.md)
+[Architecture](architecture.md) · [Mashy user guide](../bondito.md) · [MCP contract](../mcp.md)
 
 Follow a question about a past decision. The dashboard and MCP package the
 conversation differently and meet at the same authenticated service route.
