@@ -3,7 +3,7 @@ use super::{
     AppError, Assistant, Budget, Chat, Compaction, Connection, Content, Deserialize, Kind,
     LegacyMessage, NormalizedMessage, OptionalExtension, ParsedFile, Piece, Pieces, Provider, Role,
     Session, Shell, SourceIdentity, Text, User, has_table, limits, session_table, sqlite_source,
-    stored, uses_current,
+    stored,
 };
 
 fn current(
@@ -222,10 +222,12 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
             "invalid OpenCode session timestamp",
         ));
     }
-    let messages = if uses_current(&connection, session)? {
+    let messages = if stored::uses_current(&connection, session)? {
         current(&connection, source, session, &mut budget)?
-    } else {
+    } else if stored::uses_legacy(&connection, session)? {
         legacy(&connection, source, session, &mut budget)?
+    } else {
+        Vec::new()
     };
     Ok(ParsedFile {
         chat: Some(Chat {

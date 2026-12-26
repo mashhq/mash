@@ -10,7 +10,7 @@ mod stored;
 #[cfg(test)]
 mod tests;
 use limits::Budget;
-use stored::has_table;
+use stored::{has_table, uses_current, uses_legacy};
 
 pub fn discover(path: &Path) -> Result<Vec<HistorySource>, AppError> {
     let connection = sqlite_source::open(path)?;
@@ -46,10 +46,12 @@ pub fn discover(path: &Path) -> Result<Vec<HistorySource>, AppError> {
         let bytes: i64 = if uses_current(&connection, &session)? {
             connection.query_row("SELECT COALESCE(SUM(length(CAST(data AS BLOB))),0) FROM session_message WHERE session_id=?1",
                 [&session], |row| row.get(0)).map_err(AppError::database)?
-        } else {
+        } else if uses_legacy(&connection, &session)? {
             connection.query_row("SELECT (SELECT COALESCE(SUM(length(CAST(data AS BLOB))),0) FROM message WHERE session_id=?1)
                 +(SELECT COALESCE(SUM(length(CAST(data AS BLOB))),0) FROM part WHERE session_id=?1)",
                 [&session], |row| row.get(0)).map_err(AppError::database)?
+        } else {
+            0
         };
         Ok(HistorySource { content: None, identity: SourceIdentity {path:path.to_path_buf(),session:Some(session)},
             activity_ns:Some(activity_ns), dependencies:Vec::new(), estimated_bytes:Some(u64::try_from(bytes)
@@ -83,19 +85,6 @@ fn session_table(connection: &Connection, session: &str) -> Result<Option<&'stat
         }
     }
     Ok(None)
-}
-
-fn uses_current(connection: &Connection, session: &str) -> Result<bool, AppError> {
-    if !has_table(connection, "session_message")? {
-        return Ok(false);
-    }
-    connection
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM session_message WHERE session_id=?1)",
-            [session],
-            |row| row.get(0),
-        )
-        .map_err(AppError::database)
 }
 
 #[derive(Deserialize)]
