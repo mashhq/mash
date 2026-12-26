@@ -7,6 +7,8 @@ use tracing::Instrument as _;
 
 const MAX_TRANSACTION_ATTEMPTS: u8 = 8;
 
+#[cfg(test)]
+mod batch_tests;
 mod commands;
 mod commit;
 #[cfg(test)]
@@ -42,20 +44,24 @@ pub(crate) enum ReceiptOrigin {
 
 impl HistoryStore {
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
-        self.ingest_with_origin(identity, upload)
-            .await
+        self.ingest_group(identity, std::slice::from_ref(upload))
+            .await?
+            .pop()
             .map(|(receipt, _)| receipt)
+            .ok_or_else(|| AppError::internal("missing ingestion receipt"))
     }
 
     #[tracing::instrument(name = "history_ingest", skip_all)]
-    pub(crate) async fn ingest_with_origin(
+    pub(crate) async fn ingest_group(
         &self,
         identity: &Identity,
-        upload: &Upload,
-    ) -> Result<(Receipt, ReceiptOrigin), AppError> {
+        uploads: &[Upload],
+    ) -> Result<Vec<(Receipt, ReceiptOrigin)>, AppError> {
+        for upload in uploads {
+            upload.validate()?;
+        }
         let mut attempts = 0;
         loop {
-            upload.validate()?;
             let mut transaction = self
                 .write_bulk(identity)
                 .instrument(tracing::info_span!(
@@ -69,7 +75,11 @@ impl HistoryStore {
                 if attempts > 1 {
                     serialize_chat_writers(&mut transaction).await?;
                 }
-                accept(&mut transaction, identity, upload).await
+                let mut receipts = Vec::with_capacity(uploads.len());
+                for upload in uploads {
+                    receipts.push(accept(&mut transaction, identity, upload).await?);
+                }
+                Ok::<_, AppError>(receipts)
             };
             let accepted = match accepted
                 .instrument(tracing::info_span!(

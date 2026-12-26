@@ -118,7 +118,13 @@ pub struct SearchUnit {
     pub anchor: String,
     /// Indexed and embedded text; synchronization also fingerprints the evidence.
     pub text: String,
-    pub content: String,
+    /// Older points also stored a second copy of `text`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "legacy_content"
+    )]
+    pub content: Option<String>,
     /// Message position in its chat.
     pub sequence: i64,
     /// Chat facts that documents once copied from their chat. Search reads
@@ -136,6 +142,10 @@ pub struct SearchUnit {
     pub generation: Option<String>,
 }
 
+fn legacy_content<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(value).map(Some)
+}
+
 /// Verify source identity, grouping and projection evidence for every query mode.
 fn document_hit(
     id: &str,
@@ -143,7 +153,11 @@ fn document_hit(
     active: &std::collections::BTreeSet<String>,
     dense: Option<(&Scope, &crate::views::config::Build, bool)>,
 ) -> Result<crate::storage::SearchHit, AppError> {
-    if d.unit.content != d.unit.text {
+    if d.unit
+        .content
+        .as_ref()
+        .is_some_and(|content| content != &d.unit.text)
+    {
         return Err(failure());
     }
     if d.exporter.as_deref() != d.provider.exporter(&d.chat_id) {
@@ -180,7 +194,7 @@ fn document_hit(
         turn_id: None,
         role: d.role,
         sequence: Some(d.unit.sequence),
-        content: d.unit.content,
+        content: d.unit.text,
         chapter: None,
         copies: vec![],
         created_at: d.created_at,

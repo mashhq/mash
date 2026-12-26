@@ -218,7 +218,7 @@ async fn qdrant_native_cleanup_preserves_other_nodes() {
                 .unwrap(),
             1 => fixture
                 .store
-                .retain_documents(&fixture.identity, &chat.id, Vec::new())
+                .retain_documents(&fixture.identity, [(chat.id.clone(), Vec::new())])
                 .await
                 .unwrap(),
             _ => fixture
@@ -243,5 +243,57 @@ async fn qdrant_native_cleanup_preserves_other_nodes() {
         assert_eq!(native.len(), 1);
         assert_eq!(native[0].payload.node_id, other.node_id);
     }
+    fixture.cleanup().await;
+}
+
+#[tokio::test]
+async fn qdrant_retains_current_anchors_in_a_window_of_chats() {
+    let fixture = Fixture::new(VectorIndex::default()).await;
+    let mut documents = Documents::new(&fixture.identity);
+    let mut message_ids = Vec::new();
+    for chat_id in ["edited", "emptied", "unrelated"] {
+        let mut chat = Fixture::chat();
+        chat.id = chat_id.to_owned();
+        for mut message in fixture.messages("native") {
+            message.chat_id.clone_from(&chat.id);
+            message.id = format!("{chat_id}-{}", message.id);
+            message_ids.push(document_id(&fixture.identity.node_id, &message.id));
+            documents
+                .push(&fixture.store, &fixture.identity, &chat, message)
+                .await
+                .unwrap();
+        }
+    }
+    documents.finish(&fixture.store).await.unwrap();
+    fixture
+        .store
+        .retain_documents(
+            &fixture.identity,
+            [
+                ("edited".to_owned(), vec!["edited-message-0".to_owned()]),
+                ("emptied".to_owned(), Vec::new()),
+            ],
+        )
+        .await
+        .unwrap();
+    let name = collection(&fixture.identity.group_id, false);
+    let mut retained: Vec<_> = fixture
+        .store
+        .api
+        .retrieve::<Document>(&name, &message_ids)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|point| point.payload.unit.anchor)
+        .collect();
+    retained.sort_unstable();
+    assert_eq!(
+        retained,
+        [
+            "edited-message-0",
+            "unrelated-message-0",
+            "unrelated-message-1"
+        ]
+    );
     fixture.cleanup().await;
 }

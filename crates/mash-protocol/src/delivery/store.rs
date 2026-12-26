@@ -150,6 +150,7 @@ pub(super) fn clear(connection: &Connection) -> Result<(), AppError> {
 }
 
 /// Return the pages of drained commands to the filesystem once enough are free.
+#[tracing::instrument(name = "delivery_reclaim", skip_all)]
 pub(super) fn reclaim(connection: &Connection) -> Result<(), AppError> {
     const PAGES: i64 = 256;
     let free: i64 = connection

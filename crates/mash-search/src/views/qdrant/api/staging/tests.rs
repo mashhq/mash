@@ -72,6 +72,7 @@ async fn receive(
 ) -> axum::response::Response {
     let codec = tonic_prost::ProstCodec::default();
     tonic::server::Grpc::new(codec)
+        .max_decoding_message_size(grpc::MAX_REQUEST_BYTES)
         .unary(Receive(state), request)
         .await
         .map(Body::new)
@@ -122,7 +123,7 @@ async fn staging_bounds_record_count_and_preserves_typed_unicode_records() {
             .iter()
             .map(|(_, p)| p.len())
             .collect::<Vec<_>>(),
-        [512, 512, 1]
+        [MAX_POINTS, MAX_POINTS, 1]
     );
     for (id, point) in captured.requests.iter().flat_map(|(_, p)| p).enumerate() {
         assert_eq!(point.id, id.to_string());

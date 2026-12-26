@@ -33,6 +33,7 @@ fn staged() -> Messages {
     };
     for (index, message) in fixtures().into_iter().enumerate() {
         assert_eq!(builder.push(message.clone()).unwrap(), index);
+        assert!(builder.storage_bytes() >= message.content.len() as u64);
         assert_eq!(builder.get(index).unwrap().unwrap().as_ref(), &message);
     }
     assert!(builder.get(99).unwrap().is_none());
@@ -79,6 +80,31 @@ fn staged_messages_have_independent_repeatable_reads_and_owned_cleanup() {
         !path.exists(),
         "scratch data must be removed with its last owner"
     );
+}
+
+#[test]
+fn suffix_reads_preserve_record_boundaries_and_check_the_staged_length() {
+    let rows = fixtures();
+    let inline = Messages::stage(rows.clone()).unwrap();
+    let staged = staged();
+    for messages in [&inline, &staged] {
+        for start in 0..=rows.len() {
+            let suffix = messages
+                .rows_from(start)
+                .unwrap()
+                .map(|row| row.unwrap().into_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(suffix, &rows[start..]);
+        }
+        assert!(messages.rows_from(rows.len() + 1).is_err());
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path(&staged))
+        .unwrap()
+        .set_len(0)
+        .unwrap();
+    assert!(staged.rows_from(rows.len()).is_err());
 }
 
 #[test]

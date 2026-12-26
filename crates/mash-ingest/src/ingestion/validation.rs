@@ -1,4 +1,7 @@
-use super::{Command, MAX_CHUNK_MESSAGES, MAX_COMMAND_BYTES, MAX_SOURCE_MESSAGES, Upload, VERSION};
+use super::{
+    Command, MAX_CHUNK_LINEAGE, MAX_CHUNK_MESSAGES, MAX_COMMAND_BYTES, MAX_SOURCE_MESSAGES, Upload,
+    VERSION,
+};
 use crate::AppError;
 
 impl Upload {
@@ -92,7 +95,7 @@ impl Command {
             }
             Self::AppendLineage { attempt, parents } => {
                 identifier(attempt)?;
-                if parents.is_empty() || parents.len() > MAX_CHUNK_MESSAGES {
+                if parents.is_empty() || parents.len() > MAX_CHUNK_LINEAGE {
                     return Err(AppError::usage("invalid ingestion lineage chunk size"));
                 }
                 for (id, parent) in parents {

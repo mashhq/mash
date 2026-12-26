@@ -176,3 +176,24 @@ fn parents_through_skipped_records_resolve_to_the_nearest_eligible_one() {
     ]);
     assert_eq!(shape(&result), [(vec![0], vec![2], Boundary::Start, false)]);
 }
+
+#[test]
+#[ignore = "manual turn derivation timing"]
+fn benchmark_long_turn_with_native_parents() {
+    let rows = [4096_i64, 8192].map(|answers| {
+        std::iter::once(branch(Role::User, "run the checks", -1))
+            .chain((0..answers).map(|parent| branch(Role::Assistant, "checking", parent)))
+            .chain(std::iter::once(branch(Role::User, "next task", -1)))
+            .collect::<Vec<_>>()
+    });
+    for rows in rows {
+        let started = std::time::Instant::now();
+        let result = turns(&rows);
+        let elapsed = started.elapsed();
+        assert_eq!(result.len(), 2);
+        assert_eq!(result[0].answers.len(), rows.len() - 2);
+        assert!(result[0].closed);
+        assert_eq!(result[1].boundary, Boundary::Branch);
+        eprintln!("{} messages in {:?}", rows.len(), elapsed);
+    }
+}

@@ -6,12 +6,13 @@ use super::{
 use crate::{AppError, attachments, redaction};
 use mash_ingest::{
     Chat, NormalizedMessage,
-    ingestion::{self, Command, Source, Stamp, chain::Chain},
+    ingestion::{self, Command, Source, Stamp},
 };
 use std::collections::VecDeque;
 
-const CHUNK_BYTES: usize = 8 * 1024 * 1024;
-const CHUNK_MESSAGES: usize = 128;
+mod prefix;
+
+const CHUNK_BYTES: usize = 16 * 1024 * 1024;
 
 /// How a source is read and what this computer kept of it.
 pub struct Reading {
@@ -68,7 +69,7 @@ pub(super) fn enqueue_snapshot(
     // base it still begins with; only what follows is sent.
     let (start, tail) = match reading.base.as_ref().filter(|_| eligible) {
         Some(acknowledged) => {
-            let chain = chain(queue, source, messages, &attempt, &reading)?;
+            let chain = prefix::chain(queue, source, messages, &attempt, &reading)?;
             match acknowledged.continues(&chain) {
                 Some((messages, value)) => {
                     let position = usize::try_from(messages)
@@ -120,11 +121,11 @@ pub(super) fn enqueue_snapshot(
         header: Some(header),
         attempt,
         lineage: sent.into_iter(),
-        rows: messages.rows()?,
-        skip,
+        rows: messages.rows_from(skip)?,
         attachments: reading.attachments,
         policy: reading.policy,
         pending: VecDeque::new(),
+        next_message: None,
         offset: 0,
         finished: false,
         bytes: 0,
@@ -166,52 +167,26 @@ fn mask_metadata(chat: &mut ingestion::Chat, policy: redaction::Policy) {
     }
 }
 
-/// The chain value after each message of the source as it would be sent.
-/// A message as last sent is reused from `prepared` when it was read the
-/// same; the digests of this read are kept for the next.
-fn chain(
-    queue: &Queue,
-    source: &Source,
-    messages: &mash_ingest::messages::Messages,
-    attempt: &str,
-    reading: &Reading,
-) -> Result<Vec<Chain>, AppError> {
-    let prepared = queue.prepared(source, &reading.recipe);
-    let mut chain = Vec::with_capacity(messages.len());
-    let mut digests = Vec::with_capacity(messages.len());
-    let mut last = Chain::start();
-    for (position, message) in messages.rows()?.enumerate() {
-        let mut message = message?.into_owned();
-        let read = super::reading::read_digest(&message)?;
-        let sent = if let Some(sent) = prepared.sent(position, &message) {
-            sent
-        } else {
-            prepare(&mut message, attempt, &reading.attachments, reading.policy)?;
-            Chain::message_digest(&message)?
-        };
-        last = last.next(&sent)?;
-        chain.push(last);
-        digests.push((read, sent));
-    }
-    queue.keep_prepared(source, &reading.recipe, digests)?;
-    Ok(chain)
-}
-
 struct Capture<'a> {
     header: Option<Command>,
     attempt: String,
     lineage: std::collections::btree_map::IntoIter<String, Option<String>>,
     rows: mash_ingest::messages::Rows<'a>,
-    /// Leading messages the service already holds.
-    skip: usize,
     attachments: attachments::Configuration,
     policy: redaction::Policy,
     pending: VecDeque<Command>,
+    next_message: Option<PreparedMessage>,
     offset: u64,
     finished: bool,
     bytes: u64,
     /// The chain values of what is sent, for the next base.
     tail: Option<Tail>,
+}
+
+struct PreparedMessage {
+    message: NormalizedMessage,
+    attachments: Vec<Command>,
+    bytes: usize,
 }
 
 impl Capture<'_> {
@@ -225,7 +200,7 @@ impl Capture<'_> {
         let parents = self
             .lineage
             .by_ref()
-            .take(ingestion::MAX_CHUNK_MESSAGES)
+            .take(ingestion::MAX_CHUNK_LINEAGE)
             .collect::<mash_ingest::claude::Lineage>();
         if !parents.is_empty() {
             return Ok(Some(Command::AppendLineage {
@@ -233,29 +208,39 @@ impl Capture<'_> {
                 parents,
             }));
         }
-        for _ in 0..std::mem::take(&mut self.skip) {
-            self.rows.next().transpose()?;
-        }
         let mut messages = Vec::new();
         let mut bytes = 0;
-        while messages.len() < CHUNK_MESSAGES && bytes < CHUNK_BYTES {
-            let Some(message) = self.rows.next() else {
-                break;
+        while messages.len() < ingestion::MAX_CHUNK_MESSAGES && bytes < CHUNK_BYTES {
+            let prepared = match self.next_message.take() {
+                Some(prepared) => prepared,
+                None => {
+                    let Some(message) = self.rows.next() else {
+                        break;
+                    };
+                    let mut message = message?.into_owned();
+                    let attachments =
+                        prepare(&mut message, &self.attempt, &self.attachments, self.policy)?;
+                    let bytes = serde_json::to_vec(&message)
+                        .map_err(|_| AppError::internal("could not measure captured message"))?
+                        .len()
+                        + 1;
+                    PreparedMessage {
+                        message,
+                        attachments,
+                        bytes,
+                    }
+                }
             };
-            let mut message = message?.into_owned();
-            self.pending.extend(prepare(
-                &mut message,
-                &self.attempt,
-                &self.attachments,
-                self.policy,
-            )?);
-            if let Some(tail) = &mut self.tail {
-                tail.push(&message)?;
+            if !messages.is_empty() && bytes + prepared.bytes > CHUNK_BYTES {
+                self.next_message = Some(prepared);
+                break;
             }
-            bytes += serde_json::to_vec(&message)
-                .map_err(|_| AppError::internal("could not measure captured message"))?
-                .len();
-            messages.push(message);
+            if let Some(tail) = &mut self.tail {
+                tail.push(&prepared.message)?;
+            }
+            bytes += prepared.bytes;
+            messages.push(prepared.message);
+            self.pending.extend(prepared.attachments);
             if !self.pending.is_empty() {
                 break;
             }

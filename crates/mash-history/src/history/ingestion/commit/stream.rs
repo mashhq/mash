@@ -1,8 +1,12 @@
+use crate::history::writing::{self, PreparedInput, RowPreparation};
 use crate::{
     AppError,
     history::database,
     provider::Provider,
-    shared::{protocol::ChatRecord, server::Identity},
+    shared::{
+        protocol::{ChatRecord, MessageRecord},
+        server::Identity,
+    },
 };
 use futures_util::{Stream, TryStreamExt};
 use mash_ingest::{
@@ -11,6 +15,18 @@ use mash_ingest::{
     messages::{Builder, Messages},
 };
 use sqlx::{PgConnection, types::Json};
+use tokio::sync::mpsc;
+use tracing::Instrument as _;
+
+const HANDOFF_ROWS: usize = 32;
+const HANDOFF_BYTES: usize = 512 * 1024;
+
+struct PreparedRow {
+    message: MessageRecord,
+    input: PreparedInput,
+}
+
+type PreparedBatch = Vec<Result<PreparedRow, AppError>>;
 
 #[derive(sqlx::FromRow)]
 struct ClaudeRow {
@@ -124,36 +140,97 @@ pub(super) async fn write(
     chat: &ChatRecord,
     messages: Messages,
 ) -> Result<(), AppError> {
-    let Some(mut write) = crate::history::writing::begin_chat(connection, identity, chat).await?
-    else {
+    let Some(mut write) = writing::begin_chat(connection, identity, chat).await? else {
         return Ok(());
     };
-    let (sender, mut receiver) = tokio::sync::mpsc::channel(4);
+    let (sender, mut receiver) = mpsc::channel(2);
     let id = chat.id.clone();
+    let preparation = write.row_preparation();
+    let prepare_span = tracing::info_span!("history_prepare_message_rows");
     let worker = tokio::task::spawn_blocking(move || {
-        for message in messages.into_rows()? {
-            let message = super::reconcile::canonical(&id, message?);
-            if sender.blocking_send(message).is_err() {
-                break;
+        prepare_span.in_scope(|| prepare_batches(messages, &id, preparation, &sender))
+    });
+    let written = async {
+        while let Some(batch) = receiver.recv().await {
+            for entry in batch {
+                let PreparedRow { message, input } = entry?;
+                super::reconcile::validate_blobs(
+                    connection,
+                    identity,
+                    std::slice::from_ref(&message),
+                )
+                .await?;
+                write
+                    .write_prepared(connection, identity, chat, &message, &input)
+                    .await?;
             }
         }
         Ok::<(), AppError>(())
-    });
-    let written = async {
-        while let Some(message) = receiver.recv().await {
-            let message = message?;
-            super::reconcile::validate_blobs(connection, identity, std::slice::from_ref(&message))
-                .await?;
-            write.message(connection, identity, chat, &message).await?;
-        }
-        Ok::<(), AppError>(())
     }
+    .instrument(tracing::info_span!("history_write_message_rows"))
     .await;
     drop(receiver);
     worker
         .await
         .map_err(|_| AppError::internal("canonical message worker failed"))??;
     written?;
-    write.finish(connection, identity, chat).await?;
+    // Keep the batched write and derivation state out of the upload future.
+    Box::pin(write.finish(connection, identity, chat)).await?;
     Ok(())
+}
+
+fn prepare_batches(
+    messages: Messages,
+    chat: &str,
+    preparation: RowPreparation,
+    sender: &mpsc::Sender<PreparedBatch>,
+) -> Result<(), AppError> {
+    let mut batch = Vec::with_capacity(HANDOFF_ROWS);
+    let mut bytes = 0usize;
+    for row in messages.into_rows()? {
+        let size = row.as_ref().map_or(0, handoff_bytes);
+        if !batch.is_empty()
+            && (batch.len() == HANDOFF_ROWS || bytes.saturating_add(size) > HANDOFF_BYTES)
+        {
+            let batch = std::mem::replace(&mut batch, Vec::with_capacity(HANDOFF_ROWS));
+            if sender.blocking_send(batch).is_err() {
+                return Ok(());
+            }
+            bytes = 0;
+        }
+        let prepared = row.and_then(|row| {
+            let message = super::reconcile::canonical(chat, row)?;
+            let input = preparation.message(chat, &message)?;
+            Ok(PreparedRow { message, input })
+        });
+        let failed = prepared.is_err();
+        batch.push(prepared);
+        bytes = bytes.saturating_add(size);
+        if failed {
+            break;
+        }
+    }
+    if !batch.is_empty() {
+        let _ = sender.blocking_send(batch);
+    }
+    Ok(())
+}
+
+fn handoff_bytes(message: &NormalizedMessage) -> usize {
+    // Include the canonical and display text. A single larger message
+    // travels on its own rather than enlarging the batch.
+    let content = message.content.len();
+    let projection = message.dialogue_text.as_ref().map_or(content, String::len);
+    let attachments = message
+        .attachments
+        .iter()
+        .map(crate::attachments::Source::retained_size)
+        .sum::<usize>();
+    1024usize.saturating_add(
+        content
+            .saturating_add(projection)
+            .saturating_add(message.tools.retained_size())
+            .saturating_add(attachments)
+            .saturating_mul(2),
+    )
 }

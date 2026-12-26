@@ -58,6 +58,7 @@ pub enum Endpoint {
     AnalyticsBuilderQuery,
     Events,
     Ingestion,
+    IngestionBatch,
     Forget,
     UsageClear,
     UsageFence,
@@ -71,7 +72,10 @@ pub enum Endpoint {
 
 impl Endpoint {
     pub(super) const fn bulk(self) -> bool {
-        matches!(self, Self::Ingestion | Self::Archive | Self::ArchiveImport)
+        matches!(
+            self,
+            Self::Ingestion | Self::IngestionBatch | Self::Archive | Self::ArchiveImport
+        )
     }
 
     pub(super) const fn usage_delivery(self) -> bool {
@@ -146,6 +150,7 @@ impl Endpoint {
             Self::AnalyticsBuilderQuery => "analytics/builder/query",
             Self::Events => "events",
             Self::Ingestion => "ingestion",
+            Self::IngestionBatch => "ingestion/batch",
             Self::Forget => "forget",
             Self::UsageClear => "usage/clear",
             Self::UsageFence => "usage/fence",

@@ -2,6 +2,7 @@ use super::{Head, HistoryStore, database, token};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::server::Identity};
 use sqlx::{PgConnection, types::Json};
+use tracing::Instrument as _;
 
 mod chat;
 #[cfg(test)]
@@ -12,6 +13,7 @@ pub(super) mod tests;
 
 pub use chat::Written;
 pub(crate) use chat::{ChatWrite, begin as begin_chat};
+pub(super) use chat::{PreparedInput, RowPreparation};
 
 impl HistoryStore {
     pub async fn admit(&self, identity: &Identity) -> Result<(), AppError> {
@@ -107,8 +109,17 @@ async fn derive(
     chat: &ChatRecord,
     fingerprint: &str,
     messages: &super::derivation::Inputs,
+    assigned_turns: Option<super::turns::Prepared>,
 ) -> Result<(), AppError> {
-    derive_rows(connection, identity, &chat.id, chat.provider, messages).await?;
+    derive_rows(
+        connection,
+        identity,
+        &chat.id,
+        chat.provider,
+        messages,
+        assigned_turns,
+    )
+    .await?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -123,14 +134,16 @@ async fn derive(
 
 /// Turns, tool rows, references, sessions, activity spans and the analytical
 /// projection, from the chat's messages, written by difference.
+#[tracing::instrument(name = "history_derive_chat_rows", skip_all)]
 async fn derive_rows(
     connection: &mut PgConnection,
     identity: &Identity,
     chat: &str,
     provider: crate::provider::Provider,
     messages: &super::derivation::Inputs,
+    assigned_turns: Option<super::turns::Prepared>,
 ) -> Result<(), AppError> {
-    let turns = super::turns::derive(connection, identity, chat, messages).await?;
+    let turns = super::turns::derive(connection, identity, chat, messages, assigned_turns).await?;
     super::references::derive(connection, identity, chat, messages).await?;
     // Boxed to keep the tool derivation's state out of every writer's future.
     let runs = Box::pin(super::tool_activity::derive(
@@ -138,12 +151,25 @@ async fn derive_rows(
     ))
     .await?;
     super::activity::derive(connection, identity, chat, messages, &turns, &runs).await?;
-    for statement in include_str!("writing_analytics.sql").split(";\n\n") {
+    write_analytics_rows(connection, identity, chat).await
+}
+
+#[tracing::instrument(name = "history_write_analytics_rows", skip_all)]
+async fn write_analytics_rows(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<(), AppError> {
+    for (index, statement) in include_str!("writing_analytics.sql")
+        .split(";\n\n")
+        .enumerate()
+    {
         sqlx::query(statement)
             .bind(&identity.group_id)
             .bind(&identity.node_id)
             .bind(chat)
             .execute(&mut *connection)
+            .instrument(tracing::info_span!("history_analytics_statement", index))
             .await
             .map_err(database)?;
     }
@@ -160,5 +186,5 @@ pub(super) async fn derive_stored(
     provider: crate::provider::Provider,
 ) -> Result<(), AppError> {
     let messages = super::derivation::read(connection, identity, chat).await?;
-    derive_rows(connection, identity, chat, provider, &messages).await
+    derive_rows(connection, identity, chat, provider, &messages, None).await
 }

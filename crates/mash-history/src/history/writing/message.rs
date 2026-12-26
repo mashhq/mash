@@ -1,13 +1,15 @@
 //! One message row and its payload: the values written and their digest.
 use super::super::database;
 use super::super::value::{JsonText, analytical, analytical_json, contains_nul};
-use crate::shared::protocol::{ChatRecord, MessageRecord};
+use crate::shared::protocol::MessageRecord;
 use crate::{AppError, shared::server::Identity};
 use serde::Serialize;
 use sqlx::{PgConnection, types::Json};
 
 mod batch;
 pub(super) use batch::Batch;
+#[cfg(test)]
+pub(super) use batch::MAX_ROWS;
 
 const INSERT: &str = include_str!("../writing_message.sql");
 
@@ -26,11 +28,11 @@ pub(super) struct Row<'a> {
     created_at: Option<i64>,
     tools: &'a crate::tools::Activity,
     attachments: &'a [crate::attachments::Metadata],
-    display_content: Option<String>,
-    display_projection: Option<String>,
-    display_tools: serde_json::Value,
-    display_attachments: serde_json::Value,
-    content_fingerprint: String,
+    display_content: Option<&'a str>,
+    display_projection: Option<&'a str>,
+    display_tools: &'a serde_json::Value,
+    display_attachments: &'a serde_json::Value,
+    content_fingerprint: &'a str,
     analytical_nul: bool,
     origin: &'a str,
     source: &'a Option<mash_model::provenance::MessageSource>,
@@ -38,13 +40,25 @@ pub(super) struct Row<'a> {
     has_dialogue: bool,
 }
 
-impl<'a> Row<'a> {
-    pub(super) fn prepare(
-        chat: &'a ChatRecord,
-        message: &'a MessageRecord,
+pub(in crate::history) struct PreparedMessage {
+    display_content: String,
+    display_projection: String,
+    display_tools: serde_json::Value,
+    display_attachments: serde_json::Value,
+    content_fingerprint: String,
+    analytical_nul: bool,
+    dialogue_characters: i64,
+    has_dialogue: bool,
+}
+
+impl PreparedMessage {
+    pub(in crate::history) fn new(
+        chat_id: &str,
+        chat_has_nul: bool,
+        message: &MessageRecord,
     ) -> Result<Self, AppError> {
         let policy = crate::redaction::Policy::ON;
-        if message.chat_id != chat.id {
+        if message.chat_id != chat_id {
             return Err(AppError::usage("message belongs to a different chat"));
         }
         crate::shared::validation::valid_id(&message.id)?;
@@ -65,15 +79,36 @@ impl<'a> Row<'a> {
         policy.tools(&mut display_tools);
         let mut display_attachments = message.attachments.clone();
         policy.attachments(&mut display_attachments);
-        let display_content = analytical(&policy.text(&message.content));
-        let display_projection = analytical(&policy.projection(&message.projection));
+        let (display_content, display_projection) =
+            policy.text_and_projection(&message.content, &message.projection);
+        let display_content = analytical(&display_content);
+        let display_projection = analytical(&display_projection);
         let dialogue_characters = i64::try_from(display_projection.chars().count())
             .map_err(|_| AppError::usage("message dialogue exceeds the supported size"))?;
         // PostgreSQL btrim(text) trims only ASCII spaces by default.
         let has_dialogue = !display_projection.trim_matches(' ').is_empty();
         Ok(Self {
+            display_content,
+            display_projection,
+            display_tools: analytical_json(&display_tools)?,
+            display_attachments: analytical_json(&display_attachments)?,
+            content_fingerprint: blake3::hash(message.content.as_bytes())
+                .to_hex()
+                .to_string(),
+            analytical_nul: chat_has_nul
+                || message.content.contains('\0')
+                || message.projection.contains('\0')
+                || contains_nul(&message.tools)?
+                || contains_nul(&message.attachments)?,
+            dialogue_characters,
+            has_dialogue,
+        })
+    }
+
+    pub(super) fn row<'a>(&'a self, message: &'a MessageRecord) -> Row<'a> {
+        Row {
             message,
-            chat_id: &chat.id,
+            chat_id: &message.chat_id,
             id: &message.id,
             role: message.role.as_str(),
             context_parent: message.context.parent(),
@@ -83,26 +118,23 @@ impl<'a> Row<'a> {
             created_at: message.created_at,
             tools: &message.tools,
             attachments: &message.attachments,
-            display_content: (display_content != message.content).then_some(display_content),
-            display_projection: (display_projection != message.projection)
-                .then_some(display_projection),
-            display_tools: analytical_json(&display_tools)?,
-            display_attachments: analytical_json(&display_attachments)?,
-            content_fingerprint: blake3::hash(message.content.as_bytes())
-                .to_hex()
-                .to_string(),
-            analytical_nul: contains_nul(chat)?
-                || message.content.contains('\0')
-                || message.projection.contains('\0')
-                || contains_nul(&message.tools)?
-                || contains_nul(&message.attachments)?,
+            display_content: (self.display_content != message.content)
+                .then_some(self.display_content.as_str()),
+            display_projection: (self.display_projection != message.projection)
+                .then_some(self.display_projection.as_str()),
+            display_tools: &self.display_tools,
+            display_attachments: &self.display_attachments,
+            content_fingerprint: &self.content_fingerprint,
+            analytical_nul: self.analytical_nul,
             origin: message.origin.as_str(),
             source: &message.source,
-            dialogue_characters,
-            has_dialogue,
-        })
+            dialogue_characters: self.dialogue_characters,
+            has_dialogue: self.has_dialogue,
+        }
     }
+}
 
+impl Row<'_> {
     /// BLAKE3 of the statement and every value it is given but the ordinal,
     /// so a change to either rewrites the row.
     pub(super) fn digest(&self) -> Result<String, AppError> {
@@ -138,11 +170,11 @@ impl<'a> Row<'a> {
             .bind(self.created_at)
             .bind(JsonText(self.tools))
             .bind(JsonText(self.attachments))
-            .bind(&self.display_content)
-            .bind(&self.display_projection)
-            .bind(Json(&self.display_tools))
-            .bind(Json(&self.display_attachments))
-            .bind(&self.content_fingerprint)
+            .bind(self.display_content)
+            .bind(self.display_projection)
+            .bind(Json(self.display_tools))
+            .bind(Json(self.display_attachments))
+            .bind(self.content_fingerprint)
             .bind(self.analytical_nul)
             .bind(self.origin)
             .bind(digest)

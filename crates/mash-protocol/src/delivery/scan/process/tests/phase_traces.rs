@@ -92,9 +92,12 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
 
 fn assert_capture_trace(bytes: &[u8], root: &Path) {
     let output = std::str::from_utf8(bytes).unwrap();
-    let closed: Vec<_> = output
+    let events: Vec<_> = output
         .lines()
         .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap())
+        .collect();
+    let closed: Vec<_> = events
+        .iter()
         .filter(|event| event["fields"]["message"] == "close")
         .collect();
     let has_phase = |name, parent| {
@@ -107,13 +110,26 @@ fn assert_capture_trace(bytes: &[u8], root: &Path) {
         })
     };
     assert!(has_phase("connector_stage_batch", "connector_read"));
-    assert!(has_phase("connector_enqueue", "connector_capture"));
-    assert!(has_phase("ingestion_drain", "connector_capture"));
+    assert!(has_phase("connector_snapshot", "connector_capture"));
+    assert!(has_phase("connector_enqueue", "connector_publish"));
+    assert!(has_phase("ingestion_drain", "connector_publish"));
     assert!(has_phase("ingestion_upload", "ingestion_drain"));
     assert!(has_phase("shared_http_request", "ingestion_upload"));
     assert!(closed.iter().any(|event| {
         event["span"]["name"] == "connector_enqueue"
             && event["span"]["whole"].as_bool() == Some(true)
+    }));
+    let first_publish = events
+        .iter()
+        .position(|event| {
+            event["span"]["name"] == "connector_publish" && event["fields"]["message"] == "new"
+        })
+        .unwrap();
+    let mut during_publish = events[first_publish + 1..].iter().take_while(|event| {
+        event["span"]["name"] != "connector_publish" || event["fields"]["message"] != "close"
+    });
+    assert!(during_publish.any(|event| {
+        event["span"]["name"] == "connector_snapshot" && event["fields"]["message"] == "new"
     }));
     assert!(!output.contains(root.to_str().unwrap()));
 }

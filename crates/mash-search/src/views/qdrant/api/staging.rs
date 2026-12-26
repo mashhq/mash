@@ -4,14 +4,17 @@ use crate::AppError;
 use prost::Message;
 use serde::Serialize;
 
-const MAX_POINTS: usize = 512;
-const TARGET_BYTES: usize = 2 * 1024 * 1024;
-const MAX_POINT_BYTES: usize = 30 * 1024 * 1024 - 1024;
+const MAX_POINTS: usize = 4096;
+const TARGET_BYTES: usize = 16 * 1024 * 1024;
+const MAX_POINT_BYTES: usize = grpc::MAX_REQUEST_BYTES - 1024;
+const _: () = assert!(TARGET_BYTES <= MAX_POINT_BYTES);
 
 pub(in crate::views::qdrant) struct StagingBatch {
     points: Vec<qdrant_client::qdrant::PointStruct>,
     bytes: usize,
     wait: bool,
+    #[cfg(test)]
+    limits: Option<(usize, usize)>,
 }
 
 impl Default for StagingBatch {
@@ -20,11 +23,21 @@ impl Default for StagingBatch {
             points: Vec::new(),
             bytes: 0,
             wait: true,
+            #[cfg(test)]
+            limits: None,
         }
     }
 }
 
 impl StagingBatch {
+    fn limits(&self) -> (usize, usize) {
+        #[cfg(test)]
+        if let Some(limits) = self.limits {
+            return limits;
+        }
+        (MAX_POINTS, TARGET_BYTES)
+    }
+
     pub(in crate::views::qdrant) fn set_wait(&mut self, wait: bool) {
         self.wait = wait;
     }
@@ -44,8 +57,9 @@ impl StagingBatch {
                 "Qdrant document exceeds the request-size limit",
             ));
         }
+        let (max_points, target_bytes) = self.limits();
         if !self.points.is_empty()
-            && (self.points.len() == MAX_POINTS || self.bytes + bytes + 1 > TARGET_BYTES)
+            && (self.points.len() == max_points || self.bytes + bytes + 1 > target_bytes)
         {
             self.flush(client, collection).await?;
         }
@@ -53,7 +67,7 @@ impl StagingBatch {
         self.points.push(point);
         // A single large point may exceed the target, but remains below the
         // transport's hard limit. Send it alone rather than accumulating more.
-        if self.bytes >= TARGET_BYTES || self.points.len() == MAX_POINTS {
+        if self.bytes >= target_bytes || self.points.len() == max_points {
             self.flush(client, collection).await?;
         }
         Ok(())
@@ -80,3 +94,5 @@ impl StagingBatch {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod width_bench;

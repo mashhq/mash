@@ -25,7 +25,10 @@ use serde::{Deserialize, Serialize};
 /// retired planning operations return upgrade guidance without changing files.
 /// 8: Grok Build history under the `grok` provider; older clients receive
 /// history from the agents they know.
-pub const PROTOCOL: u32 = 8;
+/// 9: ingestion accepts a bounded group of commands in one transaction;
+/// older clients keep sending the original single-command requests.
+pub const PROTOCOL: u32 = 9;
+pub const INGESTION_BATCH_PROTOCOL: u32 = 9;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

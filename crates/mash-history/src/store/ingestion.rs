@@ -10,11 +10,28 @@ use mash_ingest::{
 };
 use tracing::Instrument as _;
 
+const REFRESH_CHAT_WINDOW: usize = 8;
+
 impl Store {
     /// A replayed command reuses its durable receipt and repairs any unfinished
     /// search work. The node lock spans the canonical commit and index writes.
     #[tracing::instrument(name = "service_ingestion", skip_all, fields(command = upload.command.kind()))]
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
+        self.ingest_batch(identity, std::slice::from_ref(upload))
+            .await?
+            .pop()
+            .ok_or_else(|| AppError::internal("missing ingestion receipt"))
+    }
+
+    #[tracing::instrument(name = "service_ingestion_batch", skip_all, fields(
+        commands = uploads.len(),
+        source_commits = uploads.iter().filter(|upload| matches!(upload.command, Command::CommitSource { .. })).count(),
+    ))]
+    pub async fn ingest_batch(
+        &self,
+        identity: &Identity,
+        uploads: &[Upload],
+    ) -> Result<Vec<Receipt>, AppError> {
         let _node = self
             .lock(identity)
             .instrument(tracing::info_span!("ingestion_node_lock"))
@@ -27,7 +44,7 @@ impl Store {
             .head_revision(identity)
             .instrument(tracing::info_span!("ingestion_head_before"))
             .await?;
-        let (receipt, origin) = self.history.ingest_with_origin(identity, upload).await?;
+        let receipts = self.history.ingest_group(identity, uploads).await?;
         let head = self
             .head(identity)
             .instrument(tracing::info_span!("ingestion_head_after"))
@@ -40,26 +57,26 @@ impl Store {
         // Opening a scan, staging data and observing unchanged sources leave
         // the projection input alone. The pending head gates search readiness.
         // Replays still repair a prior publication that may have failed after commit.
-        if origin == ReceiptOrigin::Accepted
-            && revision == before
+        let stage_only = revision == before
             && coverage.is_some_and(|source| source.completeness == Completeness::Pending)
-            && matches!(
-                upload.command,
-                Command::StartScan { .. }
-                    | Command::ObserveSource { .. }
-                    | Command::ObserveSources { .. }
-                    | Command::BeginSource { .. }
-                    | Command::AppendMessages { .. }
-                    | Command::AppendAttachment { .. }
-                    | Command::AppendLineage { .. }
-            )
-        {
-            return Ok(receipt);
-        }
+            && uploads.iter().zip(&receipts).all(|(upload, (_, origin))| {
+                *origin == ReceiptOrigin::Accepted
+                    && matches!(
+                        upload.command,
+                        Command::StartScan { .. }
+                            | Command::ObserveSource { .. }
+                            | Command::ObserveSources { .. }
+                            | Command::BeginSource { .. }
+                            | Command::AppendMessages { .. }
+                            | Command::AppendAttachment { .. }
+                            | Command::AppendLineage { .. }
+                    )
+            });
         // An explicitly completed empty scan has revision zero and still
         // needs a certified empty search index.
         let initialized = revision > 0 || coverage.is_some_and(Certificate::permits_views);
-        if initialized
+        if !stage_only
+            && initialized
             && !self
                 .views_current(identity)
                 .instrument(tracing::info_span!("ingestion_views_current"))
@@ -67,7 +84,7 @@ impl Store {
         {
             self.refresh_search(identity).await?;
         }
-        Ok(receipt)
+        Ok(receipts.into_iter().map(|(receipt, _)| receipt).collect())
     }
 
     #[tracing::instrument(name = "refresh_search_projection", skip_all)]
@@ -76,8 +93,13 @@ impl Store {
         if self.views_interruption {
             return Err(AppError::internal("injected views certification failure"));
         }
-        let fingerprints = self.history.fingerprints(identity).await?;
-        let revision = self.head_revision(identity).await?;
+        let (fingerprints, revision) = async {
+            let fingerprints = self.history.fingerprints(identity).await?;
+            let revision = self.head_revision(identity).await?;
+            Ok::<_, AppError>((fingerprints, revision))
+        }
+        .instrument(tracing::info_span!("refresh_search_fingerprints"))
+        .await?;
         let mut views = self
             .compatible_views(identity)
             .await?
@@ -104,36 +126,62 @@ impl Store {
         let mut writer = Writer::new(&self.views, identity, self.models.as_deref())
             .with_execution(self.embeddings.clone())
             .keeping_words_without_inference();
-        for id in dirty {
+        let materialize_window =
+            if matches!(self.embeddings, crate::config::Embeddings::Remote { .. }) {
+                REFRESH_CHAT_WINDOW
+            } else {
+                // Keep the existing inference batch boundaries for local models.
+                1
+            };
+        let mut pending = dirty.as_slice();
+        while !pending.is_empty() {
+            let candidates = &pending[..pending.len().min(REFRESH_CHAT_WINDOW)];
             let chats = self
-                .read_chat_window(identity, std::slice::from_ref(&id))
+                .history
+                .search_chat_window(identity, candidates)
+                .instrument(tracing::info_span!(
+                    "refresh_search_read_chats",
+                    chats = candidates.len()
+                ))
                 .await?;
-            let retained = chats[0]
-                .1
-                .iter()
-                .filter(|message| !message.projection.is_empty())
-                .map(|message| message.id.clone())
-                .collect();
-            let results = self
-                .embedding_cache
-                .scope(writer.write_chats(&chats))
+            pending = &pending[chats.len()..];
+            for window in chats.chunks(materialize_window) {
+                let results = self
+                    .embedding_cache
+                    .scope(writer.write_chats(window).instrument(tracing::info_span!(
+                        "refresh_search_materialize_chats",
+                        chats = window.len()
+                    )))
+                    .await?;
+                for (id, build) in results {
+                    let fingerprint = fingerprints[&id].clone();
+                    views.projections.insert(
+                        id,
+                        ProjectionEvidence {
+                            fingerprint,
+                            embeddings: build.embeddings,
+                            complete: build.complete,
+                        },
+                    );
+                }
+            }
+            let retained = chats.into_iter().map(|(chat, messages)| {
+                let anchors = messages
+                    .into_iter()
+                    .filter(|message| !message.projection.is_empty())
+                    .map(|message| message.id)
+                    .collect();
+                (chat.id, anchors)
+            });
+            self.views
+                .retain_documents(identity, retained)
+                .instrument(tracing::info_span!("refresh_search_retain_documents"))
                 .await?;
-            self.views.retain_documents(identity, &id, retained).await?;
-            let build = results
-                .iter()
-                .find(|(chat, _)| chat == &id)
-                .map(|(_, build)| build)
-                .ok_or_else(|| AppError::internal("search materializer omitted chat"))?;
-            views.projections.insert(
-                id.clone(),
-                ProjectionEvidence {
-                    fingerprint: fingerprints[&id].clone(),
-                    embeddings: build.embeddings,
-                    complete: build.complete,
-                },
-            );
         }
-        writer.finish().await?;
+        writer
+            .finish()
+            .instrument(tracing::info_span!("refresh_search_finish_documents"))
+            .await?;
         #[cfg(any(test, feature = "test-support"))]
         if self
             .views_partial_interruption
@@ -144,6 +192,8 @@ impl Store {
             ));
         }
         views.input = Some(revision);
-        self.certify(identity, views, &Progress::default()).await
+        self.certify(identity, views, &Progress::default())
+            .instrument(tracing::info_span!("refresh_search_certify"))
+            .await
     }
 }

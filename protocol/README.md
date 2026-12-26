@@ -194,9 +194,10 @@ has no durable effect.
 
 The command and receipt types live in `crates/mash-ingest/src/ingestion.rs`.
 `Enqueue` and `Acknowledge` map to the client's upload queue, one SQLite
-database (`delivery/store.rs`). `Queue::seal` (`delivery/sealing.rs`) commits
-a job's commands in one transaction before any is sent. `Queue::acknowledge`
-(`delivery.rs`) records the receipt, deletes the acknowledged command and,
+database (`delivery/store.rs`). `Queue::seal` and `Queue::commit_seal_group`
+(`delivery/sealing.rs`) commit every job before any of its commands is sent.
+`Queue::acknowledge`
+(`delivery/acknowledging.rs`) records the receipt, deletes the acknowledged command and,
 with a job's last command, advances its source checkpoint in one
 transaction, which is the model's one `Acknowledge` action; earlier releases
 wrote the checkpoint and removed the command file as two steps. `Apply` maps to the transaction in
@@ -205,6 +206,26 @@ wrote the checkpoint and removed the command file as two steps. `Apply` maps to 
 and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
+
+`IngestionBatch` collapses each source to its final commit, with two source
+jobs. The client can stage and seal jobs independently or together. `Stage`
+adds a whole job under a SQLite savepoint. `Seal` commits the group.
+`Queue::front` and `Queue::batch` expose commands only after the commit.
+`IngestionBatchEarlySend` checks that exposing staged jobs violates
+`DurableBeforeSend`. The client can transmit either a single commit or a
+contiguous group. `Queue::acknowledge_sent` records all receipts in one SQLite transaction.
+After a crash, the queue retains either the entire unacknowledged request or
+the committed checkpoint prefix. Reopening can replay a shorter request. The
+receipt head abstracts the digest-bound receipts already covered by
+`SourceIngestion`. `HistoryStore::ingest_group` applies all new commands and
+receipts under one PostgreSQL transaction, including when a group starts with
+replayed receipts. An error rolls back every new command in that request.
+`Queue::batch` keeps a delta job separate because its rejection may require
+resending its source before another job. `Store::ingest_batch` holds the
+machine lock through the commit and search refresh and only then answers.
+The model does not model search publication, which remains a separate
+recoverable write. `IngestionBatchSplit` checks that publishing only the
+first command of an admitted group violates batch atomicity.
 
 Schema 23 (`crates/mash-history/migrations/23_history.sql`, the build's first
 migration) creates the message metadata projection, the table
@@ -406,8 +427,8 @@ whole source anyway, as a base outside its window does. `Apply` is the
 prefix the service no longer holds through the savepoint in
 `history/ingestion/rejection.rs`, and otherwise replaces the stored source from
 the base on; a forgotten chat's attempt is discarded first, delta or not.
-`Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge` in
-`delivery.rs`: one transaction records the receipt and keeps the base on
+`Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge_sent` in
+`delivery/acknowledging.rs`: one transaction records the receipt and keeps the base on
 `Applied` or deletes it on any other outcome (`delivery/base.rs::keep`);
 `scan.rs` then sends the whole source in the
 same pass. `Forget` is `history/forget.rs`; `Remove` is a complete scan of the
@@ -584,12 +605,12 @@ already stand for that comparison, and making versions per agent changed no
 model. A one-agent change starts with only that agent's sources stale, one of
 the initial states the model checks.
 
-`ObserveSources` (protocol 2) carries up to 1024 unchanged sources, and the
-service validates each with the same `scans::observe` inside the command's one
-`Apply` transaction: all are seen or, when one stamp no longer matches its
-contribution, the command fails and none is. It is a run of the model's
-validated observations taken without interleaving, so it adds no modeled
-step or state and allows fewer interleavings, not more; no model changes.
+`ObserveSources` (protocol 2) carries up to 1024 unchanged sources.
+`scans::observe_batch` checks the active scan and joins the supplied keys and
+stamps to committed contributions inside the command's one `Apply` transaction.
+Every source is seen, or a mismatch fails the whole command. The model
+represents this as consecutive validated observations with one transaction
+boundary. Its state and step definitions already cover that execution.
 The client queues a batch without a checkpoint, because a batch names only
 sources whose checkpoint already holds that stamp, and before `FinishScan` in
 the same durable queue, so the scan cannot finish before the batch applies.

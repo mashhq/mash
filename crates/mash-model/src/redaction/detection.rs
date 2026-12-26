@@ -206,6 +206,11 @@ pub fn projection(text: &str) -> String {
     replace(text, &ranges(text), true)
 }
 
+pub(super) fn text_and_projection(text: &str) -> (String, String) {
+    let found = ranges(text);
+    (masked(text, &found), replace(text, &found, true))
+}
+
 fn replace(text: &str, ranges: &[Range<usize>], preserve_offsets: bool) -> String {
     let mut output = String::with_capacity(text.len());
     let mut cursor = 0;

@@ -1,5 +1,5 @@
 use crate::{AppError, history::database, shared::server::Identity};
-use mash_ingest::ingestion::{Command, Source, Stamp};
+use mash_ingest::ingestion::{Command, Observation, Source, Stamp};
 use sqlx::{PgConnection, types::Json};
 
 /// Start the scan a `StartScan` command names.
@@ -96,6 +96,69 @@ pub(super) async fn observe(
         }
     }
     seen(connection, identity, scan, &source.key, rejected).await
+}
+
+pub(super) async fn observe_batch(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    scan: &str,
+    sources: &[Observation],
+) -> Result<(), AppError> {
+    let first = sources
+        .first()
+        .ok_or_else(|| AppError::usage("invalid ingestion observation batch size"))?;
+    verify(connection, identity, scan, &first.source, &first.stamp).await?;
+    let provider = first.source.provider;
+    if sources.iter().any(|entry| {
+        entry.source.provider != provider
+            || entry.stamp.interpretation_version != first.stamp.interpretation_version
+    }) {
+        return Err(AppError::usage("source does not belong to an active scan"));
+    }
+
+    // Upload validation bounds the batch and rejects duplicate keys. Check
+    // every stamp against its scoped, committed contribution before writing.
+    let keys: Vec<_> = sources
+        .iter()
+        .map(|entry| entry.source.key.as_str())
+        .collect();
+    let stamps: Vec<_> = sources.iter().map(|entry| Json(&entry.stamp)).collect();
+    let matched: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM unnest($4::text[], $5::jsonb[]) AS requested(source_key, stamp)
+         JOIN mash.source_contributions AS kept USING (source_key, stamp)
+         WHERE kept.group_id=$1 AND kept.node_id=$2 AND kept.provider=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(provider.as_str())
+    .bind(&keys)
+    .bind(&stamps)
+    .fetch_one(&mut *connection)
+    .await
+    .map_err(database)?;
+    if usize::try_from(matched).ok() != Some(sources.len()) {
+        return Err(AppError::usage(
+            "unchanged source has no matching committed contribution",
+        ));
+    }
+    sqlx::query(
+        "WITH observed AS (
+             INSERT INTO mash.scan_sources(group_id,node_id,scan_id,source_key,rejected)
+             SELECT $1,$2,$3,source_key,false FROM unnest($5::text[]) AS keys(source_key)
+             ON CONFLICT(group_id,node_id,scan_id,source_key) DO UPDATE SET rejected=false
+         )
+         DELETE FROM mash.source_rejections
+         WHERE group_id=$1 AND node_id=$2 AND provider=$4 AND source_key=ANY($5)",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(scan)
+    .bind(provider.as_str())
+    .bind(&keys)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    Ok(())
 }
 
 pub(super) async fn finish(

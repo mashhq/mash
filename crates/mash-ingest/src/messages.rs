@@ -68,6 +68,15 @@ impl Builder {
         }
     }
 
+    /// Bytes held in memory or written to the private scratch file so far.
+    pub fn storage_bytes(&self) -> u64 {
+        match &self.state {
+            State::Inline { bytes, .. } => *bytes as u64,
+            State::Staged(writer) => writer.position,
+            State::Failed => 0,
+        }
+    }
+
     pub fn push(&mut self, message: NormalizedMessage) -> Result<usize, AppError> {
         let result = self.push_inner(message);
         if result.is_err() {
@@ -319,11 +328,20 @@ impl Messages {
         Ok(summary)
     }
     pub fn rows(&self) -> Result<Rows<'_>, AppError> {
+        self.rows_from(0)
+    }
+
+    /// Start a reader at a known record boundary without decoding earlier rows.
+    pub fn rows_from(&self, start: usize) -> Result<Rows<'_>, AppError> {
+        let remaining = self
+            .len()
+            .checked_sub(start)
+            .ok_or_else(|| AppError::internal("normalized-message start is outside the source"))?;
         match self {
-            Self::Inline(messages) => Ok(Rows::Inline(messages.iter())),
+            Self::Inline(messages) => Ok(Rows::Inline(messages[start..].iter())),
             Self::Staged(spool) => Ok(Rows::Staged {
-                records: records(&spool.path, spool.offsets.clone(), spool.length)?,
-                remaining: Some(spool.offsets.len()),
+                records: records(&spool.path, spool.offsets.clone(), spool.length, start)?,
+                remaining: Some(remaining),
                 _spool: spool,
             }),
         }
@@ -332,7 +350,7 @@ impl Messages {
         match self {
             Self::Inline(messages) => Ok(OwnedRows::Inline(messages.into_iter())),
             Self::Staged(spool) => Ok(OwnedRows::Staged {
-                records: records(&spool.path, spool.offsets.clone(), spool.length)?,
+                records: records(&spool.path, spool.offsets.clone(), spool.length, 0)?,
                 remaining: Some(spool.offsets.len()),
                 _spool: Box::new(spool),
             }),

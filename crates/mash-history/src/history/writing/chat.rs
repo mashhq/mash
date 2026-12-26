@@ -8,7 +8,7 @@
 //! by difference.
 use super::super::database;
 use super::super::value::{JsonText, analytical, contains_nul};
-use super::message::{Batch, Row};
+use super::message::{Batch, PreparedMessage};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::reuse::Fingerprint, shared::server::Identity};
 use sqlx::PgConnection;
@@ -59,6 +59,33 @@ pub(crate) struct ChatWrite {
     /// What the derivations read of each message written.
     inputs: Vec<super::super::derivation::Input>,
     written: Written,
+}
+
+/// Pure row preparation can run while the transaction writes earlier rows.
+#[derive(Clone, Copy)]
+pub(in crate::history) struct RowPreparation {
+    nul: bool,
+    fresh: bool,
+}
+
+pub(in crate::history) struct PreparedInput {
+    digest: String,
+    fresh: Option<PreparedMessage>,
+}
+
+impl RowPreparation {
+    pub(in crate::history) fn message(
+        self,
+        chat: &str,
+        message: &MessageRecord,
+    ) -> Result<PreparedInput, AppError> {
+        let fresh = self
+            .fresh
+            .then(|| PreparedMessage::new(chat, self.nul, message))
+            .transpose()?;
+        let digest = super::message::input(self.nul, message)?;
+        Ok(PreparedInput { digest, fresh })
+    }
 }
 
 /// Start writing a chat inside the caller's machine-locked transaction, or
@@ -143,6 +170,13 @@ pub(crate) async fn begin(
 }
 
 impl ChatWrite {
+    pub(in crate::history) fn row_preparation(&self) -> RowPreparation {
+        RowPreparation {
+            fresh: self.fresh.is_some(),
+            nul: self.nul,
+        }
+    }
+
     /// Write one message of the chat being written, in the chat's order.
     pub(crate) async fn message(
         &mut self,
@@ -151,10 +185,28 @@ impl ChatWrite {
         chat: &ChatRecord,
         message: &MessageRecord,
     ) -> Result<(), AppError> {
-        let input = super::message::input(self.nul, message)?;
+        let prepared = self.row_preparation().message(&chat.id, message)?;
+        self.write_prepared(connection, identity, chat, message, &prepared)
+            .await
+    }
+
+    pub(in crate::history) async fn write_prepared(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &ChatRecord,
+        message: &MessageRecord,
+        prepared: &PreparedInput,
+    ) -> Result<(), AppError> {
+        let input = prepared.digest.as_str();
         if let Some(batch) = &mut self.fresh {
-            let row = Row::prepare(chat, message)?;
-            batch.insert(connection, identity, &row, &input).await?;
+            let row = prepared
+                .fresh
+                .as_ref()
+                .ok_or_else(|| AppError::internal("fresh message requires a prepared row"))?;
+            batch
+                .insert(connection, identity, &row.row(message), input)
+                .await?;
             self.written.inserted += 1;
             return self.remember(message);
         }
@@ -165,15 +217,16 @@ impl ChatWrite {
         match stored {
             // Written from the same message by the same code: the same row,
             // which may only have waited elsewhere for its place.
-            Some(stored) if stored.input.as_deref() == Some(input.as_str()) => {
+            Some(stored) if stored.input.as_deref() == Some(input) => {
                 self.keep(connection, identity, chat, message, &stored, None)
                     .await?;
             }
             Some(stored) => {
-                let row = Row::prepare(chat, message)?;
+                let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
+                let row = prepared.row(message);
                 let digest = row.digest()?;
                 if stored.digest.as_deref() == Some(digest.as_str()) {
-                    self.keep(connection, identity, chat, message, &stored, Some(&input))
+                    self.keep(connection, identity, chat, message, &stored, Some(input))
                         .await?;
                 } else {
                     // Its payload and references go with it, as on a new chat.
@@ -186,16 +239,17 @@ impl ChatWrite {
                     .await?;
                     self.vacate(connection, identity, &chat.id, message.ordinal)
                         .await?;
-                    row.insert(connection, identity, &digest, &input).await?;
+                    row.insert(connection, identity, &digest, input).await?;
                     self.written.replaced += 1;
                 }
             }
             None => {
-                let row = Row::prepare(chat, message)?;
+                let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
+                let row = prepared.row(message);
                 let digest = row.digest()?;
                 self.vacate(connection, identity, &chat.id, message.ordinal)
                     .await?;
-                row.insert(connection, identity, &digest, &input).await?;
+                row.insert(connection, identity, &digest, input).await?;
                 self.written.inserted += 1;
             }
         }
@@ -265,8 +319,18 @@ impl ChatWrite {
         identity: &Identity,
         chat: &ChatRecord,
     ) -> Result<Written, AppError> {
+        let inputs = super::super::derivation::ordered(self.inputs);
+        let mut assigned_turns = None;
         if let Some(batch) = &mut self.fresh {
-            Box::pin(batch.flush(connection)).await?;
+            if batch.holds_whole_chat(inputs.len()) {
+                // The turn foreign key is deferred until commit. Insert each
+                // message with its membership so the database writes it once.
+                let turns = super::super::turns::prepare(&chat.id, &inputs).await?;
+                Box::pin(batch.flush_with_turns(connection, &turns.members)).await?;
+                assigned_turns = Some(turns);
+            } else {
+                Box::pin(batch.flush(connection)).await?;
+            }
         }
         let mut written = self.written;
         let absent: Vec<String> = self.stored.into_keys().collect();
@@ -275,13 +339,13 @@ impl ChatWrite {
         if written.inserted >= BULK {
             statistics(connection, written.inserted).await?;
         }
-        let inputs = super::super::derivation::ordered(self.inputs);
         super::derive(
             connection,
             identity,
             chat,
             &self.fingerprint.finish(),
             &inputs,
+            assigned_turns,
         )
         .await?;
         Ok(written)

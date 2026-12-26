@@ -41,11 +41,9 @@ impl Prepared {
 
     /// The digest a message read as `message` was sent with before, if it is
     /// at the same position and was read the same.
-    pub(super) fn sent(&self, position: usize, message: &NormalizedMessage) -> Option<String> {
-        let (read, sent) = self.digests.get(position)?;
-        // Attachments are read from their files, which may have changed.
-        (message.attachments.is_empty() && *read == read_digest(message).ok()?)
-            .then(|| sent.clone())
+    pub(super) fn sent(&self, position: usize, read: &str) -> Option<&str> {
+        let (earlier, sent) = self.digests.get(position)?;
+        (earlier == read).then_some(sent.as_str())
     }
 }
 

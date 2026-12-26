@@ -52,7 +52,9 @@ async fn postgres_a_failed_fresh_batch_leaves_no_partial_chat_after_rollback() {
     };
     store.admit(&identity).await.unwrap();
     let chat = crate::history::tests::chat();
-    let mut records = messages(65);
+    let count = super::message::MAX_ROWS + 2;
+    let last_ordinal = i64::try_from(count - 1).unwrap();
+    let mut records = messages(last_ordinal + 1);
     records.last_mut().unwrap().ordinal = -1;
 
     let mut transaction = store.write(&identity).await.unwrap();
@@ -79,11 +81,11 @@ async fn postgres_a_failed_fresh_batch_leaves_no_partial_chat_after_rollback() {
     assert!(store.chats(&identity).await.unwrap().is_empty());
 
     let mut retry = store.write(&identity).await.unwrap();
-    records.last_mut().unwrap().ordinal = 64;
+    records.last_mut().unwrap().ordinal = last_ordinal;
     let written = replace_chat(&mut retry, &identity, &chat, &records)
         .await
         .unwrap();
-    assert_eq!(written.inserted, 65);
+    assert_eq!(written.inserted, u64::try_from(count).unwrap());
     retry.commit().await.unwrap();
     assert_eq!(
         store
@@ -91,7 +93,7 @@ async fn postgres_a_failed_fresh_batch_leaves_no_partial_chat_after_rollback() {
             .await
             .unwrap()
             .len(),
-        65
+        count
     );
     store.retire(&identity).await.unwrap();
 }

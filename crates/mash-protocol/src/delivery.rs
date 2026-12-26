@@ -1,25 +1,29 @@
 //! Durable pending uploads and acknowledged source checkpoints.
 //!
 //! The queue is one SQLite database (`store`), owned by one ingestion
-//! client at a time through `writer.lock`. Sealing a job commits its
-//! immutable commands in one transaction. Acknowledging a command commits
-//! the receipt, deletes the command and, with a job's last command, its
-//! source's checkpoint and base, in one transaction. An interruption leaves
+//! client at a time through `writer.lock`. Sealing one or more whole jobs
+//! commits their immutable commands before delivery. Acknowledging a request commits
+//! its receipts, deletes its commands and advances the checkpoints and
+//! bases of finished jobs, in one transaction. An interruption leaves
 //! the queue as its last commit: what was sent and not acknowledged is sent
 //! again, and the service answers it with its stored receipt.
 use std::path::{Path, PathBuf};
 #[cfg(test)]
 use std::sync::Arc;
 
-use mash_ingest::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
+#[cfg(test)]
+use mash_ingest::ingestion::{Command, Receipt};
+use mash_ingest::ingestion::{Outcome, Source, Stamp, Upload};
 use mash_model::{AppError, file_lock::FileLock, platform::durable};
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 
 pub mod inbox;
 mod status;
 pub use status::{Status, inspect, instance};
+mod acknowledging;
 pub mod base;
+mod batches;
 pub mod capture;
 mod legacy;
 mod reading;
@@ -251,6 +255,7 @@ impl Queue {
     }
 
     pub fn front(&self) -> Result<Option<Upload>, AppError> {
+        self.require_sealed()?;
         let sequence = self
             .delivery
             .acknowledged
@@ -268,6 +273,10 @@ impl Queue {
         let Some((first, bytes)) = row else {
             return Ok(None);
         };
+        self.decode_upload(first, &bytes, sequence).map(Some)
+    }
+
+    fn decode_upload(&self, first: i64, bytes: &[u8], sequence: u64) -> Result<Upload, AppError> {
         if store::unsigned(first)? != sequence {
             return Err(AppError::database_data(
                 "upload queue contains a sequence gap",
@@ -278,7 +287,7 @@ impl Queue {
                 "queued upload exceeds its byte limit",
             ));
         }
-        let upload: Upload = serde_json::from_slice(&bytes)
+        let upload: Upload = serde_json::from_slice(bytes)
             .map_err(|_| AppError::database_data("invalid upload queue command"))?;
         upload.validate()?;
         if upload.instance != self.delivery.instance || upload.sequence != sequence {
@@ -286,104 +295,13 @@ impl Queue {
                 "upload queue sequence or identity mismatch",
             ));
         }
-        Ok(Some(upload))
+        Ok(upload)
     }
+}
 
-    pub fn acknowledge(&mut self, receipt: &Receipt) -> Result<(), AppError> {
-        if receipt.sequence == self.delivery.acknowledged
-            && receipt.instance == self.delivery.instance
-            && receipt.digest == self.delivery.last_digest
-            && receipt.history_revision == self.delivery.history_revision
-            && receipt.outcome == self.delivery.last_outcome
-        {
-            return Ok(());
-        }
-        let upload = self
-            .front()?
-            .ok_or_else(|| AppError::usage("no upload awaits acknowledgement"))?;
-        upload.verify_receipt(receipt)?;
-        if receipt.history_revision < self.delivery.history_revision {
-            return Err(AppError::usage(
-                "ingestion receipt moves history revision backwards",
-            ));
-        }
-        let job = self.job(receipt.sequence)?;
-        let next = Delivery {
-            acknowledged: receipt.sequence,
-            history_revision: receipt.history_revision,
-            last_digest: receipt.digest.clone(),
-            last_outcome: receipt.outcome.clone(),
-            ..self.delivery.clone()
-        };
-        let applied = receipt.outcome == Outcome::Applied;
-        // A source commit leaves its base only once applied; any other
-        // outcome leaves the service's contribution unknown to this guess.
-        let source_commit = matches!(
-            upload.command,
-            Command::CommitSource { .. } | Command::RemoveSource { .. }
-        );
-        let finished = receipt.sequence == job.last;
-        let transaction = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(AppError::database)?;
-        store::save_delivery(&transaction, &next)?;
-        transaction
-            .execute(
-                "DELETE FROM commands WHERE sequence = ?1",
-                [store::signed(receipt.sequence)?],
-            )
-            .map_err(AppError::database)?;
-        if finished {
-            transaction
-                .execute(
-                    "DELETE FROM jobs WHERE first = ?1",
-                    [store::signed(job.first)?],
-                )
-                .map_err(AppError::database)?;
-            if let Some(checkpoint) = &job.checkpoint {
-                if applied {
-                    transaction
-                        .execute(
-                            "INSERT OR REPLACE INTO checkpoints VALUES (?1, ?2)",
-                            params![
-                                source_key(&checkpoint.source),
-                                store::json(&checkpoint.stamp)?
-                            ],
-                        )
-                        .map_err(AppError::database)?;
-                }
-                if source_commit {
-                    base::keep(
-                        &transaction,
-                        &checkpoint.source,
-                        job.base.as_ref().filter(|_| applied),
-                    )?;
-                }
-            }
-        }
-        self.interrupt.at(Boundary::Acknowledging)?;
-        transaction.commit().map_err(AppError::database)?;
-        self.delivery = next;
-        if finished
-            && source_commit
-            && job.delta
-            && !applied
-            && let Some(checkpoint) = job.checkpoint
-        {
-            self.rejected_delta = Some(checkpoint.source);
-        }
-        self.interrupt.at(Boundary::Acknowledged)?;
-        if finished && self.front()?.is_none() {
-            store::reclaim(&self.connection)?;
-        }
-        Ok(())
-    }
-
-    /// The sealed job holding `sequence`.
-    fn job(&self, sequence: u64) -> Result<Job, AppError> {
-        let row: Option<JobRow> = self
-            .connection
+/// The sealed job holding `sequence`.
+fn job(connection: &Connection, sequence: u64) -> Result<Job, AppError> {
+    let row: Option<JobRow> = connection
             .query_row(
                 "SELECT first, last, checkpoint, base, delta FROM jobs WHERE first <= ?1 AND last >= ?1",
                 [store::signed(sequence)?],
@@ -391,16 +309,15 @@ impl Queue {
             )
             .optional()
             .map_err(AppError::database)?;
-        let (first, last, checkpoint, base, delta) =
-            row.ok_or_else(|| AppError::database_data("missing upload job"))?;
-        Ok(Job {
-            first: store::unsigned(first)?,
-            last: store::unsigned(last)?,
-            checkpoint: decode(checkpoint)?,
-            base: decode(base)?,
-            delta,
-        })
-    }
+    let (first, last, checkpoint, base, delta) =
+        row.ok_or_else(|| AppError::database_data("missing upload job"))?;
+    Ok(Job {
+        first: store::unsigned(first)?,
+        last: store::unsigned(last)?,
+        checkpoint: decode(checkpoint)?,
+        base: decode(base)?,
+        delta,
+    })
 }
 
 fn decode<T: serde::de::DeserializeOwned>(text: Option<String>) -> Result<Option<T>, AppError> {

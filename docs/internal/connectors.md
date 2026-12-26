@@ -150,18 +150,20 @@ projection. A replay or a finish with missing views can still repair publication
 The shipped reader advertises `read_batch` in its hello reply. Mash uses
 `[index].parallel_reads` to limit the number of sources it requests at once.
 The reader parses those sources concurrently and returns each source's
-complete reply stream in request order. Mash stages and uploads one reply
-at a time. If the service rejects a delta, Mash can resend the verified
-snapshot from staging while later replies wait on the pipe. A connector
-without the capability receives individual read requests.
+complete reply stream in request order. Mash can stage the next reply in the
+batch while uploading the current one. Uploads and checkpoint advancement
+follow scan order. If the service rejects a delta, Mash resends the verified
+snapshot before uploading the next source. A connector without the batch
+capability receives individual read requests.
 
 Set `MASH_TRACE=1` when profiling an index pass. The `connector_read_plan`
 span measures checkpoint planning. Within `connector_capture`,
 `connector_snapshot` covers the wait for the worker and staging of its reply.
 `connector_stage_batch` shows the staging work inside `connector_read`.
-`connector_enqueue` covers saving verified commands to the durable queue.
-`ingestion_drain` covers delivery and acknowledgement, with an
-`ingestion_upload` span per attempt and a nested HTTP request span. The worker
+Within `connector_publish`, `connector_enqueue` covers saving verified
+commands to the durable queue. `ingestion_drain` covers delivery and
+acknowledgement, with an `ingestion_upload` span per attempt and a nested
+HTTP request span. The worker
 can parse later sources while the host delivers an earlier one.
 The HTTP trace ID connects that attempt to the server's admission, body decode
 and `service_ingestion` spans. The latter records the command kind and separates
@@ -287,9 +289,10 @@ the platform's connector sandbox where available.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.
 
-The lexical-only fixture creates 24 Codex chats with 12,000 messages. It
-measures first index, a no-change pass and a one-message append, and verifies
-history and lexical search after each write. Configure
+The lexical-only fixtures create 12,000 Codex messages in either 24 or 96
+chats. They measure first index, a no-change pass and a one-message append,
+and verify history and lexical search after each write. Compare them to
+measure how per-chat work scales at the same message count. Configure
 [disposable PostgreSQL and Qdrant](verification.md#postgresql-and-qdrant-service-acceptance)
 before running it. On Xenia, run the Cargo commands through `agent-test`.
 
@@ -299,6 +302,8 @@ bash tools/stage-connector-readers.sh "${CARGO_TARGET_DIR:-target}/debug"
 cargo nextest run --locked -p mash-integration --lib --run-ignored ignored-only \
   --nocapture -E 'test(=indexing::native::backfill_measure::benchmark_cold_and_incremental_codex_index)'
 ```
+
+Add `_many_chats` to the test name for the 96-chat workload.
 
 Set `MASH_TRACE=1` for a separate diagnostic run. Use the same build profile
 and trace settings on both revisions when comparing elapsed times.
