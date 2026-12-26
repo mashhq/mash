@@ -338,14 +338,14 @@ Report, in a few lines:
 
 Each error is JSON with a `kind` and a message that names the fix.
 
-| `kind` or symptom                         | What to do                                                                         |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `mash: command not found`                 | Use the full path from step 1, or add the install directory to `PATH`.             |
-| `usage` on a search                       | Put a query of several words in quotes.                                            |
-| `qdrant-unavailable`                      | Follow the connection check in step 2 before retrying.                             |
-| `configuration`                           | Check the service connection and selected histories before retrying setup.         |
-| `model` or `search-not-ready` on a search | Search by words instead: add `--intent exact-mention`.                             |
-| `index-busy`                              | Another Ragabond process is indexing. Wait, then retry.                                |
+| `kind` or symptom                         | What to do                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| `mash: command not found`                 | Use the full path from step 1, or add the install directory to `PATH`.              |
+| `usage` on a search                       | Put a query of several words in quotes.                                             |
+| `qdrant-unavailable`                      | Follow the connection check in step 2 before retrying.                              |
+| `configuration`                           | Check the service connection and selected histories before retrying setup.          |
+| `model` or `search-not-ready` on a search | Search by words instead: add `--intent exact-mention`.                              |
+| `index-busy`                              | Another Ragabond process is indexing. Wait, then retry.                             |
 | Anything else                             | Show the person the message and https://ragabond.ai/troubleshooting/. Do not guess. |
 
 Preserve pending delivery state and service volumes while diagnosing failures.
