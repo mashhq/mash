@@ -95,6 +95,7 @@
     "annotations.spec.ts": ["chat"],
     "mashy-band.spec.ts": ["overview", "assistant"],
     "macro-surfaces.spec.ts": ["overview", "search", "chat", "graph", "assistant"],
+    "mobile-pass.spec.ts": ["overview", "search", "chat", "graph"],
     "attachments.spec.ts": ["chat"],
     "consistency.spec.ts": [
       "overview",
