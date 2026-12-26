@@ -1,0 +1,444 @@
+# seams.yaml — Ragabond seam & ownership manifest.
+#
+# The map the swarm dispatcher reads (design input #4, §3.4). Every tracked
+# path in the repo is owned by exactly one seam; tools/check_seams.py is the
+# coverage lint that proves it (`just seams-check`). Collision points are
+# first-class entries: a lane that touches a leaky seam must hold every
+# collision point that seam names, assigned to the lane itself or to the
+# serial track. The approved plan pins this file's content hash
+# (`just seams-check --hash`); a lane is governed by exactly the pinned
+# revision, never by a manifest it could have edited.
+#
+# Grades: lane-safe (disjoint scope, independently verifiable, own tests),
+# leaky (parallel work possible with named collision points assigned),
+# single-owner (never laned; the serial track), unverifiable (no lanes until
+# the surface can be independently verified).
+# Lanes: open | assigned-only | blocked:<reason> | none (single-owner).
+version: 1
+
+collision_points:
+  - id: ingest-shared-core
+    seam: ingest-shared-core
+    note: >-
+      The pipe protocol (connector.rs) and the shared ingest machinery every
+      connector compiles and speaks against. Owned by the serial track; a
+      connector lane that needs a core change files it there.
+  - id: shared-fixtures
+    scope: ["fixtures/**"]
+    note: >-
+      The root fixtures directory is shared by every connector family; a
+      lane's fixture additions land with its own change, keyed by family
+      prefix.
+  - id: search-relevance-fixture
+    scope: ["fixtures/search-relevance.toml"]
+    note: One relevance set shared by the lexical, semantic and ranking surfaces.
+  - id: protocol-version
+    scope: ["crates/mash-protocol/**", "crates/mash-ingest/src/connector.rs"]
+    note: >-
+      The integer protocol version and the contract around it; additive-only,
+      changed by the serial track, never by a lane.
+  - id: analytics-semantics
+    scope: ["crates/mash-server/src/analytics.rs", "crates/mash-mcp/src/analytics/**"]
+    note: >-
+      Analytics means the same thing on the HTTP route and the MCP tool; a
+      lane touching one side holds both.
+  - id: openapi-generated
+    scope: ["dashboard/openapi.json"]
+    note: >-
+      Generated from the server's routes; regenerated once, in the serial
+      track, when a server lane lands — never by the lane itself.
+  - id: dashboard-shell
+    scope:
+      - "dashboard/src/App.svelte"
+      - "dashboard/src/lib/**"
+      - "dashboard/src/app.css"
+      - "dashboard/src/kit.css"
+      - "dashboard/src/semantics.css"
+    note: The shell, shared lib modules and theme/semantics CSS every screen sits in.
+  - id: release-versioning
+    scope: ["Cargo.toml", "release.toml", "desktop/src-tauri/tauri.conf.json"]
+    note: The desktop version is coupled to the root package by release replacements.
+
+seams:
+  # --- S1a: connector fixes, one seam per provider module -------------------
+  - id: connector-claude-code
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/claude.rs"
+      - "crates/mash-ingest/src/claude/**"
+      - "crates/mash-ingest/src/parsers/claude.rs"
+      - "crates/mash-ingest/src/parsers/claude/**"
+    fixtures: ["fixtures/claude-*"]
+    verify: ["just test-connector-claude-code", "just parity-claude"]
+    collisions: [ingest-shared-core, shared-fixtures]
+  - id: connector-codex
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope: ["crates/mash-ingest/src/parsers/codex.rs"]
+    fixtures: ["fixtures/codex-*"]
+    verify: ["just test-connector-codex", "just parity-codex-rollouts"]
+    collisions: [ingest-shared-core, shared-fixtures]
+    note: The rollout reader is this file over the shared Fold pass (ingest core).
+  - id: connector-codex-store
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/codex_store.rs"
+      - "crates/mash-ingest/src/codex_store/**"
+    verify: ["just test-connector-codex-store", "just parity-codex-store"]
+    collisions: [ingest-shared-core]
+  - id: connector-copilot
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/copilot.rs"
+      - "crates/mash-ingest/src/copilot/**"
+    verify: ["just test-connector-copilot", "just parity-copilot-cli", "just parity-copilot-chat"]
+    collisions: [ingest-shared-core]
+  - id: connector-cursor-grok
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/cursor.rs"
+      - "crates/mash-ingest/src/cursor/**"
+    fixtures: ["fixtures/cursor-*"]
+    verify: ["just test-connector-cursor-grok", "just parity-grok", "just parity-grok-build"]
+    collisions: [ingest-shared-core, shared-fixtures]
+    note: >-
+      Keyed by module, not provider name: this one module serves the Cursor
+      layouts and the Grok Build delta (TG-008), so a Cursor lane and a Grok
+      lane are the same lane.
+  - id: connector-antigravity
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/antigravity.rs"
+      - "crates/mash-ingest/src/antigravity/**"
+    fixtures: ["fixtures/antigravity-*"]
+    verify: ["just test-connector-antigravity", "just parity-antigravity"]
+    collisions: [ingest-shared-core, shared-fixtures]
+  - id: connector-opencode
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/opencode.rs"
+      - "crates/mash-ingest/src/opencode/**"
+    verify: ["just test-connector-opencode", "just parity-opencode"]
+    collisions: [ingest-shared-core]
+  - id: connector-legacy-inbox
+    family: S1a
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-ingest/src/inbox.rs"
+      - "crates/mash-ingest/src/inbox/**"
+    verify: ["just test-connector-legacy-inbox"]
+    collisions: [ingest-shared-core]
+
+  # --- S1b: connector addition (a work shape, not a surface) ---------------
+  - id: connector-add
+    family: S1b
+    grade: leaky
+    lanes: blocked:prelude-only
+    scope: []
+    collisions: [ingest-shared-core, protocol-version]
+    note: >-
+      Adding a provider end-to-end is prelude work, never a lane: the module
+      itself (an S1a seam), a Provider enum variant (core-types), the MCP
+      tool schema (mcp-tools) and the dashboard agent list (dashboard).
+      Self-registration (Stage 2 item 5, landed) shrank the ingest part
+      of the prelude to the module plus one registry row; the enum,
+      schema and dashboard touches remain.
+
+  # --- S1c: the ingest shared core ------------------------------------------
+  - id: ingest-shared-core
+    family: S1c
+    grade: single-owner
+    lanes: none
+    scope:
+      - "crates/mash-ingest/Cargo.toml"
+      - "crates/mash-ingest/AGENTS.md"
+      - "crates/mash-ingest/tests/**"
+      - "crates/mash-ingest/src/lib.rs"
+      - "crates/mash-ingest/src/connector.rs"
+      - "crates/mash-ingest/src/admission.rs"
+      - "crates/mash-ingest/src/admission/**"
+      - "crates/mash-ingest/src/bin/**"
+      - "crates/mash-ingest/src/certificate.rs"
+      - "crates/mash-ingest/src/dialogue.rs"
+      - "crates/mash-ingest/src/discovery.rs"
+      - "crates/mash-ingest/src/discovery/**"
+      - "crates/mash-ingest/src/enrichment.rs"
+      - "crates/mash-ingest/src/enrichment_timestamps_tests.rs"
+      - "crates/mash-ingest/src/identities.rs"
+      - "crates/mash-ingest/src/identities/**"
+      - "crates/mash-ingest/src/ingestion.rs"
+      - "crates/mash-ingest/src/ingestion/**"
+      - "crates/mash-ingest/src/json.rs"
+      - "crates/mash-ingest/src/json/**"
+      - "crates/mash-ingest/src/messages.rs"
+      - "crates/mash-ingest/src/messages/**"
+      - "crates/mash-ingest/src/metadata_tests.rs"
+      - "crates/mash-ingest/src/mirror.rs"
+      - "crates/mash-ingest/src/native.rs"
+      - "crates/mash-ingest/src/native_tests.rs"
+      - "crates/mash-ingest/src/native_tests/**"
+      - "crates/mash-ingest/src/parity_staging.rs"
+      - "crates/mash-ingest/src/parsers.rs"
+      - "crates/mash-ingest/src/parsers/fold.rs"
+      - "crates/mash-ingest/src/parsers/fold_tests.rs"
+      - "crates/mash-ingest/src/parsers/fold_tests/**"
+      - "crates/mash-ingest/src/parsers/subagent_tests.rs"
+      - "crates/mash-ingest/src/prefix.rs"
+      - "crates/mash-ingest/src/records.rs"
+      - "crates/mash-ingest/src/records/**"
+      - "crates/mash-ingest/src/registry.rs"
+      - "crates/mash-ingest/src/resume.rs"
+      - "crates/mash-ingest/src/resume/**"
+      - "crates/mash-ingest/src/revision.rs"
+      - "crates/mash-ingest/src/snapshot.rs"
+      - "crates/mash-ingest/src/source.rs"
+      - "crates/mash-ingest/src/sqlite_source.rs"
+      - "crates/mash-ingest/src/start.rs"
+      - "crates/mash-ingest/src/start/**"
+      - "crates/mash-ingest/src/subagent.rs"
+      - "crates/mash-ingest/src/subagent/**"
+      - "crates/mash-ingest/src/test_support.rs"
+      - "crates/mash-ingest/src/test_support/**"
+      - "crates/mash-ingest/src/tool_activity.rs"
+      - "crates/mash-ingest/src/tool_activity/**"
+      - "crates/mash-ingest/src/turns.rs"
+      - "crates/mash-ingest/src/turns/**"
+    verify: ["just test mash-ingest"]
+    note: The complete shared-core list (design input #4 §3.3 item 4).
+
+  # --- S2: dashboard ---------------------------------------------------------
+  - id: dashboard
+    family: S2
+    grade: leaky
+    lanes: blocked:until-scopes
+    scope: ["dashboard/**", "crates/mash-dash/**"]
+    verify: ["just dashboard-check"]
+    collisions: [dashboard-shell, openapi-generated]
+    note: >-
+      Screens exist as view components but declare no per-screen source
+      scope; lanes stay blocked until per-screen scopes are declared
+      (sharpening item 8, not yet landed).
+
+  # --- S3: MCP tools ----------------------------------------------------------
+  - id: mcp-tools
+    family: S3
+    grade: leaky
+    lanes: assigned-only
+    scope: ["crates/mash-mcp/**"]
+    verify: ["just test mash-mcp"]
+    collisions: [protocol-version, analytics-semantics]
+    note: front.json is frozen (grow-only); no lane changes it, ever.
+
+  # --- S4: HTTP API + the app core beneath it ---------------------------------
+  - id: http-api
+    family: S4
+    grade: leaky
+    lanes: assigned-only
+    scope: ["crates/mash-server/**"]
+    verify: ["just test mash-server"]
+    collisions: [protocol-version, analytics-semantics, openapi-generated]
+  - id: app-core
+    family: S4
+    grade: leaky
+    lanes: assigned-only
+    scope: ["app/**", "crates/mash-llm/**"]
+    verify: ["just test mash-app"]
+    collisions: [analytics-semantics]
+    note: The typed core the CLI, MCP tools and server all sit over.
+
+  # --- S5: protocol contract ----------------------------------------------------
+  - id: protocol-contract
+    family: S5
+    grade: single-owner
+    lanes: none
+    scope: ["crates/mash-protocol/**", "protocol/**"]
+    collisions: [protocol-version]
+
+  # --- S6: core types, migrations, and the crates beneath them ------------------
+  - id: core-types
+    family: S6
+    grade: single-owner
+    lanes: none
+    scope:
+      - "crates/mash-model/**"
+      - "crates/mash-history/migrations/**"
+      - "crates/mash-history/released-migrations.sha384"
+    note: >-
+      The public type surface (including the Provider enum) and the numbered
+      migration sequence. Internal modules of the storage crates are
+      core-internals, not this seam.
+  - id: core-internals
+    family: S6
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "crates/mash-history/Cargo.toml"
+      - "crates/mash-history/AGENTS.md"
+      - "crates/mash-history/src/**"
+      - "crates/mash-history/examples/**"
+      - "crates/mash-history/proptest-regressions/**"
+      - "crates/mash-storage/**"
+      - "crates/mash-integration/**"
+    verify: ["just test mash-history"]
+
+  # --- S7: index & search ---------------------------------------------------------
+  - id: index-search
+    family: S7
+    grade: leaky
+    lanes: assigned-only
+    scope: ["crates/mash-search/**"]
+    verify: ["just test mash-search"]
+    collisions: [search-relevance-fixture]
+
+  # --- S8: analytics & graph -------------------------------------------------------
+  - id: query-language
+    family: S8
+    grade: unverifiable
+    lanes: blocked:unverifiable
+    scope: ["crates/mash-query/**"]
+    note: >-
+      A handful of inline tests is far below what a lane needs to verify
+      against; the dispatcher refuses query-language lanes until a real
+      test suite lands (sharpening item 7, not yet landed). The analytics
+      vertical itself is the analytics-semantics collision point across
+      http-api and mcp-tools, not a path-owning seam.
+
+  # --- S9: CLI -----------------------------------------------------------------------
+  - id: cli
+    family: S9
+    grade: leaky
+    lanes: assigned-only
+    scope: ["cli/**"]
+    verify: ["just test mash-app"]
+    note: Thin over the typed core; usually joins the lane whose surface it exposes.
+
+  # --- S10: deploy machinery ------------------------------------------------------------
+  - id: deploy-machinery
+    family: S10
+    grade: single-owner
+    lanes: none
+    scope: ["deployment/**", "crates/mash-fleet/**", "crates/mash-host/**"]
+    note: Rollout is gated and rehearsed by design; host bring-up and node upgrades live here, not in store-data-ops.
+
+  # --- S11: the Python connector SDK -------------------------------------------------------
+  - id: connector-sdk
+    family: S11
+    grade: lane-safe
+    lanes: open
+    scope: ["connector-sdk/**"]
+    verify: ["just connector-sdk-check"]
+    collisions: [ingest-shared-core]
+    note: >-
+      Its one coupling is contractual and named: the SDK speaks the
+      connector.rs pipe protocol, which ingest-shared-core owns; an SDK
+      lane that needs a protocol change files it to the serial track.
+
+  # --- S12: per-store data operations ---------------------------------------------------------
+  - id: store-data-ops
+    family: S12
+    grade: lane-safe
+    lanes: open
+    lock: per-store-host
+    scope: ["ops://stores/*", "tools/store_ops.py", "tools/test_store_ops.py", "tools/test-store-ops.sh"]
+    verify: ["probe:known-content", "just tools-tests store-ops"]
+    note: >-
+      Data operations (backfill / reindex / reread) scoped per store by the
+      ops:// scope form, one lane per (store, host) at a time under the lock
+      tools/store_ops.py keeps. Host bring-up and node upgrades are
+      deploy-machinery, not this seam.
+
+  # --- S13: desktop ------------------------------------------------------------------------------
+  - id: desktop
+    family: S13
+    grade: leaky
+    lanes: assigned-only
+    scope: ["desktop/**"]
+    verify: ["just dashboard-check"]
+    collisions: [release-versioning]
+
+  # --- S14: shared build & repo machinery -----------------------------------------------------------
+  - id: shared-build
+    family: S14
+    grade: single-owner
+    lanes: none
+    scope:
+      - "justfile"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - "rust-toolchain.toml"
+      - "deny.toml"
+      - "release.toml"
+      - "install.sh"
+      - "install.ps1"
+      - ".github/**"
+      - ".cargo/**"
+      - ".config/**"
+      - ".githooks/**"
+      - ".gitignore"
+      - ".gitattributes"
+      - "fixtures/**"
+      - "packaging/**"
+      - "bucket/**"
+      - "tools/**"
+      - ".agents/**"
+      - ".claude/**"
+      - ".codex/**"
+      - ".claude-plugin/**"
+      - ".greptile/**"
+      - ".mcp.json"
+    exclude:
+      - "tools/check_seams.py"
+      - "tools/test_check_seams.py"
+      - "tools/store_ops.py"
+      - "tools/test_store_ops.py"
+      - "tools/test-store-ops.sh"
+    note: Every lane's verify runs through these files; recipe additions a lane needs are prelude work.
+
+  # --- S15: agent-integration surface + published docs ------------------------------------------------
+  - id: agent-integration
+    family: S15
+    grade: leaky
+    lanes: assigned-only
+    scope: ["plugins/**", "raycast/**", "site/**"]
+  - id: repo-docs
+    family: S15
+    grade: leaky
+    lanes: assigned-only
+    scope:
+      - "docs/**"
+      - "assets/**"
+      - "specs/**"
+      - "README.md"
+      - "AGENTS.md"
+      - "PILLARS.md"
+      - "SECURITY.md"
+      - "CONTRIBUTING.md"
+      - "LICENSE"
+      - "speed-desk.png"
+      - "speed-phone.png"
+    verify: ["just docs-check"]
+    note: The design survey enumerated no docs surface; the published docs live with the other published surfaces (S15) until a map revision gives them their own family.
+
+  # --- S16: this manifest ------------------------------------------------------------------------------
+  - id: seam-manifest
+    family: S16
+    grade: single-owner
+    lanes: none
+    scope: ["seams.yaml", "tools/check_seams.py", "tools/test_check_seams.py"]
+    verify: ["just seams-check"]
+    note: The map governs the lanes; a lane never edits the file that governs it.
