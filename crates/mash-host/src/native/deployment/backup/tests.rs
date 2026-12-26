@@ -101,6 +101,55 @@ fn cold_backup_preserves_complete_service_and_excludes_live_lock_inodes() {
 }
 
 #[test]
+fn backup_preserves_a_release_carrying_its_connector_readers() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let (directory, service, _) = fixture();
+    let readers = directory.path().join("release/connectors/agent-readers");
+    std::fs::create_dir_all(&readers).unwrap();
+    let connector = readers.join("mash-agent-connector");
+    std::fs::write(&connector, b"old connector reader").unwrap();
+    std::fs::set_permissions(connector, std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::fs::write(readers.join("connectors.toml"), b"old manifest").unwrap();
+    let job = directory.path().join("backup");
+    let report = backup(
+        &service,
+        &job,
+        &service.parent().unwrap().join("bin/mash"),
+        &"a".repeat(40),
+        &"b".repeat(40),
+        &"c".repeat(32),
+    )
+    .unwrap();
+    assert!(matches!(report.phase, Phase::Ready));
+    assert_eq!(
+        std::fs::read(job.join("release/connectors/agent-readers/mash-agent-connector")).unwrap(),
+        b"old connector reader"
+    );
+    assert_eq!(
+        std::fs::read(job.join("release/connectors/agent-readers/connectors.toml")).unwrap(),
+        b"old manifest"
+    );
+}
+
+#[test]
+fn backup_rejects_a_release_with_a_stray_entry() {
+    let (directory, service, _) = fixture();
+    std::fs::write(directory.path().join("release/stray"), b"not the release").unwrap();
+    let job = directory.path().join("backup");
+    assert!(
+        backup(
+            &service,
+            &job,
+            &service.parent().unwrap().join("bin/mash"),
+            &"a".repeat(40),
+            &"b".repeat(40),
+            &"c".repeat(32),
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn running_or_pending_services_and_external_storage_are_not_backed_up() {
     let (directory, service, layout) = fixture();
     let job = directory.path().join("backup");

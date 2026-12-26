@@ -101,13 +101,30 @@ fn pair(directory: &Path) -> Result<(), AppError> {
     }
     let entries = std::fs::read_dir(directory)
         .map_err(AppError::io)?
-        .take(3)
         .collect::<Result<Vec<_>, _>>()
         .map_err(AppError::io)?;
-    if entries.len() != 2 {
+    // A release also carries the connector readers its executables run, in a
+    // connectors directory beside them. Anything else is not the release.
+    if entries.len() > 3
+        || entries.iter().any(|entry| {
+            let name = entry.file_name();
+            name != "mash" && name != "mash-server" && name != "connectors"
+        })
+    {
         return Err(AppError::configuration(
-            "previous release directory must contain only mash and mash-server",
+            "previous release directory must contain only mash, mash-server and connectors",
         ));
+    }
+    match std::fs::symlink_metadata(directory.join("connectors")) {
+        Ok(metadata) => {
+            if !metadata.is_dir() {
+                return Err(AppError::configuration(
+                    "previous release connectors must be a real directory",
+                ));
+            }
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(AppError::io(error)),
     }
     for name in ["mash", "mash-server"] {
         let metadata = std::fs::symlink_metadata(directory.join(name)).map_err(AppError::io)?;
