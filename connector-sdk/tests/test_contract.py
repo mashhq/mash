@@ -5,7 +5,7 @@ from pathlib import Path
 import jsonschema
 
 from mash import connector
-from mash.connector.connector import _batches
+from mash.connector.serve import _batches
 
 
 def test_legacy_fixtures_match_the_rust_generated_schema() -> None:

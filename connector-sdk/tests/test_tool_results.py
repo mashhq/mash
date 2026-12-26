@@ -3,7 +3,7 @@ import json
 import pytest
 
 from mash import connector
-from mash.connector.connector import _batches
+from mash.connector.serve import _batches
 
 
 def test_parallel_results_keep_source_order_timestamps_and_identity() -> None:
