@@ -2,7 +2,7 @@
 
 import unittest
 
-from check_seams import check_lanes, load_manifest, matches, validate
+from check_seams import check_lanes, just_recipes, load_manifest, matches, validate
 
 FILES = [
     "crates/mash-ingest/src/cursor.rs",
@@ -109,6 +109,17 @@ class ValidateTests(unittest.TestCase):
         broken = load_manifest(MANIFEST.replace('"fixtures/**"]', '"fixtures/none-**"]'))
         errors, _ = validate(broken, FILES, RECIPES)
         self.assertTrue(any("shared-fixtures" in e and "matches no tracked path" in e for e in errors))
+
+
+class RecipeParsingTests(unittest.TestCase):
+    def test_dependency_style_recipes_are_recognised(self):
+        recipes = just_recipes(
+            "plain:\n"
+            "with-params crate='x':\n"
+            "delegating: (_helper \"test(claude)\")\n"
+            "ASSIGNMENT := value\n"
+        )
+        self.assertEqual(recipes, {"plain", "with-params", "delegating"})
 
 
 class LaneTests(unittest.TestCase):

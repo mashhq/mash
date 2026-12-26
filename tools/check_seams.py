@@ -36,7 +36,7 @@ from pathlib import Path
 import yaml
 
 GRADES = ("lane-safe", "leaky", "single-owner", "unverifiable")
-RECIPE_LINE = re.compile(r"^([a-z][a-z0-9_-]*)(\s[^:]*)?:$")
+RECIPE_LINE = re.compile(r"^([a-z][a-z0-9_-]*)(\s[^:]*)?:(\s.*)?$")
 
 
 def is_virtual(pattern: str) -> bool:

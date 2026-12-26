@@ -154,6 +154,36 @@ test crate='mash-app' *nextest_args:
     if [[ "$1" == mash || "$1" == mash-integration ]]; then {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash-agent-connector && bash tools/stage-connector-readers.sh "{{ DEV_TARGET_DIR }}/debug"; fi
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
+# Run one ingest connector module's tests (the connector seams' scoped verify;
+# the shared native/fold tests stay with the crate-wide verify on the core seam)
+[group('test')]
+test-connector-claude-code: (_connector-tests "test(claude)")
+
+[group('test')]
+test-connector-codex: (_connector-tests "test(codex) and not test(codex_store)")
+
+[group('test')]
+test-connector-codex-store: (_connector-tests "test(codex_store)")
+
+[group('test')]
+test-connector-copilot: (_connector-tests "test(copilot)")
+
+[group('test')]
+test-connector-cursor-grok: (_connector-tests "test(cursor)")
+
+[group('test')]
+test-connector-antigravity: (_connector-tests "test(antigravity)")
+
+[group('test')]
+test-connector-opencode: (_connector-tests "test(opencode)")
+
+[group('test')]
+test-connector-legacy-inbox: (_connector-tests "test(inbox)")
+
+[private]
+_connector-tests filter:
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p mash-ingest -E '{{ filter }}'
+
 # Exercise fleet checks and explicit refresh against a disposable service
 [group('test')]
 [positional-arguments]
@@ -382,6 +412,36 @@ connector-sdk-check:
     uv run --project connector-sdk ruff format --check connector-sdk
     uv run --project connector-sdk ty check connector-sdk --exclude connector-sdk/examples/hermes_engineer
     {{ DEV_RUN }} uv run --project connector-sdk python -m pytest connector-sdk/tests
+
+# Run one connector family's Tier A parity suite (the Rust baseline reader
+# against the Python connector over the staged stores)
+[group('test')]
+parity-claude: (_parity "claude")
+
+[group('test')]
+parity-codex-rollouts: (_parity "codex-rollouts")
+
+[group('test')]
+parity-codex-store: (_parity "codex-store")
+
+[group('test')]
+parity-copilot-cli: (_parity "copilot-cli")
+
+[group('test')]
+parity-copilot-chat: (_parity "copilot-chat")
+
+[group('test')]
+parity-opencode: (_parity "opencode")
+
+[group('test')]
+parity-antigravity: (_parity "antigravity")
+
+[group('test')]
+parity-grok: (_parity "grok")
+
+[private]
+_parity connector:
+    cd connector-sdk && uv run python -m parity.run --connector {{ connector }}
 
 # Check the separately installed Hermes Engineer example and its live-WAL reader.
 [group('test')]

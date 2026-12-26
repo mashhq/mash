@@ -71,7 +71,7 @@ seams:
       - "crates/mash-ingest/src/parsers/claude.rs"
       - "crates/mash-ingest/src/parsers/claude/**"
     fixtures: ["fixtures/claude-*"]
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-claude-code", "just parity-claude"]
     collisions: [ingest-shared-core, shared-fixtures]
   - id: connector-codex
     family: S1a
@@ -79,7 +79,7 @@ seams:
     lanes: assigned-only
     scope: ["crates/mash-ingest/src/parsers/codex.rs"]
     fixtures: ["fixtures/codex-*"]
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-codex", "just parity-codex-rollouts"]
     collisions: [ingest-shared-core, shared-fixtures]
     note: The rollout reader is this file over the shared Fold pass (ingest core).
   - id: connector-codex-store
@@ -89,7 +89,7 @@ seams:
     scope:
       - "crates/mash-ingest/src/codex_store.rs"
       - "crates/mash-ingest/src/codex_store/**"
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-codex-store", "just parity-codex-store"]
     collisions: [ingest-shared-core]
   - id: connector-copilot
     family: S1a
@@ -98,7 +98,7 @@ seams:
     scope:
       - "crates/mash-ingest/src/copilot.rs"
       - "crates/mash-ingest/src/copilot/**"
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-copilot", "just parity-copilot-cli", "just parity-copilot-chat"]
     collisions: [ingest-shared-core]
   - id: connector-cursor-grok
     family: S1a
@@ -108,7 +108,7 @@ seams:
       - "crates/mash-ingest/src/cursor.rs"
       - "crates/mash-ingest/src/cursor/**"
     fixtures: ["fixtures/cursor-*"]
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-cursor-grok", "just parity-grok"]
     collisions: [ingest-shared-core, shared-fixtures]
     note: >-
       Keyed by module, not provider name: this one module serves the Cursor
@@ -122,7 +122,7 @@ seams:
       - "crates/mash-ingest/src/antigravity.rs"
       - "crates/mash-ingest/src/antigravity/**"
     fixtures: ["fixtures/antigravity-*"]
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-antigravity", "just parity-antigravity"]
     collisions: [ingest-shared-core, shared-fixtures]
   - id: connector-opencode
     family: S1a
@@ -131,7 +131,7 @@ seams:
     scope:
       - "crates/mash-ingest/src/opencode.rs"
       - "crates/mash-ingest/src/opencode/**"
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-opencode", "just parity-opencode"]
     collisions: [ingest-shared-core]
   - id: connector-legacy-inbox
     family: S1a
@@ -140,7 +140,7 @@ seams:
     scope:
       - "crates/mash-ingest/src/inbox.rs"
       - "crates/mash-ingest/src/inbox/**"
-    verify: ["just test mash-ingest"]
+    verify: ["just test-connector-legacy-inbox"]
     collisions: [ingest-shared-core]
 
   # --- S1b: connector addition (a work shape, not a surface) ---------------
