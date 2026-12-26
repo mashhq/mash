@@ -20,9 +20,11 @@ use mash_model::service_protocol::{
     service_refusal,
 };
 mod custom;
+mod grok;
 mod names;
-pub(crate) use custom::{
-    fit_builder_catalog, fit_search, native_providers, reads_custom, require_custom,
+pub(crate) use custom::require_custom;
+pub(crate) use grok::{
+    fit_builder_catalog, fit_freshness, fit_search, readable_providers, require_grok,
 };
 pub(crate) use names::Named;
 

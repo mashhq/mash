@@ -32,8 +32,16 @@ pub(super) async fn list_chats(
             .provider
             .contains(&mash_model::provider::Provider::Custom),
     )?;
-    if !super::window::reads_custom(client.as_deref()) && input.provider.is_empty() {
-        input.provider = super::window::native_providers();
+    super::window::require_grok(
+        client.as_deref(),
+        input
+            .provider
+            .contains(&mash_model::provider::Provider::Grok),
+    )?;
+    if input.provider.is_empty()
+        && let Some(readable) = super::window::readable_providers(client.as_deref())
+    {
+        input.provider = readable;
     }
     input.validate()?;
     let read = Read::of(Operation::ListChats, &input, &["title_contains"], &[]);
@@ -71,8 +79,8 @@ pub(super) async fn catalog(
     headers: HeaderMap,
 ) -> Result<Json<Vec<crate::chat_catalog::Chat>>, ApiError> {
     let mut input = crate::chat_catalog::Request::default();
-    if !super::window::reads_custom(client.as_deref()) {
-        input.provider = super::window::native_providers();
+    if let Some(readable) = super::window::readable_providers(client.as_deref()) {
+        input.provider = readable;
     }
     let mut chats = app.store.catalog(&id, &input).await?;
     chats.sort_by(|a, b| {

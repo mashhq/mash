@@ -14,20 +14,6 @@ pub(crate) fn native_providers() -> Vec<Provider> {
         .collect()
 }
 
-/// Apply before retrieval and paging, so old clients still get full native pages.
-pub(crate) fn fit_search(
-    client: Option<&Client>,
-    input: &mut mash_protocol::shared::protocol::Search,
-) {
-    if !reads_custom(client) {
-        let native = mash_storage::search_filter::Filter::Provider(native_providers());
-        input.filter = Some(match input.filter.take() {
-            Some(filter) => mash_storage::search_filter::Filter::All(vec![native, filter]),
-            None => native,
-        });
-    }
-}
-
 /// A custom provider value in a complete analytical dataset cannot be represented
 /// to an older client. Refuse clearly instead of sending an unknown enum or
 /// claiming that a filtered dataset is a complete one.

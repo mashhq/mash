@@ -45,6 +45,12 @@ const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
     // Coverage of derived fields in a result, from protocol 5
     // (`window::fit_result`).
     "POST /v1/analytics/builder/query 200.result.provenance.coverage: added where older clients refuse unknown fields",
+    // Protocol 8's grok provider is excluded from examples for older clients
+    // by window::fit_builder_catalog and from a machine's reread counts by
+    // window::fit_freshness. The same protocol branch filters search/catalogue
+    // reads before paging and refuses analytical datasets containing it.
+    "GET /v1/analytics/builder/catalog 200.examples[items].request.selection<anyOf 0>.agents[items]: values changed from {\"\\\"antigravity\\\"\", \"\\\"claude-code\\\"\", \"\\\"codex\\\"\", \"\\\"copilot\\\"\", \"\\\"cursor\\\"\", \"\\\"custom\\\"\", \"\\\"opencode\\\"\"} to {\"\\\"antigravity\\\"\", \"\\\"claude-code\\\"\", \"\\\"codex\\\"\", \"\\\"copilot\\\"\", \"\\\"cursor\\\"\", \"\\\"custom\\\"\", \"\\\"grok\\\"\", \"\\\"opencode\\\"\"}",
+    "GET /v1/freshness 200.nodes[items].reread<anyOf 0>.agents.grok: added where older clients refuse unknown fields",
 ];
 
 /// Problems the service avoids by answering older clients with earlier

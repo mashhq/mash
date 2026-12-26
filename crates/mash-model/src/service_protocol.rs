@@ -23,7 +23,9 @@ use serde::{Deserialize, Serialize};
 /// only the legacy shape or an upgrade error for an all-history report.
 /// 7: reusable question wording uses the `saved_questions` runtime operation;
 /// retired planning operations return upgrade guidance without changing files.
-pub const PROTOCOL: u32 = 7;
+/// 8: Grok Build history under the `grok` provider; older clients receive
+/// history from the agents they know.
+pub const PROTOCOL: u32 = 8;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without
