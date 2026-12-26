@@ -100,8 +100,13 @@ def _entries(message: _NativeMessage) -> list[_Entry]:
                 prose_canonical.append(part.text)
                 prose_projection.append(part.text)
             elif part.kind == "file":
-                # `Option::unwrap_or`: a missing name is `attachment`, an
-                # explicit empty name stays empty. `or` conflates the two.
+                # A missing filename is the label "attachment"; an explicit
+                # empty name stays empty, so the line is "File: \n" (7 bytes).
+                # On an empty Rust String the first u8 allocation is 8 and the
+                # newline still fits, so that line's capacity is 8. The
+                # attachment line is 17 bytes and grows to 32. No source in
+                # this tree states the label or that charge. `or` would turn
+                # "" into the fallback and charge 32.
                 name = "attachment" if part.filename is None else part.filename
                 context(f"File: {name}")
             elif part.kind == "image":

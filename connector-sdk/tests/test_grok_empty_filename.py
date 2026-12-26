@@ -1,10 +1,12 @@
 """An explicit empty Grok filename stays empty.
 
-`cursor/text.rs` uses `filename.as_deref().unwrap_or("attachment")`, so a
-missing name renders `File: attachment\\n` and an explicit `""` renders
-`File: \\n`. The Rust reader then charges `String::capacity()` of that
-line: 8 bytes for the empty name, 32 for the `attachment` fallback.
-`part.filename or "attachment"` used to conflate the two and charge 32.
+A missing filename is the label `attachment`, so the line is
+`File: attachment\\n` (17 bytes). An explicit empty name stays empty, so
+the line is `File: \\n` (7 bytes). The charge is that line's capacity on
+an empty Rust `String`: the first `u8` allocation is 8 and then the buffer
+doubles, so the empty-name line stays at 8 and the attachment line grows
+to 32. `part.filename or "attachment"` would turn `""` into the fallback
+and charge 32. No Rust source in this tree states the label or the charge.
 """
 
 import json
@@ -14,10 +16,11 @@ from mash.connectors.grok_recorded import _entries
 
 
 def _rust_line_capacity(canonical: str) -> int:
-    """`String::capacity` after `push_str(line); push('\\n')` onto an empty String.
+    """Capacity of one file line built on an empty Rust `String`.
 
-    Alloc's amortized growth for `u8` starts at 8 and then doubles. That is
-    the charge `text.canonical.capacity()` records for a lone file part.
+    `push_str` of the line without its trailing newline, then `push('\\n')`.
+    Alloc grows from 0 to at least 8, then doubles: 8 for `File: \\n`, 32
+    for `File: attachment\\n`. No field in this tree records that charge.
     """
 
     def grow(cap: int, needed: int) -> int:
