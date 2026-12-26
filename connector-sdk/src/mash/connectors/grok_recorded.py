@@ -100,7 +100,10 @@ def _entries(message: _NativeMessage) -> list[_Entry]:
                 prose_canonical.append(part.text)
                 prose_projection.append(part.text)
             elif part.kind == "file":
-                context(f"File: {part.filename or 'attachment'}")
+                # `Option::unwrap_or`: a missing name is `attachment`, an
+                # explicit empty name stays empty. `or` conflates the two.
+                name = "attachment" if part.filename is None else part.filename
+                context(f"File: {name}")
             elif part.kind == "image":
                 context("Image attachment")
             elif part.kind == "unknown":
