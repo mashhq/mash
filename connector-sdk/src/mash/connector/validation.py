@@ -4,8 +4,11 @@ from typing import Annotated
 
 from pydantic import AfterValidator, ConfigDict, Field, TypeAdapter, ValidationError
 
-MAX_MESSAGES = 100_000
-MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+# The serve-side message ceiling is a contract constant, aligned exactly
+# with the host's MAX_SOURCE_MESSAGES (crates/mash-ingest/src/ingestion.rs):
+# the host enforces its own limit, and a lower SDK-side cap silently
+# truncated large threads after the Python cutover (defect F2-C).
+MAX_MESSAGES = 2_000_000
 STRICT = ConfigDict(
     strict=True, revalidate_instances="always", hide_input_in_errors=True
 )
@@ -67,8 +70,13 @@ def _label(value: str) -> str:
 
 
 def _text(value: str) -> str:
-    if len(_utf8(value)) > MAX_MESSAGE_BYTES:
-        raise ValueError("message text exceeds 4 MiB")
+    # No per-message byte cap: the Rust readers (the parity reference) have
+    # none, and the host already bounds a whole source in aggregate
+    # (MAX_SOURCE_BYTES), so a message cannot outgrow its source's bound.
+    # A per-message cap here only diverged from the host and aborted reads
+    # of real stores (defect F2-B). If a cap is ever justified, it belongs
+    # at the host level as a single source of truth, never per-reader.
+    _utf8(value)
     return value
 
 
