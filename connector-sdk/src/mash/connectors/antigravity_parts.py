@@ -76,8 +76,12 @@ class _Metadata:
         self.subagent = _message(fields, 8) is not None
 
 
-def _observed_name(value: str) -> str | None:
-    """ModelAttribution::observed: `<synthetic>` is not an observed model."""
+def _observed_name(value: str | None) -> str | None:
+    """ModelAttribution::observed: `<synthetic>` is not an observed model.
+
+    Protobuf strings are absent as `None` or `""`. Both, and the
+    `<synthetic>` stand-in, fall through.
+    """
 
     if not value or value == "<synthetic>":
         return None
