@@ -48,6 +48,8 @@ pub mod start;
 pub mod subagent;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;
+#[cfg(test)]
+mod parity_staging;
 pub mod tool_activity;
 pub mod turns;
 
