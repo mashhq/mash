@@ -29,16 +29,34 @@ pub(super) async fn holds(
         .fetch_one(connection).await.map_err(database)
 }
 
+/// How a commit's staged messages differ from the source's stored ones,
+/// by stable ordinal and chain fingerprint: the first position where the
+/// chains part, how many stored rows that removes, and how many rows are
+/// written in their place. Nothing before `first_change` is touched.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct Diff {
+    pub(super) first_change: Option<i64>,
+    pub(super) removed: u64,
+    pub(super) written: u64,
+}
+
+impl Diff {
+    /// The staged messages are exactly the stored ones.
+    pub(super) fn unchanged(self) -> bool {
+        self.first_change.is_none()
+    }
+}
+
 /// Replace the source's messages from position `base` on with the attempt's
 /// staged messages, keeping every stored row the new chain still matches.
-/// Returns the rows written, for tests and measurement.
+/// Returns the difference, for the caller's scoping and for measurement.
 pub(super) async fn messages(
     connection: &mut PgConnection,
     identity: &Identity,
     attempt: &str,
     source: &Source,
     base: Option<&Base>,
-) -> Result<u64, AppError> {
+) -> Result<Diff, AppError> {
     let staged: Vec<(i64, Option<String>)> = sqlx::query_as("SELECT ordinal,digest FROM mash.ingestion_messages WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3 ORDER BY ordinal")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
         .fetch_all(&mut *connection).await.map_err(database)?;
@@ -79,7 +97,15 @@ pub(super) async fn messages(
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
         .bind(offset).bind(ordinals).bind(&chains[kept..])
         .execute(&mut *connection).await.map_err(database)?;
-    Ok(written.rows_affected())
+    // Stored rows from `first` on were deleted above; rows past the staged
+    // end are a truncation, rows before it were replaced by the insert.
+    let removed =
+        u64::try_from(stored.len()).unwrap_or(u64::MAX) - u64::try_from(kept).unwrap_or(u64::MAX);
+    Ok(Diff {
+        first_change: (removed > 0 || written.rows_affected() > 0).then_some(first),
+        removed,
+        written: written.rows_affected(),
+    })
 }
 
 /// The source's lineage becomes the attempt's. A whole one replaces what is
@@ -93,17 +119,18 @@ pub(super) async fn lineage(
     attempt: &str,
     source: &Source,
     expected: Option<&str>,
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
+    let mut changed = false;
     if expected.is_none() {
-        sqlx::query("DELETE FROM mash.source_lineage l WHERE l.group_id=$1 AND l.node_id=$2 AND l.provider=$4 AND l.source_key=$5 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_lineage i WHERE i.group_id=l.group_id AND i.node_id=l.node_id AND i.attempt_id=$3 AND i.message_id=l.message_id AND i.parent_id IS NOT DISTINCT FROM l.parent_id)")
+        changed = sqlx::query("DELETE FROM mash.source_lineage l WHERE l.group_id=$1 AND l.node_id=$2 AND l.provider=$4 AND l.source_key=$5 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_lineage i WHERE i.group_id=l.group_id AND i.node_id=l.node_id AND i.attempt_id=$3 AND i.message_id=l.message_id AND i.parent_id IS NOT DISTINCT FROM l.parent_id)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
-            .execute(&mut *connection).await.map_err(database)?;
+            .execute(&mut *connection).await.map_err(database)?.rows_affected() > 0;
     }
-    sqlx::query("INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT i.group_id,i.node_id,$4,$5,i.message_id,i.parent_id FROM mash.ingestion_lineage i WHERE i.group_id=$1 AND i.node_id=$2 AND i.attempt_id=$3 AND NOT EXISTS(SELECT 1 FROM mash.source_lineage l WHERE l.group_id=i.group_id AND l.node_id=i.node_id AND l.provider=$4 AND l.source_key=$5 AND l.message_id=i.message_id AND l.parent_id IS NOT DISTINCT FROM i.parent_id) ON CONFLICT(group_id,node_id,provider,source_key,message_id) DO UPDATE SET parent_id=EXCLUDED.parent_id")
+    changed |= sqlx::query("INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT i.group_id,i.node_id,$4,$5,i.message_id,i.parent_id FROM mash.ingestion_lineage i WHERE i.group_id=$1 AND i.node_id=$2 AND i.attempt_id=$3 AND NOT EXISTS(SELECT 1 FROM mash.source_lineage l WHERE l.group_id=i.group_id AND l.node_id=i.node_id AND l.provider=$4 AND l.source_key=$5 AND l.message_id=i.message_id AND l.parent_id IS NOT DISTINCT FROM i.parent_id) ON CONFLICT(group_id,node_id,provider,source_key,message_id) DO UPDATE SET parent_id=EXCLUDED.parent_id")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
-        .execute(&mut *connection).await.map_err(database)?;
+        .execute(&mut *connection).await.map_err(database)?.rows_affected() > 0;
     let Some(expected) = expected else {
-        return Ok(());
+        return Ok(changed);
     };
     let stored: Vec<(String, Option<String>)> = sqlx::query_as("SELECT message_id,parent_id FROM mash.source_lineage WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
         .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
@@ -112,5 +139,5 @@ pub(super) async fn lineage(
     if mash_ingest::ingestion::chain::lineage(&stored) != expected {
         return Err(AppError::usage(super::STALE_BASE));
     }
-    Ok(())
+    Ok(changed)
 }
