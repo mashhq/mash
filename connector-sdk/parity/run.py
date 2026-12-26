@@ -3,6 +3,9 @@
     python -m parity.run --connector copilot-cli [--tier A]
         [--stage-dir DIR] [--out report.json] [--skip-stage]
 
+By default, read the checked-in stage or the directory named by
+``MASH_PARITY_STAGE``.
+
 For every staged store of the connector it runs both readers through the
 tolerant driver (L1: the store's own root; L2: all of the connector's
 roots in one scan, plus a second full run whose record must equal the
@@ -24,7 +27,7 @@ from mash.connectors.registry import load as load_connectors
 
 from .driver import run_reader
 from .record import build_record
-from .stage import stage_all
+from .stage import DEFAULT_STAGE_DIR, parity_stage_dir, stage_all
 from .verdict import judge
 
 
@@ -95,18 +98,26 @@ def main() -> int:
     specs = load_connectors()
     parser.add_argument("--connector", required=True, choices=sorted(specs))
     parser.add_argument("--tier", default="A", choices=["A"])
-    parser.add_argument("--stage-dir", type=Path, default=Path("/tmp/parity-stage"))
+    parser.add_argument(
+        "--stage-dir",
+        type=Path,
+        help="restage a separate directory unless --skip-stage is supplied",
+    )
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--skip-stage", action="store_true")
     args = parser.parse_args()
 
     worktree = _worktree()
+    stage_dir = args.stage_dir if args.stage_dir is not None else parity_stage_dir()
     started = time.monotonic()
-    entries = (
-        json.loads((args.stage_dir / "manifest.json").read_text())
-        if args.skip_stage
-        else stage_all(worktree, args.stage_dir)
-    )
+    if (
+        args.skip_stage
+        or args.stage_dir is None
+        or stage_dir.resolve() == DEFAULT_STAGE_DIR
+    ):
+        entries = json.loads((stage_dir / "manifest.json").read_text())
+    else:
+        entries = stage_all(worktree, stage_dir)
     stage_seconds = time.monotonic() - started
     selected = [entry for entry in entries if entry["connector"] == args.connector]
     if not selected:
@@ -116,7 +127,7 @@ def main() -> int:
         )
         return 2
     stores = [
-        _run_store(worktree, args.stage_dir, specs[args.connector], entry)
+        _run_store(worktree, stage_dir, specs[args.connector], entry)
         for entry in selected
     ]
     verdicts = [store["verdict"]["verdict"] for store in stores]

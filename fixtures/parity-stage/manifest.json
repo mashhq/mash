@@ -1,0 +1,122 @@
+[
+  {
+    "connector": "antigravity",
+    "name": "defect-tg006",
+    "root": "antigravity-cli17",
+    "rust_provider": "antigravity",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "antigravity",
+    "name": "fixture",
+    "root": "antigravity",
+    "rust_provider": "antigravity",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "antigravity",
+    "name": "fork",
+    "root": "antigravity-fork",
+    "rust_provider": "antigravity",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "claude",
+    "name": "fixture",
+    "root": "claude/projects",
+    "rust_provider": "claude-code",
+    "staged_by": "harness"
+  },
+  {
+    "connector": "codex-rollouts",
+    "name": "lifecycle",
+    "root": "codex-rollout-lifecycle/sessions",
+    "rust_provider": "codex",
+    "staged_by": "harness"
+  },
+  {
+    "connector": "codex-rollouts",
+    "name": "migration",
+    "root": "codex-rollout-migration/sessions",
+    "rust_provider": "codex",
+    "staged_by": "harness"
+  },
+  {
+    "connector": "codex-rollouts",
+    "name": "tools",
+    "root": "codex-rollout-tools/sessions",
+    "rust_provider": "codex",
+    "staged_by": "harness"
+  },
+  {
+    "connector": "codex-store",
+    "name": "fixture",
+    "root": "codex-store",
+    "rust_provider": "codex",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "copilot-chat",
+    "name": "json",
+    "root": "copilot-chat-json/workspaceStorage",
+    "rust_provider": "copilot",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "copilot-chat",
+    "name": "jsonl",
+    "root": "copilot-chat-jsonl/workspaceStorage",
+    "rust_provider": "copilot",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "copilot-cli",
+    "name": "fixture",
+    "root": "copilot-cli/session-state",
+    "rust_provider": "copilot",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "copilot-cli",
+    "name": "malformed",
+    "root": "copilot-cli-malformed/session-state",
+    "rust_provider": "copilot",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "grok",
+    "name": "cursor-agent",
+    "root": "grok-agent",
+    "rust_provider": "cursor",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "grok",
+    "name": "cursor-ide",
+    "root": "grok-ide",
+    "rust_provider": "cursor",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "grok-build",
+    "name": "fixture",
+    "root": "grok-build",
+    "rust_provider": "grok",
+    "staged_by": "rust-test",
+    "rust_bin": "/home/james/scratch/mash-worktrees/tg008-grok/target/debug/mash-agent-connector"
+  },
+  {
+    "connector": "opencode",
+    "name": "defect-tg007",
+    "root": "opencode-defect",
+    "rust_provider": "opencode",
+    "staged_by": "rust-test"
+  },
+  {
+    "connector": "opencode",
+    "name": "fixture",
+    "root": "opencode",
+    "rust_provider": "opencode",
+    "staged_by": "rust-test"
+  }
+]
