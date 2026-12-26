@@ -24,7 +24,7 @@ from mash.connectors.registry import load as load_connectors
 
 from .driver import run_reader
 from .record import build_record
-from .stage import stage_all
+from .stage import DEFAULT_STAGE_DIR, parity_stage_dir, stage_all, stage_for_reading
 from .verdict import judge
 
 
@@ -95,18 +95,22 @@ def main() -> int:
     specs = load_connectors()
     parser.add_argument("--connector", required=True, choices=sorted(specs))
     parser.add_argument("--tier", default="A", choices=["A"])
-    parser.add_argument("--stage-dir", type=Path, default=Path("/tmp/parity-stage"))
+    parser.add_argument("--stage-dir", type=Path)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--skip-stage", action="store_true")
     args = parser.parse_args()
 
     worktree = _worktree()
+    stage_dir = args.stage_dir or parity_stage_dir()
     started = time.monotonic()
-    entries = (
-        json.loads((args.stage_dir / "manifest.json").read_text())
-        if args.skip_stage
-        else stage_all(worktree, args.stage_dir)
-    )
+    if (
+        args.stage_dir is None
+        or args.skip_stage
+        or stage_dir.resolve() == DEFAULT_STAGE_DIR
+    ):
+        entries = json.loads((stage_dir / "manifest.json").read_text())
+    else:
+        entries = stage_all(worktree, stage_dir)
     stage_seconds = time.monotonic() - started
     selected = [entry for entry in entries if entry["connector"] == args.connector]
     if not selected:
@@ -115,10 +119,11 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
-    stores = [
-        _run_store(worktree, args.stage_dir, specs[args.connector], entry)
-        for entry in selected
-    ]
+    with stage_for_reading(stage_dir) as reader_stage:
+        stores = [
+            _run_store(worktree, reader_stage, specs[args.connector], entry)
+            for entry in selected
+        ]
     verdicts = [store["verdict"]["verdict"] for store in stores]
     overall = (
         "FAIL"

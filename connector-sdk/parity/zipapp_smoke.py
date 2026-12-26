@@ -15,10 +15,10 @@ from pathlib import Path
 
 from parity.driver import run_reader
 from parity.record import build_record
+from parity.stage import parity_stage_dir, stage_for_reading
 from parity.verdict import judge
 
 WORKTREE = Path(__file__).resolve().parents[2]
-STAGE_DIR = Path("/tmp/parity-stage")
 ZIPAPP = "/tmp/mash-agent-connector-py"
 RUST = str(WORKTREE / "target/debug/mash-agent-connector")
 
@@ -36,25 +36,30 @@ PACKAGED_NAME = {
 }
 
 
-def main() -> int:
-    manifest = json.loads((STAGE_DIR / "manifest.json").read_text())
+def _smoke(stage_dir: Path) -> int:
+    manifest = json.loads((stage_dir / "manifest.json").read_text())
     failures = 0
     for entry in manifest:
         name = entry["connector"]
         if name not in PACKAGED_NAME:
             continue
-        root = STAGE_DIR / entry["root"]
+        root = stage_dir / entry["root"]
         rust = run_reader([RUST, entry["rust_provider"]], [root])
         packed = run_reader([ZIPAPP, PACKAGED_NAME[name]], [root])
         verdict = judge(
-            build_record(name, entry["name"], rust, str(STAGE_DIR)),
-            build_record(name, entry["name"], packed, str(STAGE_DIR)),
+            build_record(name, entry["name"], rust, str(stage_dir)),
+            build_record(name, entry["name"], packed, str(stage_dir)),
         ).as_dict()
         print(f"{name} via '{PACKAGED_NAME[name]}': {verdict['verdict']}")
         if verdict["verdict"] != "PASS":
             failures += 1
             print(json.dumps(verdict["diffs"][:3], indent=2))
     return 1 if failures else 0
+
+
+def main() -> int:
+    with stage_for_reading(parity_stage_dir()) as stage_dir:
+        return _smoke(stage_dir)
 
 
 if __name__ == "__main__":

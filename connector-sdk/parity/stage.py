@@ -1,5 +1,4 @@
-"""Tier A staging: DB-shaped stores from the Rust builders, file fixtures
-copied into session-shaped roots, one merged manifest.
+"""Locate the frozen Tier A stage or rebuild a separate working stage.
 
 The DB-shaped stores were built by a `#[cfg(test)]` staging test inside
 `crates/mash-ingest` (``parity_staging.rs``) so both readers parsed stores
@@ -15,9 +14,15 @@ staging only places them under roots shaped like the real ones.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+
+DEFAULT_STAGE_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "parity-stage"
 
 FILE_FIXTURES: tuple[dict, ...] = (
     {
@@ -71,12 +76,26 @@ FILE_FIXTURES: tuple[dict, ...] = (
 )
 
 
+def parity_stage_dir() -> Path:
+    """Return the checked-in stage path or the caller's environment override."""
+    return Path(os.environ.get("MASH_PARITY_STAGE", str(DEFAULT_STAGE_DIR)))
+
+
+@contextmanager
+def stage_for_reading(stage_dir: Path) -> Iterator[Path]:
+    """Keep SQLite sidecar writes out of the checked-in stage."""
+    if stage_dir.resolve() != DEFAULT_STAGE_DIR:
+        yield stage_dir
+        return
+
+    with tempfile.TemporaryDirectory(prefix="parity-reader-") as temporary:
+        copied = Path(temporary) / "stage"
+        shutil.copytree(stage_dir, copied)
+        yield copied
+
+
 def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
     """(Re)build the whole Tier A stage and return the merged manifest."""
-
-    import os
-    import tempfile
-
     # The Rust staging test was retired with the Rust readers. Preserve any
     # previously staged DB stores before the wipe so the frozen baseline
     # survives restaging of the file fixtures.
