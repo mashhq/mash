@@ -38,6 +38,12 @@ name = "front"
 path = "tests/front/main.rs"
 harness = false
 
+# The executable also runs the real front and back end with isolated opt-ins.
+[[test]]
+name = "tool_contracts"
+path = "tests/tool_contracts/main.rs"
+harness = false
+
 [lints.rust]
 unsafe_code = "forbid"
 warnings = "deny"
