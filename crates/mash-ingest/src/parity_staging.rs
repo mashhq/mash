@@ -6,7 +6,7 @@
 //! fixtures (Claude / Codex rollout JSONL, Copilot `events.jsonl` copies) are
 //! staged by the harness itself (`connector-sdk/parity/stage.py`); this test
 //! covers everything that needs a builder: Copilot CLI, Copilot Chat, Cursor
-//! Agent + IDE (the GROK family's Cursor-era layouts), OpenCode, the Codex
+//! Agent + IDE (the GROK family's Cursor-era layouts), `OpenCode`, the Codex
 //! paginated store, and Antigravity — including the two mandatory defect
 //! fixtures (TG-006 source=17, TG-007 empty-session routing). The GROK Build
 //! `session.sqlite` layout (TG-008) is staged here too; its Rust baseline is
@@ -51,8 +51,10 @@ fn settle_sqlite(path: &Path) {
 
 fn settle_tree(root: &Path) {
     for entry in walkdir_files(root) {
-        let name = entry.file_name().unwrap().to_string_lossy().into_owned();
-        if name.ends_with(".db") || name.ends_with(".sqlite") || name.ends_with(".vscdb") {
+        let store = entry
+            .extension()
+            .is_some_and(|e| e == "db" || e == "sqlite" || e == "vscdb");
+        if store {
             settle_sqlite(&entry);
         }
     }
@@ -363,9 +365,9 @@ fn stage_grok_build(stage: &Path, entries: &mut Vec<Value>) {
 fn stage_codex_store(stage: &Path, entries: &mut Vec<Value>) {
     let root = stage.join("codex-store");
     std::fs::create_dir_all(&root).unwrap();
-    let (path, history, state) = codex_store::fixture(&root);
-    drop(history);
-    drop(state);
+    let (path, history_db, state_db) = codex_store::fixture(&root);
+    drop(history_db);
+    drop(state_db);
     let _ = path;
     entries.push(entry("codex-store", "fixture", "codex-store", "codex"));
 }
