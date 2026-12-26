@@ -1,4 +1,4 @@
-# seams.yaml — Ragabond seam & ownership manifest.
+# seams.yaml — Mash seam & ownership manifest.
 #
 # The map the swarm dispatcher reads (design input #4, §3.4). Every tracked
 # path in the repo is owned by exactly one seam; tools/check_seams.py is the

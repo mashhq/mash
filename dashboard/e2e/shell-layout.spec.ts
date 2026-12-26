@@ -31,7 +31,7 @@ for (const [route, context, active] of [
     await expect(railFrame.locator(".rail-slot")).toHaveCount(12);
     await expect(railFrame.locator(".rail-slot").filter({ hasText: /\S/ })).toHaveCount(0);
     await expect(railFrame.locator('.rail-slot[aria-current="page"]')).toHaveAccessibleName(active);
-    await expect(railFrame.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+    await expect(railFrame.getByRole("link", { name: "Mash home" })).toBeVisible();
     await expect(railFrame.getByRole("img", { name: "Machine watcher" })).toBeVisible();
     await expect(page.locator(context).first()).toHaveCSS("width", "300px");
     await expect(page.locator("#top")).toHaveCount(0);
@@ -42,7 +42,7 @@ test("on a phone the rail mark and search remain available", async ({ page }) =>
   await page.setViewportSize({ width: 390, height: 844 });
   await mockShell(page);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mash home" })).toBeVisible();
   await rail(page).getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.locator("#q")).toBeFocused();
   expect(await fitsViewport(page)).toBe(true);
@@ -75,21 +75,21 @@ for (const [width, height] of [
   });
 }
 
-test("the shell keeps its rail and context sizes with the Bondito band open", async ({ page }) => {
+test("the shell keeps its rail and context sizes with the Mashy band open", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("http://127.0.0.1:8000/#/");
   const railFrame = page.locator("#rail");
   await expect(railFrame).toBeVisible({ timeout: 15_000 });
-  await railFrame.getByRole("button", { name: "Bondito", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Bondito" })).toBeVisible();
+  await railFrame.getByRole("button", { name: "Mashy", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Mashy" })).toBeVisible();
   await expect(railFrame).toHaveCSS("width", "56px");
   await expect(railFrame.locator(".rail-slot").filter({ hasText: /\S/ })).toHaveCount(0);
   await expect(page.locator(".home-context")).toHaveCSS("width", "300px");
   await expect(page.locator("#top, #mashy-fab")).toHaveCount(0);
 });
 
-test("Bondito leaves the Memory preview alongside the rail", async ({ page }) => {
+test("Mashy leaves the Memory preview alongside the rail", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockShell(page);
@@ -99,8 +99,8 @@ test("Bondito leaves the Memory preview alongside the rail", async ({ page }) =>
   await page.goto("/#/records");
   const pane = page.locator(".mem-p");
   await expect(pane).toBeVisible();
-  await rail(page).getByRole("button", { name: "Bondito", exact: true }).click();
-  const band = page.getByRole("region", { name: "Bondito" });
+  await rail(page).getByRole("button", { name: "Mashy", exact: true }).click();
+  const band = page.getByRole("region", { name: "Mashy" });
   expect(overlaps(await box(pane), await box(band))).toBe(false);
 });
 

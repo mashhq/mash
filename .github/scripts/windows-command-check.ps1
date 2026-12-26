@@ -18,7 +18,7 @@
 param(
     [Parameter(Mandatory)] [ValidateSet('install', 'sandbox', 'probe', 'uninstall', 'gone')] [string] $Step,
     [string] $Installer,
-    [string] $Product = 'Ragabond',
+    [string] $Product = 'Mash',
     [string] $Node = 'node',
     [switch] $FreshPath
 )

@@ -47,7 +47,7 @@ describe("the demo answers in the dashboard response shapes", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       error: {
-        message: "Builder catalog discovery is available in an installed Ragabond instance.",
+        message: "Builder catalog discovery is available in an installed Mash instance.",
       },
     });
   });
@@ -188,7 +188,7 @@ describe("the demo answers in the dashboard response shapes", () => {
     expect(parseSearch(body("/api/search", "?q=zebra"), localMachine).hits).toEqual([]);
   });
 
-  it("explains that search by meaning needs an installed Ragabond", () => {
+  it("explains that search by meaning needs an installed Mash", () => {
     expect(get("/api/search?q=checkout&intent=related-discussion")).toMatchObject({
       status: 403,
       body: { error: { message: expect.stringContaining("Search by meaning") } },

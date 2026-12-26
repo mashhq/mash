@@ -217,7 +217,7 @@ function skip(event: MouseEvent): void {
     onclick={(event) => { if (event.target === event.currentTarget) dismissSearch(); }}
     oncancel={(event) => { event.preventDefault(); dismissSearch(); }}
     onanimationend={(event) => {
-      if (event.target === event.currentTarget && event.animationName === "ragabond-palette-exit") {
+      if (event.target === event.currentTarget && event.animationName === "mash-palette-exit") {
         finishSearchDismissal();
       }
     }}
@@ -374,8 +374,8 @@ function skip(event: MouseEvent): void {
     }
   }
   .search-palette[open].closing, .search-palette[open].closing::backdrop {
-    animation: ragabond-palette-exit var(--motion-short) var(--ease-accelerate-out) both;
+    animation: mash-palette-exit var(--motion-short) var(--ease-accelerate-out) both;
   }
   /* The dialog's animationend handler uses this name. */
-  @keyframes -global-ragabond-palette-exit { to { opacity: 0; } }
+  @keyframes -global-mash-palette-exit { to { opacity: 0; } }
 </style>

@@ -274,7 +274,7 @@ test("an empty chat list points to history setup", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "No chats to show" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Check history setup" })).toHaveAttribute(
     "href",
-    "https://ragabond.ai/troubleshooting/#nothing-is-indexed-yet",
+    "https://getmash.io/troubleshooting/#nothing-is-indexed-yet",
   );
   await expect(page.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
 });

@@ -17,7 +17,7 @@ const { Story } = defineMeta({
 <Story
   name="Typed"
   play={async ({ canvas, userEvent }) => {
-    await userEvent.type(canvas.getByPlaceholderText("Search Ragabond"), "checkout");
+    await userEvent.type(canvas.getByPlaceholderText("Search Mash"), "checkout");
     await canvas.findAllByText(/flaky checkout test/);
   }}
 />
@@ -25,7 +25,7 @@ const { Story } = defineMeta({
 <Story
   name="Actions open"
   play={async ({ canvas, userEvent }) => {
-    await userEvent.type(canvas.getByPlaceholderText("Search Ragabond"), "checkout");
+    await userEvent.type(canvas.getByPlaceholderText("Search Mash"), "checkout");
     await canvas.findAllByText(/flaky checkout test/);
     await userEvent.click(canvas.getByRole("button", { name: "Actions" }));
     await canvas.findByRole("menu", { name: "Actions" });

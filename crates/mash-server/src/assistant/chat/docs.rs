@@ -63,9 +63,9 @@ const GUIDES: [(&str, &str, &str); 24] = [
         include_str!("../../../../../docs/dashboard-settings.md"),
     ),
     (
-        "bondito",
-        "Ask Bondito",
-        include_str!("../../../../../docs/bondito.md"),
+        "mashy",
+        "Ask Mashy",
+        include_str!("../../../../../docs/mashy.md"),
     ),
     (
         "insights",
@@ -397,8 +397,8 @@ mod tests {
         assert!(look_up("", "insights").contains("Your month"));
         assert!(page("themes"));
         assert!(look_up("", "themes").contains("stored topic hierarchy"));
-        assert!(page("bondito") && page("dashboard-access"));
-        assert!(look_up("", "bondito").contains("API key"));
+        assert!(page("mashy") && page("dashboard-access"));
+        assert!(look_up("", "mashy").contains("API key"));
         assert!(look_up("", "dashboard-access").contains("mash dash remote"));
         assert!(look_up("open the dashboard on my phone", "").contains("(page dashboard-access)"));
         assert!(page("find-missing-chat"));

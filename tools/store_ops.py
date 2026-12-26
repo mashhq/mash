@@ -7,8 +7,8 @@ This tool is that machinery, deliberately small and file-based so any
 lane, kit routine or human can drive it the same way:
 
 * `lock` — one lane per (store, host) at a time. Locks are JSON records
-  in a host-level directory (default `$XDG_STATE_HOME/ragabond/store-locks`,
-  else `~/.local/state/ragabond/store-locks`; override with
+  in a host-level directory (default `$XDG_STATE_HOME/mash/store-locks`,
+  else `~/.local/state/mash/store-locks`; override with
   `MASH_STORE_LOCKS_DIR`). Acquisition is an atomic O_EXCL create; a lock
   older than its TTL is stale and may be reclaimed, and the reclaim is
   printed, never silent. Only the recorded holder may release a lock.
@@ -48,7 +48,7 @@ def locks_dir() -> Path:
         return Path(override)
     state = os.environ.get("XDG_STATE_HOME")
     base = Path(state) if state else Path.home() / ".local" / "state"
-    return base / "ragabond" / "store-locks"
+    return base / "mash" / "store-locks"
 
 
 def lock_path(directory: Path, store: str, host: str) -> Path:

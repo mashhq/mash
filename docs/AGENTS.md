@@ -1,4 +1,4 @@
-# Ragabond documentation
+# Mash documentation
 
 Read the root guide first. This guide covers the README, user docs and the internal documentation.
 

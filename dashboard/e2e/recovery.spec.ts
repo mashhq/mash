@@ -32,7 +32,7 @@ test("opening chats while offline settles and retries without a document reload"
   online = false;
   await context.setOffline(true);
   await followRail(page, "Overview");
-  await expect(chatsAlert(page)).toContainText("Could not reach Ragabond");
+  await expect(chatsAlert(page)).toContainText("Could not reach Mash");
   await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
   await expect(page.getByText("Loading chats…", { exact: true })).toHaveCount(0);
   await context.setOffline(false);
@@ -43,7 +43,7 @@ test("opening chats while offline settles and retries without a document reload"
   await expect(page.getByText("No indexed chats yet.", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: "Update your chat history" })).toHaveAttribute(
     "href",
-    "https://ragabond.ai/synchronization/#refresh-now",
+    "https://getmash.io/synchronization/#refresh-now",
   );
   expect(documents()).toBe(1);
 });
@@ -62,7 +62,7 @@ for (const width of [390, 1440]) {
     await page.goto("/");
     const alert = page.getByRole("alert");
     await expect(alert).toContainText("Couldn’t load chats");
-    await expect(alert).toContainText("Could not reach Ragabond");
+    await expect(alert).toContainText("Could not reach Mash");
     // The Home context and its groups stay usable while chat history is unreachable.
     await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Needs you", exact: true })).toBeVisible();
@@ -109,7 +109,7 @@ test("a retry in flight keeps the error in place with a disabled button", async 
   await page.route("**/api/chats**", (route) => route.abort("connectionfailed"));
   await page.goto("/");
   const alert = chatsAlert(page);
-  await expect(alert).toContainText("Could not reach Ragabond");
+  await expect(alert).toContainText("Could not reach Mash");
   let release: () => void = () => {};
   const ready = new Promise<void>((resolve) => {
     release = resolve;

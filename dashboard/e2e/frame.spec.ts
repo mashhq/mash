@@ -24,7 +24,7 @@ async function inShell(page: Page, shell?: string): Promise<void> {
 test("in a browser the rail keeps the mark and has no drag region", async ({ page }) => {
   await inShell(page);
   await expect(page.locator("html")).toHaveAttribute("data-shell", "browser");
-  await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mash home" })).toBeVisible();
   await expect(page.locator(".rail-drag, #top")).toHaveCount(0);
 });
 
@@ -42,14 +42,14 @@ test("in the Mac app the window can be dragged from the rail head", async ({ pag
   expect(cell.y).toBe(rail.y);
   expect(Math.abs(cell.width - rail.width)).toBeLessThan(1);
   expect(cell.height).toBeLessThan(rail.height);
-  await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Mash home" })).toBeVisible();
 });
 
 test("on Windows and Linux the system draws the title bar and the mark stays", async ({ page }) => {
   for (const shell of ["windows", "linux"]) {
     await inShell(page, shell);
     await expect(page.locator("html")).toHaveAttribute("data-shell", shell);
-    await expect(page.getByRole("link", { name: "Ragabond home" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Mash home" })).toBeVisible();
     await expect(page.locator(".rail-drag")).toHaveAttribute("data-tauri-drag-region", "");
   }
 });
@@ -65,7 +65,7 @@ test("rows and buttons show the arrow; a link out of Mash shows the hand", async
   expect(await cursor("#rail button")).toBe("default");
   await page.evaluate(() => {
     const out = document.createElement("a");
-    out.href = "https://ragabond.ai/";
+    out.href = "https://getmash.io/";
     out.id = "out";
     out.textContent = "docs";
     document.body.append(out);

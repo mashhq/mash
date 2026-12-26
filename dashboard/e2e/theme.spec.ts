@@ -16,9 +16,9 @@ test("the dashboard is dark on a light system and has no theme setting", async (
   await emptyHistory(page);
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/#/settings");
-  await expect(page.getByRole("link", { name: "Ragabond home" }).locator("img")).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Mash home" }).locator("img")).toHaveAttribute(
     "src",
-    /ragabond-mark-red(?:-[\w-]+)?\.svg$|^data:image\/svg\+xml,.*Ragabond%20logo/,
+    /mash-mark-red(?:-[\w-]+)?\.svg$|^data:image\/svg\+xml,.*Mash%20logo/,
   );
   expect(await scheme(page)).toBe("dark");
   await expect(page.getByRole("group", { name: "Theme" })).toHaveCount(0);

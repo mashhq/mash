@@ -4,7 +4,7 @@ const PHONE = 390;
 const toggle = (page: Page) =>
   page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("button", { name: "Bondito", exact: true });
+    .getByRole("button", { name: "Mashy", exact: true });
 
 /**
  * Answers for one long chat, and holds each change stream open; `grow` adds
@@ -84,7 +84,7 @@ test("on a phone the rail toggle stays reachable while scrolling", async ({ page
   await scrollBy(page, -40);
   await expect(toggle(page)).toBeInViewport();
   await toggle(page).click();
-  await expect(page.getByRole("region", { name: "Bondito" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Mashy" })).toBeVisible();
 });
 
 test("on a phone the rail toggle stays reachable near the end", async ({ page }) => {
@@ -103,10 +103,10 @@ test("a rail toggle the keyboard has reached stays in view", async ({ page }) =>
   await expect(toggle(page)).toBeInViewport();
 });
 
-test("the rail toggle stays in view while Bondito is open beside the page", async ({ page }) => {
+test("the rail toggle stays in view while Mashy is open beside the page", async ({ page }) => {
   await midChat(page, 760, 900);
   await toggle(page).click();
-  await expect(page.getByRole("region", { name: "Bondito" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Mashy" })).toBeVisible();
   await scrollBy(page, 120);
   await expect(toggle(page)).toBeInViewport();
   await expect(toggle(page)).toHaveAttribute("aria-expanded", "true");

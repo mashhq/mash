@@ -2,7 +2,7 @@
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import Icon from "$lib/components/Icon.svelte";
 import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
-import brandMark from "../assets/ragabond/ragabond-mark-red.svg";
+import brandMark from "../assets/mash/mash-mark-red.svg";
 import { agentInfo, isAgent } from "../lib/agents";
 import {
   coverageNote,
@@ -82,7 +82,7 @@ async function expand(focus: NodeRef, limit: number, fresh: boolean): Promise<vo
     shown = settle(merged, moving);
     selected = nodeId(focus);
   } catch (error) {
-    failure = error instanceof Error ? error.message : "Ragabond could not read the links.";
+    failure = error instanceof Error ? error.message : "Mash could not read the links.";
   } finally {
     busy = false;
   }
@@ -376,12 +376,12 @@ const projectOptions = $derived([
     width: 20px;
     height: 20px;
     background: currentColor;
-    mask: url("../assets/ragabond/icons/funnel.svg") center / contain no-repeat;
+    mask: url("../assets/mash/icons/funnel.svg") center / contain no-repeat;
   }
   .ge-search-icon {
     width: 16px;
     height: 16px;
-    mask-image: url("../assets/ragabond/icons/magnifying-glass.svg");
+    mask-image: url("../assets/mash/icons/magnifying-glass.svg");
   }
   .ge-filter-count {
     display: inline-grid;

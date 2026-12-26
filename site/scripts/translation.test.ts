@@ -138,7 +138,7 @@ describe("documentation translation drafts", () => {
     expect(draft.passages).not.toContain("Set up and index without connecting agents");
     const output = draft.render({
       translations: draft.passages.map((passage) =>
-        passage === "Uninstall" ? "Desinstala Ragabond" : passage,
+        passage === "Uninstall" ? "Desinstala Mash" : passage,
       ),
     });
     expect(output).toContain("**Set up and index without connecting agents**");
@@ -206,7 +206,7 @@ describe("documentation translation drafts", () => {
       "Connect an agent",
       "go through setup",
       "Use existing settings",
-      "Which agents should get access to Ragabond search?",
+      "Which agents should get access to Mash search?",
       "Set up without indexing",
     ]) {
       expect(draft.passages).not.toContain(label);
@@ -225,7 +225,7 @@ describe("documentation translation drafts", () => {
     for (const label of [
       "Choose agents to connect",
       "Clear filters",
-      "connect Ragabond to",
+      "connect Mash to",
       "search: default",
       "memory from this chat",
       "no agents",
@@ -235,7 +235,7 @@ describe("documentation translation drafts", () => {
       expect(output).toContain(`**${label}**`);
     }
     expect(output).toContain("```sh\nmash dash\n```");
-    expect(output).toContain("../bondito.md");
+    expect(output).toContain("../mashy.md");
     expect(output).toContain("../dashboard-access.md#set-it-up-by-hand");
     expect(recordedTranslationRevision(output)).toBe(dashboard.revision);
   });
@@ -272,14 +272,14 @@ describe("documentation translation drafts", () => {
     // French guides that have these sections; nothing else is translated.
     const localeGuides = new Map([
       ["installation.md", new Set(["#what-setup-changes"])],
-      ["dashboard.md", new Set(["#set-up-ragabond-from-the-dashboard", "#find-and-read-a-chat"])],
+      ["dashboard.md", new Set(["#set-up-mash-from-the-dashboard", "#find-and-read-a-chat"])],
       ["agents.md", new Set(["#connect-claude-code-codex-or-copilot"])],
       ["quick-start.md", new Set(["#quick-start", "#try-it"])],
     ]);
     const draft = prepareTranslation(quickStart, "docs/fr/quick-start.md", localeGuides);
     const output = draft.render({ translations: draft.passages });
     expect(output).toContain("(installation.md#what-setup-changes)");
-    expect(output).toContain("(dashboard.md#set-up-ragabond-from-the-dashboard)");
+    expect(output).toContain("(dashboard.md#set-up-mash-from-the-dashboard)");
     expect(output).toContain("(dashboard.md#find-and-read-a-chat)");
     expect(output).toContain("(agents.md#connect-claude-code-codex-or-copilot)");
     expect(output).toContain("(installation.md)");
@@ -317,7 +317,7 @@ describe("documentation translation drafts", () => {
     };
     const guides = new Map([
       ["installation.md", new Set(["#connect-your-histories"])],
-      ["dashboard.md", new Set(["#set-up-ragabond-from-the-dashboard"])],
+      ["dashboard.md", new Set(["#set-up-mash-from-the-dashboard"])],
       ["quick-start.md", new Set(["#quick-start"])],
     ]);
     const draft = prepareTranslation(sourceWithLinks, "docs/ja/agents.md", guides);
@@ -350,7 +350,7 @@ describe("documentation translation drafts", () => {
   it("uses the English documentation index as the source for translated directories", async () => {
     const guides = await readTranslationSource("guides");
     expect(guides.file).toBe("docs/README.md");
-    expect(guides.body).toContain("## Using Ragabond");
+    expect(guides.body).toContain("## Using Mash");
     expect(guides.body).toContain('<span id="find-past-work"></span>\n\n### Dashboard');
 
     const localeGuides = new Map([["guides.md", new Set(["#find-past-work"])]]);

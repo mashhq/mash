@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/3",
-  "productName": "Ragabond",
+  "productName": "Mash",
   "identifier": "io.getmash.desktop",
   "build": {
     "frontendDist": "../ui"

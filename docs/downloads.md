@@ -1,13 +1,13 @@
-# Download and verify Ragabond
+# Download and verify Mash
 
 Download the ready-to-run files for your computer, check them against the
 published checksum, and open the dashboard from the folder where you extract
-them. This path skips the Ragabond install script. You can also
+them. This path skips the Mash install script. You can also
 [inspect the script](#inspect-the-installer) or [install with a package manager](install-methods.md).
 
 ## Desktop app
 
-The Ragabond app opens the dashboard in its own window, puts search in the menu
+The Mash app opens the dashboard in its own window, puts search in the menu
 bar, and includes everything the archives below do.
 
 | Computer | Download |
@@ -31,7 +31,7 @@ the app's own `mash` and updates with the app. If you already have `mash`
 from winget, Scoop or the install script, that copy keeps running in
 terminals and updates separately; the app says so, and `mash doctor` names
 both. To remove the command, choose **Install Command-Line Tool…** in the
-menu of the Ragabond icon in the taskbar's notification area; uninstalling the
+menu of the Mash icon in the taskbar's notification area; uninstalling the
 app removes it too. On a Mac, the same menu item installs the command.
 
 On Debian and Ubuntu you can install the app with
@@ -41,7 +41,7 @@ The Mac app and the AppImage [update themselves](upgrades.md#the-desktop-app-upd
 
 ## Choose your download
 
-These links download the latest published archives, for using Ragabond without
+These links download the latest published archives, for using Mash without
 the app. Each archive contains the terminal program and browser dashboard.
 
 | Computer | Download |
@@ -55,8 +55,8 @@ the app. Each archive contains the terminal program and browser dashboard.
 See the [release notes and checksum file on GitHub](https://github.com/ragabondhq/ragabond/releases/latest).
 Use the archive and `SHA256SUMS` from the same release page when checking a file.
 For Linux requirements, see [supported systems](installation.md#recommended-release-installers).
-Intel Macs aren't supported: Ragabond's search models run on ONNX Runtime,
-which publishes no build for them, so Ragabond can't be built there from source
+Intel Macs aren't supported: Mash's search models run on ONNX Runtime,
+which publishes no build for them, so Mash can't be built there from source
 either.
 
 ## Verify the checksum
@@ -110,15 +110,15 @@ the folder containing the client binary.
 ```
 
 Leave the terminal open and visit the address it prints, usually
-[http://127.0.0.1:8790](http://127.0.0.1:8790). Review which chats Ragabond can
+[http://127.0.0.1:8790](http://127.0.0.1:8790). Review which chats Mash can
 read and how far back to look. Leave agent connections off to search on your
-own, then choose **Set up and index**. [Follow the browser setup steps](dashboard.md#set-up-ragabond-from-the-dashboard)
+own, then choose **Set up and index**. [Follow the browser setup steps](dashboard.md#set-up-mash-from-the-dashboard)
 
 ## Inspect the installer
 
 Read the [macOS and Linux installer](https://github.com/ragabondhq/ragabond/blob/main/install.sh)
 or the [Windows installer](https://github.com/ragabondhq/ragabond/blob/main/install.ps1)
-before you run it. The scripts verify the archive checksum and put Ragabond in
+before you run it. The scripts verify the archive checksum and put Mash in
 your user directory without administrator privileges.
 [See what setup changes](installation.md#what-setup-changes)
 

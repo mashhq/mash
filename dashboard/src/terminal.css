@@ -2611,14 +2611,14 @@ a.rw:hover {
 }
 /* Mashy's settings are on lilac, Mashy's own colour, with ink on it. */
 .card.mashy-card {
-  --text-strong: var(--bondito-surface-text);
-  --text-body: var(--bondito-surface-text);
-  --text-muted: var(--bondito-surface-text);
+  --text-strong: var(--mashy-surface-text);
+  --text-body: var(--mashy-surface-text);
+  --text-muted: var(--mashy-surface-text);
   --surface-raised: var(--agent-tile-bg);
   --surface-field: var(--agent-tile-bg);
   border-color: var(--line-ink);
-  background: var(--bondito-surface);
-  color: var(--bondito-surface-text);
+  background: var(--mashy-surface);
+  color: var(--mashy-surface-text);
 }
 .card.mashy-card > * {
   --line-outline: var(--line-on-accent);
@@ -3151,7 +3151,7 @@ a.rw:hover {
   text-decoration: underline 2px var(--find-current-line);
 }
 
-/* Bondito shares the width left after the rail and context column. */
+/* Mashy shares the width left after the rail and context column. */
 #mashy {
   position: sticky;
   inset-block-start: 0;
@@ -3168,18 +3168,18 @@ a.rw:hover {
   display: none;
 }
 #mashy:not(.closing) > * {
-  animation: bondito-enter var(--motion-long) var(--ease-decelerate-in);
+  animation: mashy-enter var(--motion-long) var(--ease-decelerate-in);
 }
 #mashy.closing > * {
-  animation: bondito-exit var(--motion-medium) var(--ease-accelerate-out) forwards;
+  animation: mashy-exit var(--motion-medium) var(--ease-accelerate-out) forwards;
 }
-@keyframes bondito-enter {
+@keyframes mashy-enter {
   from {
     transform: translateX(var(--space-24));
     opacity: 0;
   }
 }
-@keyframes bondito-exit {
+@keyframes mashy-exit {
   to {
     transform: translateX(var(--space-24));
     opacity: 0;
@@ -3246,7 +3246,7 @@ a.rw:hover {
   width: 7px;
   height: 7px;
   border-radius: var(--radius-round);
-  background: var(--bondito-dot);
+  background: var(--mashy-dot);
 }
 .mashy-q {
   align-self: flex-end;
@@ -3449,8 +3449,8 @@ a.rw:hover {
   padding: 0 12px 0 8px;
   border: var(--border-fill);
   border-radius: var(--radius-7);
-  background: var(--bondito-pick-bg);
-  color: var(--bondito-pick-text);
+  background: var(--mashy-pick-bg);
+  color: var(--mashy-pick-text);
   font-size: 13.5px;
   font-weight: var(--weight-strong);
   box-shadow: var(--shadow-pick);

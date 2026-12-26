@@ -198,7 +198,7 @@ const age = $derived.by(() => {
   }
   :global(.chat-overflow) { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-control); color: var(--text-muted); }
   :global(.chat-overflow:hover) { background: var(--bg-selected); }
-  .overflow-glyph { width: 20px; height: 20px; background: currentColor; mask: url("../assets/ragabond/icons/dots-three.svg") center / contain no-repeat; }
+  .overflow-glyph { width: 20px; height: 20px; background: currentColor; mask: url("../assets/mash/icons/dots-three.svg") center / contain no-repeat; }
   /* Two buttons side by side across the width; one alone takes all of it. */
   .ch-two {
     display: grid;
