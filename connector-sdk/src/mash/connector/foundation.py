@@ -27,8 +27,8 @@ from typing import Literal
 
 from blake3 import blake3
 
+from .chat import Chat
 from .connector import ReadDiagnostics, Source
-from .models import Chat
 from .validation import InvalidChat
 
 type ProblemStage = Literal[

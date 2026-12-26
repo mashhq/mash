@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from mash import connector
-from mash.connector.connector import _batches
+from mash.connector.serve import _batches
 
 
 @pytest.mark.parametrize(

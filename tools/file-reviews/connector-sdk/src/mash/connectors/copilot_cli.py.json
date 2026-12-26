@@ -1,0 +1,8 @@
+{
+  "source_sha256": "7aa623993182c459b504fc6950d7d7fd1211bcca53e118dbdf6e5dfbe5a3a880",
+  "lines": 498,
+  "responsibility": "The Copilot CLI connector: discovery of session stores, events.jsonl decoding, and chat assembly for one provider family - a faithful port of the Rust copilot_cli reader in crates/mash-ingest.",
+  "alternative": "Split the event decoding from the session assembly into a sibling module, as the larger connector families in this landing do (grok, copilot_chat, claude).",
+  "decision": "Keep as one file for now. It is a single cohesive reader that lands under the 500-line limit; the families that crossed the limit in this landing were split, and this one did not. Revisit the split if it grows past 500.",
+  "evidence": "Introduced at 498 lines by the Python-connectors programme landing. The copilot-cli parity family passes against the Rust baseline and the connector-sdk check (ruff, format, ty, 156 tests) is green on the landing tree."
+}
