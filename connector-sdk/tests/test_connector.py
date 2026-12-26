@@ -192,7 +192,7 @@ def test_unsupported_batch_request_is_refused_and_serve_continues():
     assert replies[4]["type"] == "source"
 
 
-def test_callback_exception_is_one_incomplete_read_not_process_death():
+def test_callback_exception_is_one_failed_read_not_process_death():
     source = Source(key="chat", revision="rev-1")
     calls = []
 
@@ -212,7 +212,11 @@ def test_callback_exception_is_one_incomplete_read_not_process_death():
     output = BytesIO()
     serve(lambda roots: ([source], True), read, reader=reader, writer=output)
     replies = list(events(output))[2:]
-    assert replies[0]["outcome"] == "incomplete"
+    assert replies[0] == {
+        "type": "failed",
+        "request_id": 1,
+        "reason": "read_failed",
+    }
     assert replies[-1] == {
         "type": "read_finished",
         "request_id": 2,
@@ -285,9 +289,14 @@ def test_batch_reads_run_in_order_with_per_read_isolation():
         "watch": False,
         "read_batch": True,
     }
-    finished = [reply for reply in replies if reply["type"] == "read_finished"]
-    assert [(reply["request_id"], reply["outcome"]) for reply in finished] == [
-        (1, "incomplete"),
+    finished = [
+        reply for reply in replies if reply["type"] in ("read_finished", "failed")
+    ]
+    assert [
+        (reply["request_id"], reply.get("reason", reply.get("outcome")))
+        for reply in finished
+    ] == [
+        (1, "read_failed"),
         (2, "complete"),
     ]
 

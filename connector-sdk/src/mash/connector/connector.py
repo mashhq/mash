@@ -260,24 +260,37 @@ def _read_chat(
     request_id = request.request_id
     try:
         result = read(roots, request.source)
-        if len(result) == 3:
-            actual, chat, diagnostics = result
-        else:
-            actual, chat = result
-            diagnostics = ReadDiagnostics()
-        stale = (
-            actual.key != request.source.key if current else actual != request.source
+    except Exception:  # noqa: BLE001 - one bad read must not kill the connector.
+        # The Rust reader answers a hard parse failure with a `failed`
+        # event (Failure::ReadFailed); a bare `read_finished` would claim
+        # an incomplete read that never happened. Diagnostics-bearing
+        # reads return normally and finish incomplete below.
+        _send(
+            writer,
+            {
+                "type": "failed",
+                "request_id": request_id,
+                "reason": "read_failed",
+            },
         )
-        if stale:
-            _send(
-                writer,
-                {
-                    "type": "failed",
-                    "request_id": request_id,
-                    "reason": "source_changed",
-                },
-            )
-            return
+        return
+    if len(result) == 3:
+        actual, chat, diagnostics = result
+    else:
+        actual, chat = result
+        diagnostics = ReadDiagnostics()
+    stale = actual.key != request.source.key if current else actual != request.source
+    if stale:
+        _send(
+            writer,
+            {
+                "type": "failed",
+                "request_id": request_id,
+                "reason": "source_changed",
+            },
+        )
+        return
+    try:
         if chat is not None:
             _send(
                 writer,
@@ -307,13 +320,17 @@ def _read_chat(
             if diagnostics.first_record_issue is not None:
                 finished["first_record_issue"] = diagnostics.first_record_issue
         _send(writer, finished)
-    except Exception:  # noqa: BLE001 - one bad read must not kill the connector.
+    except Exception:  # noqa: BLE001 - the returned chat failed SDK validation.
+        # The callback returned a chat the SDK cannot encode (its own
+        # validation, e.g. duplicate message ids). Rust's types rule
+        # this shape out before emission; the SDK answers incomplete
+        # so the host keeps the source's last published revision.
         _send(
             writer,
             {
                 "type": "read_finished",
                 "request_id": request_id,
-                "source": request.source.model_dump(mode="json"),
+                "source": actual.model_dump(mode="json"),
                 "outcome": "incomplete",
             },
         )
@@ -333,9 +350,12 @@ def serve(
 
     Discovery returns sources and a flag confirming coverage of the configured
     roots. Reading returns the observed revision and the chat at that revision.
-    A missing chat removes that source's contribution. Raise InvalidChat or
-    OSError for incomplete history to retain its last published version.
-    Mash keeps the durable checkpoint. Connector diagnostics go to stderr.
+    A missing chat removes that source's contribution. Report partial
+    history by returning ReadDiagnostics with the chat; the read finishes
+    incomplete. Raise from the read callback only for a hard failure: the
+    loop answers `failed`/`read_failed`, exactly as the Rust reader does,
+    and nothing is published for that read. Mash keeps the durable
+    checkpoint. Connector diagnostics go to stderr.
 
     ``on_configure`` receives the configured roots and the host's
     ``authoritative`` flag whenever configuration arrives. ``read_batch`` and
