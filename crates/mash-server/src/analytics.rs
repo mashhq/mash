@@ -73,6 +73,14 @@ async fn source_answer(
                     .is_some_and(|agents| agents.contains(&mash_model::provider::Provider::Custom))
         }),
     )?;
+    super::window::require_grok(
+        client,
+        input
+            .selection
+            .as_ref()
+            .and_then(|selection| selection.agents.as_ref())
+            .is_some_and(|agents| agents.contains(&mash_model::provider::Provider::Grok)),
+    )?;
     let mut result = app
         .store
         .history()
@@ -84,6 +92,13 @@ async fn source_answer(
             .chats
             .iter()
             .any(|chat| chat.agent == mash_model::provider::Provider::Custom),
+    )?;
+    super::window::require_grok(
+        client,
+        result
+            .chats
+            .iter()
+            .any(|chat| chat.agent == mash_model::provider::Provider::Grok),
     )?;
     super::window::fit_analytics_chats(client, &mut result.chats);
     Ok(result)
@@ -113,11 +128,9 @@ pub(super) async fn catalog(
         .history()
         .analytics_catalog(&identity, &nodes(&app, &identity), &input)
         .await?;
-    if !super::window::reads_custom(client.as_deref()) {
+    if let Some(readable) = super::window::readable_providers(client.as_deref()) {
         let before = result.chats.len();
-        result
-            .chats
-            .retain(|chat| chat.agent != mash_model::provider::Provider::Custom);
+        result.chats.retain(|chat| readable.contains(&chat.agent));
         result.truncated |= result.chats.len() != before;
     }
     super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);

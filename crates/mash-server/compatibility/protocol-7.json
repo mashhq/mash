@@ -8973,7 +8973,6 @@
           "opencode",
           "copilot",
           "cursor",
-          "grok",
           "antigravity",
           "custom"
         ],
@@ -11006,11 +11005,6 @@
                 "type": "integer"
               },
               "custom": {
-                "format": "uint64",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "grok": {
                 "format": "uint64",
                 "minimum": 0,
                 "type": "integer"

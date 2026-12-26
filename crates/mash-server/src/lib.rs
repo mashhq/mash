@@ -319,6 +319,7 @@ async fn freshness(
         &id.group_id,
         &freshness,
     ));
+    window::fit_freshness(client.as_deref(), &mut freshness);
     Ok(Json(window::Named::new(client.as_deref(), freshness)))
 }
 

@@ -119,6 +119,14 @@ protocol 0, a Mash from before protocol versions.
   questions retain their IDs and all phrasings; report questions retain their
   filters and period. Legacy plan fields are discarded on read and omitted
   from subsequent explicit saves. Loading an old file never rewrites it.
+  Protocol 8 adds the concrete `grok` provider for Grok Build history.
+  Protocol 7 clients get chats and search hits from the providers they read,
+  filtered before paging, builder examples that select no `grok` agent, and a
+  machine's `reread.agents` without a `grok` count; an analytical source
+  containing Grok Build chats instead requires an upgrade, because silently
+  omitting those rows would claim incomplete history was complete
+  (`window::grok`, which composes with `window::custom`). Protocol 8 retains
+  protocol 7's contract.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
