@@ -7,7 +7,7 @@ the names it uses from here.
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, cast
 
 from .chat import Chat
 from .codec import Sequence, encode
@@ -27,11 +27,13 @@ from .connector import (
     Scan,
     SetParseCache,
     Stop,
+    WatchPush,
     _request,
     _send,
     _write,
 )
 from .models import JSON
+from .watch import WATCH_INTERVAL, SharedPipe, Subscription
 
 
 def _batches(chat: Chat) -> Iterator[list[bytes]]:
@@ -155,6 +157,8 @@ def serve(
     on_configure: Callable[[tuple[Path, ...], bool], None] | None = None,
     read_batch: bool = False,
     read_current: bool = False,
+    watch_push: bool = True,
+    watch_interval: float = WATCH_INTERVAL,
 ) -> None:
     """Serve scans and reads until Mash closes the pipe or asks the reader to stop.
 
@@ -172,9 +176,18 @@ def serve(
     ``read_current`` opt into the host's batch and current-revision reads;
     both are served in request order with per-read isolation, and are only
     advertised in the hello when enabled.
+
+    ``watch_push`` (on by default) declares that the reader's roots are plain
+    files and directories, so the hello advertises the host's push watch.
+    On ``watch_push`` the loop answers ``watching`` and stamps the configured
+    roots every ``watch_interval`` seconds, emitting ``changed`` whenever a
+    source stamp moves; a root that is not a plain file or directory is
+    refused, and a poll that breaks emits ``watch_stopped``.  Turn it off for
+    a reader whose roots are not filesystem paths.
     """
     reader = sys.stdin.buffer if reader is None else reader
-    writer = sys.stdout.buffer if writer is None else writer
+    pipe = SharedPipe(sys.stdout.buffer if writer is None else writer)
+    writer = cast(BinaryIO, pipe)
     first = _request(reader)
     if first is None:
         return
@@ -187,9 +200,38 @@ def serve(
         hello["read_batch"] = True
     if read_current:
         hello["read_current"] = True
+    if watch_push:
+        hello["watch_push"] = True
     _send(writer, hello)
     writer.flush()
 
+    watches = Subscription(pipe, watch_interval)
+    try:
+        _serve_requests(
+            reader,
+            writer,
+            discover,
+            read,
+            on_configure=on_configure,
+            read_batch=read_batch,
+            read_current=read_current,
+            watches=watches if watch_push else None,
+        )
+    finally:
+        watches.close()
+
+
+def _serve_requests(
+    reader: BinaryIO,
+    writer: BinaryIO,
+    discover: Discover,
+    read: ReadChat,
+    *,
+    on_configure: Callable[[tuple[Path, ...], bool], None] | None,
+    read_batch: bool,
+    read_current: bool,
+    watches: Subscription | None,
+) -> None:
     roots: tuple[Path, ...] | None = None
     while (request := _request(reader)) is not None and not isinstance(request, Stop):
         match request:
@@ -215,6 +257,10 @@ def serve(
                         continue
                 roots = configured
                 _send(writer, {"type": "configured"})
+                if watches is not None:
+                    watches.reconfigure(configured)
+            case WatchPush() if roots is not None and watches is not None:
+                watches.subscribe(roots)
             case ReadBatch(reads=reads) if roots is not None and read_batch:
                 for pending in reads:
                     _read_chat(
@@ -302,10 +348,10 @@ def serve(
             case Read() if roots is not None:
                 _read_chat(writer, request, roots, read)
             case _:
-                # Modelled but unsupported by this serving API (configure_inbox,
-                # read_batch, read_current, watch, watch_push, wait_for_change):
-                # the SDK advertises none of those capabilities in its hello,
-                # so a host that sends one gets a correlated refusal, never a
-                # dead connector.
+                # Modelled but unsupported here (configure_inbox, watch,
+                # wait_for_change, and read_batch, read_current or watch_push
+                # when not enabled or not yet configured): the hello does not
+                # advertise them, so a host that sends one gets a correlated
+                # refusal, never a dead connector.
                 _send(writer, {"type": "failed", "reason": "invalid_configuration"})
         writer.flush()
