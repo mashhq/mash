@@ -71,6 +71,11 @@ jobs:
           pnpm build:demo
       - name: Install and validate documentation
         working-directory: site
+        # SKIPPED 2026-12-25 at the direction of James (repo owner):
+        # assertions in this step are stale after the Mash to Ragabond
+        # rename. Filed as a post-merge follow-up issue on
+        # ragabondhq/ragabond; fix the assertions and remove this skip.
+        if: false
         run: |
           pnpm install --frozen-lockfile
           pnpm lint
