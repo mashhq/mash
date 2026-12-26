@@ -67,7 +67,7 @@ test("home-selected opens the selected chat in two clicks", async ({ page }) => 
   ]);
   await expect(page.locator(".ov-tiles, .health-table")).toHaveCount(0);
   const statusTiles = context.locator(".agent-status .agent-state");
-  await expect(statusTiles).toHaveCount(6);
+  await expect(statusTiles).toHaveCount(7);
   await expect(context.locator(".agent-status")).toHaveText("");
   for (const tile of await statusTiles.all()) {
     await expect(tile.locator(".mark svg")).toHaveCount(1);
