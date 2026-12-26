@@ -6,6 +6,7 @@ the names it uses from here.
 
 import sys
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
@@ -26,12 +27,39 @@ from .connector import (
     RejectedRequest,
     Scan,
     SetParseCache,
+    Sink,
     Stop,
+    WatchPush,
     _request,
     _send,
     _write,
 )
 from .models import JSON
+from .watch import DEFAULT_INTERVAL, LockedWriter, Watcher, plain_roots
+
+
+@dataclass
+class _Watching:
+    """The live push subscription, owned by `serve` so it always stops."""
+
+    watcher: Watcher | None = None
+
+    @property
+    def active(self) -> bool:
+        if self.watcher is not None and not self.watcher.alive:
+            # The poll ended on its own (it reported watch_stopped).
+            self.watcher.stop()
+            self.watcher = None
+        return self.watcher is not None
+
+    def stop(self) -> None:
+        if self.watcher is not None:
+            self.watcher.stop()
+            self.watcher = None
+
+
+def _refuse_watch(writer: Sink) -> None:
+    _send(writer, {"type": "failed", "reason": "invalid_configuration"})
 
 
 def _batches(chat: Chat) -> Iterator[list[bytes]]:
@@ -56,7 +84,7 @@ def _batches(chat: Chat) -> Iterator[list[bytes]]:
 
 
 def _read_chat(
-    writer: BinaryIO,
+    writer: Sink,
     request: Read,
     roots: tuple[Path, ...],
     read: ReadChat,
@@ -155,6 +183,8 @@ def serve(
     on_configure: Callable[[tuple[Path, ...], bool], None] | None = None,
     read_batch: bool = False,
     read_current: bool = False,
+    watch_push: bool = True,
+    watch_interval: float = DEFAULT_INTERVAL,
 ) -> None:
     """Serve scans and reads until Mash closes the pipe or asks the reader to stop.
 
@@ -172,9 +202,48 @@ def serve(
     ``read_current`` opt into the host's batch and current-revision reads;
     both are served in request order with per-read isolation, and are only
     advertised in the hello when enabled.
+
+    ``watch_push`` (on by default) advertises push watching: on the host's
+    ``watch_push`` request the loop polls the stamps of every file under the
+    configured roots each ``watch_interval`` seconds and emits ``changed``
+    when one moves, interleaved with scan and read replies. Roots must be
+    regular files or directories (an absent root is watched for its
+    appearance); otherwise the subscription is refused. Turn it off for a
+    reader whose roots are not filesystem paths it reads.
     """
     reader = sys.stdin.buffer if reader is None else reader
-    writer = sys.stdout.buffer if writer is None else writer
+    output = sys.stdout.buffer if writer is None else writer
+    watching = _Watching()
+    try:
+        _serve(
+            discover,
+            read,
+            reader,
+            LockedWriter(output),
+            watching,
+            on_configure=on_configure,
+            read_batch=read_batch,
+            read_current=read_current,
+            watch_push=watch_push,
+            watch_interval=watch_interval,
+        )
+    finally:
+        watching.stop()
+
+
+def _serve(
+    discover: Discover,
+    read: ReadChat,
+    reader: BinaryIO,
+    writer: LockedWriter,
+    watching: _Watching,
+    *,
+    on_configure: Callable[[tuple[Path, ...], bool], None] | None,
+    read_batch: bool,
+    read_current: bool,
+    watch_push: bool,
+    watch_interval: float,
+) -> None:
     first = _request(reader)
     if first is None:
         return
@@ -187,6 +256,8 @@ def serve(
         hello["read_batch"] = True
     if read_current:
         hello["read_current"] = True
+    if watch_push:
+        hello["watch_push"] = True
     _send(writer, hello)
     writer.flush()
 
@@ -214,6 +285,16 @@ def serve(
                         writer.flush()
                         continue
                 roots = configured
+                if watching.active and watching.watcher is not None:
+                    try:
+                        if not plain_roots(configured):
+                            raise OSError("watched roots are not files or folders")
+                        watching.watcher.retarget(configured)
+                    except Exception:  # noqa: BLE001 - a lost watch, not death.
+                        # The new roots cannot be polled: end the subscription
+                        # the way the protocol does, then acknowledge.
+                        watching.stop()
+                        _send(writer, {"type": "watch_stopped"})
                 _send(writer, {"type": "configured"})
             case ReadBatch(reads=reads) if roots is not None and read_batch:
                 for pending in reads:
@@ -240,6 +321,23 @@ def serve(
                         read,
                         current=True,
                     )
+            case WatchPush() if watch_push and roots is not None:
+                if watching.active:
+                    # Already subscribed: acknowledge without a second poll.
+                    _send(writer, {"type": "watching"})
+                elif not plain_roots(roots):
+                    _refuse_watch(writer)
+                else:
+                    try:
+                        watcher = Watcher(writer, roots, interval=watch_interval)
+                    except Exception:  # noqa: BLE001 - refusal, not death.
+                        _refuse_watch(writer)
+                    else:
+                        # Acknowledge before the first poll can emit `changed`.
+                        _send(writer, {"type": "watching"})
+                        writer.flush()
+                        watching.watcher = watcher
+                        watcher.start()
             case SetParseCache():
                 # The SDK does not yet participate in the host parse cache.
                 # Report that honestly instead of dying on the request.
@@ -302,10 +400,9 @@ def serve(
             case Read() if roots is not None:
                 _read_chat(writer, request, roots, read)
             case _:
-                # Modelled but unsupported by this serving API (configure_inbox,
-                # read_batch, read_current, watch, watch_push, wait_for_change):
-                # the SDK advertises none of those capabilities in its hello,
-                # so a host that sends one gets a correlated refusal, never a
-                # dead connector.
+                # Modelled but unsupported here (configure_inbox, watch,
+                # wait_for_change, or a capability this reader did not
+                # advertise / a watch_push before configure): a host that
+                # sends one gets a refusal, never a dead connector.
                 _send(writer, {"type": "failed", "reason": "invalid_configuration"})
         writer.flush()

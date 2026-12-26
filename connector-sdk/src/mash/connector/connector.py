@@ -4,7 +4,7 @@ import struct
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, BinaryIO, Literal
+from typing import Annotated, BinaryIO, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
@@ -217,12 +217,21 @@ def _request(reader: BinaryIO) -> Request | RejectedRequest | None:
         return RejectedRequest(request_id=request_id)
 
 
-def _write(writer: BinaryIO, payload: bytes) -> None:
+class Sink(Protocol):
+    """The output side of the pipe: anything that takes whole frames."""
+
+    def write(self, data: bytes, /) -> object: ...
+
+    def flush(self) -> object: ...
+
+
+def _write(writer: Sink, payload: bytes) -> None:
     if not 0 < len(payload) <= MAX_FRAME:
         raise InvalidChat("connector message exceeds the frame limit")
-    writer.write(FRAME.pack(len(payload)))
-    writer.write(payload)
+    # One write per frame: the push watcher shares this pipe from its own
+    # thread, and a frame must never be split by another.
+    writer.write(FRAME.pack(len(payload)) + payload)
 
 
-def _send(writer: BinaryIO, value: dict[str, JSON]) -> None:
+def _send(writer: Sink, value: dict[str, JSON]) -> None:
     _write(writer, encode(value))
