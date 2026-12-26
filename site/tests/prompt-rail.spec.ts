@@ -31,7 +31,7 @@ test("the prompts come straight after the agents row: ten quoted messages, each 
 }) => {
   const band = await open(page);
   await expect(page.locator(".mash-welcome > :nth-child(2)")).toHaveAttribute("id", "welcome-asks");
-  await expect(band.getByRole("heading", { level: 2 })).toHaveText("See what Mash can do");
+  await expect(band.getByRole("heading", { level: 2 })).toHaveText("See what Ragabond can do");
   const cards = band.locator(".ask-card:not([aria-hidden])");
   await expect(cards).toHaveCount(10);
   await expect(cards.first().locator(".ask-says")).toHaveText(

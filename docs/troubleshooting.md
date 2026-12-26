@@ -2,17 +2,17 @@
 
 | What you see | Where to start |
 | --- | --- |
-| The terminal cannot find `mash`, or PowerShell says the term is unrecognized | [Find the installed command](#mash-command-not-found) |
-| Setup says it could not reach the search service | [Check the Mash service](#qdrant-connection-failed) |
+| The terminal cannot find `mash`, or PowerShell says the term is unrecognized | [Find the installed command](#ragabond-command-not-found) |
+| Setup says it could not reach the search service | [Check the Ragabond service](#qdrant-connection-failed) |
 | The dashboard address does not open | [Check dashboard startup](#the-dashboard-doesnt-open) |
-| Mash found no history, or nothing is indexed yet | [Check history setup](#nothing-is-indexed-yet) |
+| Ragabond found no history, or nothing is indexed yet | [Check history setup](#nothing-is-indexed-yet) |
 | A chat is missing, or a search finds nothing | [Find a missing chat](find-missing-chat.md) |
-| A coding agent cannot see Mash | [Check the agent connection](#my-agent-cannot-find-mash) |
-| An upgrade says the index schema is incompatible | [Recover or upgrade the index](#the-index-schema-is-older-or-newer-than-mash) |
+| A coding agent cannot see Ragabond | [Check the agent connection](#my-agent-cannot-find-ragabond) |
+| An upgrade says the index schema is incompatible | [Recover or upgrade the index](#the-index-schema-is-older-or-newer-than-ragabond) |
 
 Still stuck or concerned about a security problem? [Get help](#get-help).
 
-## Check what Mash sees
+## Check what Ragabond sees
 
 If the symptom is unclear, run the read-only diagnosis.
 
@@ -27,11 +27,11 @@ things worth checking. `mash doctor` leaves your setup
 and history as they were.
 
 A `copies` warning means something on this computer runs a different copy of
-Mash from the one you ran: the `mash` your terminal finds, another `mash`
+Ragabond from the one you ran: the `mash` your terminal finds, another `mash`
 behind it on your PATH (such as the Windows app's command behind a winget
 copy), a background service, or an agent's connection. Two copies at different versions is a
 common reason search stops after an update. Update the other copy with the
-command shown, or, in the Mac app, choose **Use the App’s Mash Everywhere**
+command shown, or, in the Mac app, choose **Use the App’s Ragabond Everywhere**
 when it offers.
 
 It also warns when an agent's connection names the file of one build where
@@ -79,15 +79,15 @@ that saved setting.
 ## The dashboard doesn’t open
 
 Keep `mash dash` running and open the address it prints in a browser on the
-same machine. If you already started Mash in another terminal, use the URL
-from that terminal. If another program is using the address, ask Mash to
+same machine. If you already started Ragabond in another terminal, use the URL
+from that terminal. If another program is using the address, ask Ragabond to
 choose a free local port.
 
 ```sh
 mash dash --listen 127.0.0.1:0
 ```
 
-The `0` asks for a free port. Open the actual address Mash prints. If you need
+The `0` asks for a free port. Open the actual address Ragabond prints. If you need
 a fixed port, use an available one such as `127.0.0.1:8791` instead.
 
 If the page says the dashboard has not been built, install a release archive or
@@ -96,7 +96,7 @@ If the page says the dashboard has not been built, install a release archive or
 ## Qdrant connection failed
 
 Run `mash doctor` and `mash status` to distinguish a failed connection to
-Mash from a search dependency failure.
+Ragabond from a search dependency failure.
 
 For a service that runs without containers, `mash doctor` names the program
 that keeps exiting and the log it wrote. Read the newest lines of the logs,
@@ -122,7 +122,7 @@ docker compose logs --tail 100 mash postgres qdrant
 docker compose up -d --wait
 ```
 
-Check the configured service URL and machine token if Mash itself is
+Check the configured service URL and machine token if Ragabond itself is
 unreachable. For Qdrant failures, the HTTP and gRPC addresses in the server
 configuration must reach the same Qdrant 1.20+ instance. The supplied Compose
 configuration sets both addresses on its private storage network.
@@ -136,7 +136,7 @@ Keep existing storage and inspect the reported error before changing volumes.
 See [service setup](local-search.md) and
 [Compose operations](../deployment/compose/README.md).
 
-## The Mash service does not start or stops by itself
+## The Ragabond service does not start or stops by itself
 
 `mash doctor` says whether the service answers and, for a service that runs
 without containers, which of its programs keeps exiting.
@@ -146,12 +146,12 @@ without containers, which of its programs keeps exiting.
 | `mash services start` asks for Docker or Podman on Linux or an Apple-silicon Mac | The service on this computer was set up in containers, by Mash 0.4 or with `--runtime docker`, and stays there. Start Docker or Podman, or [move it to the native runtime](upgrades.md#move-a-container-service-to-the-native-runtime). |
 | The start says the service "was set up with" another runtime | `--runtime` named a runtime other than the service's. Run `mash services start` without it. [A service keeps its runtime](local-search.md#a-service-keeps-its-runtime) |
 | The start says the service cannot run without containers on Windows | Run `mash services start` without `--runtime native`, with Docker or Podman installed. |
-| The service start says Mash supports macOS on Apple silicon only | This is an Intel Mac, which Mash does not support with any runtime. Run the service on an Apple-silicon Mac, Linux or Windows. |
+| The service start says Ragabond supports macOS on Apple silicon only | This is an Intel Mac, which Ragabond does not support with any runtime. Run the service on an Apple-silicon Mac, Linux or Windows. |
 | A download fails or "is not the pinned" build | Check that this computer reaches github.com and run the command again. Nothing is installed from a download that does not match. |
 | PostgreSQL "was downloaded and does not run on this system" | Nothing was set up. Run the service in containers with `mash services start --runtime docker`, and [report it](#get-help). |
 | The service is gone after you log out of a Linux machine, or after it restarts | systemd stops a user's services at logout. Run `loginctl enable-linger`. [Starting at login](local-search.md#starting-at-login) |
 | The service is gone after a restart in a container, CI job or sandbox | There is no service manager to start it. Run `mash services start`. |
-| Insights says to upgrade the Mash server | [Upgrade the service](upgrades.md#move-from-the-separate-insights-runtime) on the computer that runs it. |
+| Insights says to upgrade the Ragabond server | [Upgrade the service](upgrades.md#move-from-the-separate-insights-runtime) on the computer that runs it. |
 
 ## The service is slow
 
@@ -163,7 +163,7 @@ one zero count.
 MASH_TRACE=1 mash query --sql 'SELECT count(*) AS ready FROM chats WHERE false' 2>mash-trace.jsonl
 ```
 
-Enable `MASH_TRACE=1` in the environment that starts the Mash server as well.
+Enable `MASH_TRACE=1` in the environment that starts the Ragabond server as well.
 For a native service, the server writes to `~/.mash/service/native/logs/server.log`.
 For Compose, read `docker compose logs mash`. Find the same `trace_id` in
 the client's `shared_http_request` and the server's `http_request` spans.
@@ -216,7 +216,7 @@ Use the service's private connection to Qdrant.
 ## Nothing is indexed yet
 
 Run setup. On a computer with no service configured it starts the
-[Mash service](installation.md#start-the-mash-service) here first; to use one
+[Ragabond service](installation.md#start-the-mash-service) here first; to use one
 running elsewhere, configure this machine's connection before you do.
 
 ```sh
@@ -234,7 +234,7 @@ and run `mash init` again. For existing histories, use
 [selected agents](installation.md#connect-your-histories). For older chats,
 check the [history range](indexing.md#add-older-history).
 
-## My agent cannot find Mash
+## My agent cannot find Ragabond
 
 Check the agent you want to use. For Claude Code, run:
 
@@ -242,7 +242,7 @@ Check the agent you want to use. For Claude Code, run:
 mash status --installation --agent claude-code
 ```
 
-Use `--agent codex` for Codex. For Copilot CLI, see [checks for your Mash version](agents.md#confirm-the-connection).
+Use `--agent codex` for Codex. For Copilot CLI, see [checks for your Ragabond version](agents.md#confirm-the-connection).
 Follow the report's `next_action` if it gives a repair. You can keep searching in the dashboard
 while you [set up the agent connection](agents.md#connect-claude-code-codex-or-copilot).
 
@@ -276,7 +276,7 @@ mash search 'auth_token' --intent exact-mention
 
 To search by meaning, [install the models](indexing.md#install-the-models)
 and [build search data](indexing.md#build-search-data). Model installation
-leaves your current settings in place. If you already use Mash, the guide
+leaves your current settings in place. If you already use Ragabond, the guide
 shows how to enable indexing by meaning in those settings.
 
 ## Embedding failed during indexing
@@ -318,7 +318,7 @@ machine, history range, and agent](find-missing-chat.md).
 
 ## A chat still shows what an older release read
 
-Mash skips a chat whose files have not changed since it last read them. When
+Ragabond skips a chat whose files have not changed since it last read them. When
 an upgrade changes how an agent's history is read, for example which folder a
 chat is filed under, chats indexed before the upgrade keep the old result
 until they change. To apply it to everything now:
@@ -341,7 +341,7 @@ command, restart it, and inspect its logs and status. Follow the
 [Compose view activation procedure](../deployment/compose/README.md#semantic-search).
 Replaying retained history preserves the source machine's ingestion coverage.
 
-## The index schema is older or newer than Mash
+## The index schema is older or newer than Ragabond
 
 Follow [upgrades and backups](upgrades.md). Keep a PostgreSQL backup and the
 matching service configuration before changing the service binary. Migrations
@@ -367,16 +367,16 @@ acknowledgements. All history searches use the configured service.
 
 ## Get help
 
-[Open a bug report](https://github.com/mashhq/mash/issues/new?template=bug_report.yml)
+[Open a bug report](https://github.com/ragabondhq/ragabond/issues/new?template=bug_report.yml)
 for problems with installation, setup, or everyday use. Include your operating
-system, how you tried to install Mash, the step that failed, and what you
+system, how you tried to install Ragabond, the step that failed, and what you
 expected to happen. If `mash --version` works, include its output. An installer
-error is enough to start a report if Mash never installed.
+error is enough to start a report if Ragabond never installed.
 
 GitHub issues are public. Share just the relevant error or a short excerpt from
-[`mash doctor`](#check-what-mash-sees). Remove any private paths, addresses,
+[`mash doctor`](#check-what-ragabond-sees). Remove any private paths, addresses,
 chat text, or credentials. Use made-up chat text if an example is needed.
 
-If you think Mash exposed private history, bypassed sign-in, or shipped a
-package with the wrong checksum, use [GitHub's private reporting form](https://github.com/mashhq/mash/security/advisories/new).
+If you think Ragabond exposed private history, bypassed sign-in, or shipped a
+package with the wrong checksum, use [GitHub's private reporting form](https://github.com/ragabondhq/ragabond/security/advisories/new).
 See [what to include in a security report](../SECURITY.md#report-a-vulnerability).

@@ -5,7 +5,7 @@
 use super::{Check, Finding, State};
 use std::path::Path;
 
-const GUIDE: &str = "https://getmash.io/upgrades/#upgrade-from-mash-03";
+const GUIDE: &str = "https://ragabond.ai/upgrades/#upgrade-from-mash-03";
 
 /// A finding when `home` (Mash's own directory) still holds that index.
 pub(super) fn index(home: &Path) -> Option<Finding> {

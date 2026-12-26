@@ -1,5 +1,5 @@
 ---
-// The desktop app in the menu bar: Mash's icon, and the panel it drops before
+// The desktop app in the menu bar: Ragabond's icon, and the panel it drops before
 // anything is typed, listing the chats most recently active. A made-up
 // history, as in the demo. The panel's own styles are with the page's other
 // windows, where the quick search band shows the same panel mid-search.
@@ -61,12 +61,12 @@ const recent: {
 
 <div class="bar-and-panel" aria-hidden="true">
   <div class="bar">
-    <b>Mash</b><span>File</span><span>Edit</span><span>View</span><span class="wide">Window</span><span class="wide">Help</span>
+    <b>Ragabond</b><span>File</span><span>Edit</span><span>View</span><span class="wide">Window</span><span class="wide">Help</span>
     <span class="tray"><img src="/mash-mark.svg" alt="" width="18" height="18" /></span>
     <span class="wide">Wed 25 Nov 10:42</span>
   </div>
   <div class="quick recent">
-    <div class="quick-q"><LineIcon name="search" size="1rem" /><b>Search Mash</b><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd></div>
+    <div class="quick-q"><LineIcon name="search" size="1rem" /><b>Search Ragabond</b><kbd>⌥</kbd><kbd>⇧</kbd><kbd>Space</kbd></div>
     <p class="quick-h" data-in>Recent</p>
     <ul>
       {recent.map((row, index) => (
@@ -78,7 +78,7 @@ const recent: {
         </li>
       ))}
     </ul>
-    <div class="quick-f"><span>Open chat <kbd>↵</kbd></span><i></i><span>Open Mash <kbd>⌘</kbd><kbd>O</kbd></span></div>
+    <div class="quick-f"><span>Open chat <kbd>↵</kbd></span><i></i><span>Open Ragabond <kbd>⌘</kbd><kbd>O</kbd></span></div>
   </div>
 </div>
 
@@ -103,7 +103,7 @@ const recent: {
     color: var(--text-strong);
     font-size: 0.75rem;
   }
-  /* Mash's icon, pressed: the panel below hangs from it. */
+  /* Ragabond's icon, pressed: the panel below hangs from it. */
   .tray {
     display: grid;
     place-items: center;

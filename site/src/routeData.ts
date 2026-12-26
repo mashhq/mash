@@ -19,11 +19,11 @@ function isGuidesDirectory(route: Route): boolean {
 }
 
 // The landing page's title and link previews carry the tagline: the title is
-// "Mash: Supercharged context for your agents." and a shared link shows the
+// "Ragabond: Supercharged context for your agents." and a shared link shows the
 // tagline under it. The page's own description, the longer paragraph under
 // the headline, stays the search engines' description.
 function brandLanding(route: Route): void {
-  const title = `Mash: ${tagline}`;
+  const title = `Ragabond: ${tagline}`;
   for (const entry of route.head) {
     if (entry.tag === "title") entry.content = title;
     const key = entry.attrs?.property ?? entry.attrs?.name;

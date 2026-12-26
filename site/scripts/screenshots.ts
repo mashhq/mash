@@ -124,7 +124,7 @@ try {
       content:
         "aside.demo{display:none!important} *{animation:none!important;transition:none!important;caret-color:transparent!important}",
     });
-    // Mashy's button floats over the bottom right corner of the page; a picture
+    // Bondito's button floats over the bottom right corner of the page; a picture
     // cropped to the page alone is taken without it.
     if (shot.withoutRail)
       await page.addStyleTag({ content: "#mashy-fab{visibility:hidden!important}" });
@@ -149,7 +149,7 @@ try {
   server.close();
 }
 
-/** Remove what the demo adds for itself, so the picture shows installed Mash. */
+/** Remove what the demo adds for itself, so the picture shows installed Ragabond. */
 async function removeAll(page: Page, selector: string): Promise<void> {
   await page.locator(selector).evaluateAll((found) => {
     for (const element of found) element.remove();

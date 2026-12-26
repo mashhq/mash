@@ -110,7 +110,7 @@ test("settings report the server history and model-key setup", async ({ page }) 
   const guide = page.getByRole("link", { name: "Set up Bondito", exact: true });
   await expect(guide).toHaveAttribute(
     "href",
-    "https://getmash.io/configuration/#the-dashboard-assistant",
+    "https://ragabond.ai/configuration/#the-dashboard-assistant",
   );
   // Guides open beside the dashboard, like every documentation link here.
   await expect(guide).toHaveAttribute("target", "_blank");
@@ -143,7 +143,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Settings guide", exact: true })).toHaveAttribute(
       "href",
-      "https://getmash.io/dashboard-settings/",
+      "https://ragabond.ai/dashboard-settings/",
     );
     await expect(page.getByRole("link", { name: "Connect an agent" })).toHaveAttribute(
       "href",
@@ -158,7 +158,7 @@ for (const width of [390, 1280]) {
     await expect(cursor).toHaveAccessibleDescription(/still look up chats already indexed/);
     await expect(page.getByRole("link", { name: "Remove an agent connection" })).toHaveAttribute(
       "href",
-      "https://getmash.io/agents/#disconnect-an-agent",
+      "https://ragabond.ai/agents/#disconnect-an-agent",
     );
     await cursor.click();
     await page.getByRole("radio", { name: "recent updates" }).click();
@@ -166,7 +166,7 @@ for (const width of [390, 1280]) {
     await expect(range).toHaveAccessibleDescription(/Chats already indexed stay searchable/);
     await expect(page.getByRole("link", { name: "How to remove an indexed chat" })).toHaveAttribute(
       "href",
-      "https://getmash.io/privacy/#remove-a-chat",
+      "https://ragabond.ai/privacy/#remove-a-chat",
     );
     await range.fill("30");
     await page.getByRole("switch", { name: "Hide credentials before upload" }).click();
@@ -363,7 +363,7 @@ test("a read-only dashboard names the file to edit, with a copy button and guide
   const note = page.getByText(/does not change settings/);
   await expect(note.getByRole("link", { name: "Why settings are read-only" })).toHaveAttribute(
     "href",
-    "https://getmash.io/dashboard-settings/#if-settings-are-read-only",
+    "https://ragabond.ai/dashboard-settings/#if-settings-are-read-only",
   );
   const footer = page.getByText(/Search and storage are configured on the Ragabond server/);
   await expect(footer.getByRole("link", { name: "Configuration guide" })).toBeVisible();

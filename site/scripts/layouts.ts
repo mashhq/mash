@@ -22,7 +22,7 @@ import { iconSvg } from "../src/icons.ts";
 
 /** Words the layouts add, in the page's language. */
 export interface LayoutStrings {
-  /** The question beside Mashy in the guides directory. */
+  /** The question beside Bondito in the guides directory. */
   readonly tip: string;
   /** The button under it that opens search. */
   readonly tipSearch: string;
@@ -69,7 +69,7 @@ const icons = {
 const copyIcon =
   '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>';
 
-/** A Mashy sticker, decorative beside the words it sits with. */
+/** A Bondito sticker, decorative beside the words it sits with. */
 const mashy = '<img class="mash-mashy-face" src="/mashy.png" alt="" width="64" height="51">';
 
 /**
@@ -167,7 +167,7 @@ function toolStacks(tree: Root): void {
 
 /**
  * The guides directory: the lead and a search tip, then one card per group of
- * guides. A heading with no list of its own ("Using Mash") still heads the
+ * guides. A heading with no list of its own ("Using Ragabond") still heads the
  * cards after it for screen readers, but takes no card. The last group, the
  * reference, spans the grid. Icons follow the cards' order, which a
  * translation would keep.
@@ -241,7 +241,7 @@ function guideCards(tree: Root, strings: LayoutStrings): void {
   tree.children = out;
 }
 
-/** The agents Mash reads, by the name a table row starts with. */
+/** The agents Ragabond reads, by the name a table row starts with. */
 const agentTiles: readonly [RegExp, string][] = [
   [/^Claude Code/, "claude-code"],
   [/^Codex/, "codex"],
@@ -386,7 +386,7 @@ function systemTables(tree: Root): void {
 
 /**
  * The quick start: the lead line is a cream callout; the closing paragraph
- * of the first-chat section is a tip beside Mashy; the prompt to paste into
+ * of the first-chat section is a tip beside Bondito; the prompt to paste into
  * an agent is a butter card with a copy button.
  */
 function quickStart(tree: Root, strings: LayoutStrings): void {

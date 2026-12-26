@@ -8,7 +8,7 @@ your other machines.
 
 ## Set up
 
-1. [Install Mash](https://getmash.io/installation/) and run `mash init`. It
+1. [Install Mash](https://ragabond.ai/installation/) and run `mash init`. It
    finds the chats your agents saved and indexes them on your Mac.
 2. Install this extension from the
    [Raycast Store](https://www.raycast.com/james_ko/mash).
@@ -46,7 +46,7 @@ after it, without leaving Raycast.
 | List Chats, List Messages | ⌘1, ⌘2 | Switches between one row per chat and one per matching message |
 | Search Everywhere | ⇧⌘F | Runs the same words in Mash's full search |
 
-Without the [Mash desktop app](https://getmash.io/downloads/), ↵ copies the
+Without the [Mash desktop app](https://ragabond.ai/downloads/), ↵ copies the
 resume command (or the message's ID), **Copy Link** becomes **Copy Message
 ID**, and **Search Everywhere** becomes **Copy Search Command**.
 
@@ -75,7 +75,7 @@ raw HTML as text, so nothing in your history loads a remote image by itself.
 
 The extension shows Mash's own message with the next step: try again, set
 Mash's location, or open the
-[troubleshooting guide](https://getmash.io/troubleshooting/). A machine that
+[troubleshooting guide](https://ragabond.ai/troubleshooting/). A machine that
 does not answer is listed with **↵ to retry**. Use a current Mash release; an
 older one may lack a command the extension runs.
 

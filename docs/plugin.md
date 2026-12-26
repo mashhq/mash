@@ -1,12 +1,12 @@
-# The Mash plugin for Claude Code, Codex, Copilot, OpenCode, Antigravity and Cursor
+# The Ragabond plugin for Claude Code, Codex, Copilot, OpenCode, Antigravity and Cursor
 
-The Mash plugin lets Claude Code, Codex, GitHub Copilot CLI, OpenCode,
-Antigravity, or Cursor look up previous work as you chat, save a decision when you ask, and open the Mash dashboard.
-It adds skills and hooks. Mash’s [MCP server](mcp.md) gives the agent the
+The Ragabond plugin lets Claude Code, Codex, GitHub Copilot CLI, OpenCode,
+Antigravity, or Cursor look up previous work as you chat, save a decision when you ask, and open the Ragabond dashboard.
+It adds skills and hooks. Ragabond’s [MCP server](mcp.md) gives the agent the
 search tools those skills use. You can also use MCP on its own and ask the agent
-to search with Mash.
+to search with Ragabond.
 
-- **Already using the Mash dashboard or terminal?** [Connect your agent](agents.md#connect-claude-code-codex-or-copilot)
+- **Already using the Ragabond dashboard or terminal?** [Connect your agent](agents.md#connect-claude-code-codex-or-copilot)
   without indexing again. Setup installs the plugin for agents it connects.
 - **Already installed the plugin from your agent’s marketplace?** [Finish setup in the agent](#finish-setup-in-the-agent).
 - **Starting from scratch?** Follow the [quick start](../README.md#quick-start),
@@ -24,50 +24,50 @@ Installation needs internet access. The hooks need Python 3.9 or later
 
 ### Start with the plugin
 
-Run the two terminal commands for your agent. If you already added the Mash
+Run the two terminal commands for your agent. If you already added the Ragabond
 marketplace, use the second command.
 
 #### Claude Code
 
 ```sh
-claude plugin marketplace add mashhq/mash
+claude plugin marketplace add ragabondhq/ragabond
 claude plugin install mash@mash
 ```
 
 #### Codex
 
 ```sh
-codex plugin marketplace add mashhq/mash
+codex plugin marketplace add ragabondhq/ragabond
 codex plugin add mash@mash
 ```
 
 #### Install in GitHub Copilot CLI
 
 ```sh
-copilot plugin marketplace add mashhq/mash
+copilot plugin marketplace add ragabondhq/ragabond
 copilot plugin install mash@mash
 ```
 
 ### Finish setup in the agent
 
 Start a new session. In Claude Code, run `/mash:setup`. In Codex or Copilot,
-say “Use the Mash setup skill to set up Mash on this computer.” The agent
+say “Use the Ragabond setup skill to set up Ragabond on this computer.” The agent
 reviews what will be installed and which chats to index with you, then shows
 you how to open the dashboard. Agent connections are optional. If you choose
-to connect Copilot CLI with Mash v0.1.1-alpha or earlier, [complete the Copilot connection](#github-copilot-cli)
+to connect Copilot CLI with Ragabond v0.1.1-alpha or earlier, [complete the Copilot connection](#github-copilot-cli)
 after setup.
 
-If you connected an agent, restart it and ask “Use Mash to find an earlier chat
+If you connected an agent, restart it and ask “Use Ragabond to find an earlier chat
 about authentication. Show me the message behind the answer.” Use a topic you
 have discussed before. To turn on the Codex hooks, open `/hooks` in Codex and review
-and trust Mash’s hooks. [Check a connection](agents.md#confirm-the-connection)
-if the agent cannot find Mash.
+and trust Ragabond’s hooks. [Check a connection](agents.md#confirm-the-connection)
+if the agent cannot find Ragabond.
 
 ## Skills and commands
 
 Ask “Pick up where Claude stopped” or “Check this plan against our earlier
 requirements.” One plugin provides nine workflow skills for questions like
-these and nine core skills for searching history and managing Mash.
+these and nine core skills for searching history and managing Ragabond.
 
 In Claude Code, use `/mash:resume`, `/mash:check your plan`, or the other names
 below after `/mash:`. In Codex and GitHub Copilot CLI, select the skill or ask
@@ -86,7 +86,7 @@ in plain words. In [OpenCode](#opencode), [Antigravity](#antigravity) and
 | “Does this plan respect what we agreed?” | `check` | Conflicts and omissions in a supplied plan or change, compared with earlier requirements and later corrections, with supporting messages. |
 | “Have we seen this error before?” | `troubleshoot` | Previous incidents, attempted fixes and their outcomes, with an assessment of what applies to the current problem. |
 | “What did our experiments actually show?” | `results` | A comparison of recorded results that preserves methods, versions, conditions, uncertainty, and references to supporting artifacts. |
-| “Chart my conversations by agent this month.” | `analyze` | Reproducible analytical queries, charts, source coverage and supporting messages through optional [Mash Insights](insights.md). |
+| “Chart my conversations by agent this month.” | `analyze` | Reproducible analytical queries, charts, source coverage and supporting messages through optional [Ragabond Insights](insights.md). |
 
 Workflows cite the history behind their answers and account for later
 corrections. They identify gaps in the available evidence. A reported test
@@ -97,13 +97,13 @@ fresh check where available. [Follow a sample handoff](pick-up-work.md#follow-a-
 
 | Ask | Skill | What you get |
 | --- | --- | --- |
-| “Set up Mash on this machine.” | `setup` | Guided installation, agent connections, and a check that you can find an earlier conversation. |
-| “Is Mash working? Why is yesterday's chat missing?” | `status` | Indexing, search, connection and synchronization readiness, with suggested repairs. |
-| “Open the Mash dashboard.” | `dashboard` | The [dashboard](dashboard.md) in your browser, optionally at a particular chat or memory. |
+| “Set up Ragabond on this machine.” | `setup` | Guided installation, agent connections, and a check that you can find an earlier conversation. |
+| “Is Ragabond working? Why is yesterday's chat missing?” | `status` | Indexing, search, connection and synchronization readiness, with suggested repairs. |
+| “Open the Ragabond dashboard.” | `dashboard` | The [dashboard](dashboard.md) in your browser, optionally at a particular chat or memory. |
 | “Find that conversation about deployment.” | `history` | Relevant conversations and messages, with sources. The agent also uses this when you refer to earlier work. |
 | “Remember that we deploy from main only.” | `save-memory` | A saved decision, preference or factual note with supporting evidence. “Note that…” works too. |
 | “Show saved memories about deployment.” | `show-memory` | Saved decisions, preferences and notes for a topic or project, with their sources and any need for review. |
-| “Let's review Mash's saved memories.” | `review-memory` | A guided review of unconfirmed, stale or conflicting records. You choose which to keep, correct, withdraw, remove or skip. |
+| “Let's review Ragabond's saved memories.” | `review-memory` | A guided review of unconfirmed, stale or conflicting records. You choose which to keep, correct, withdraw, remove or skip. |
 | “Forget that memory.” | `forget` | One saved record or indexed chat identified for correction or removal, with confirmation before deletion. |
 | “Save this conversation as a file.” | `export` | The chat's [Export menu](dashboard.md#save-a-transcript) for Markdown, HTML or PDF, or a Markdown file written by the agent when requested. |
 
@@ -116,8 +116,8 @@ permanent, so `forget` shows the target and asks for confirmation first.
 
 | When | What the plugin does | Turn it off |
 | --- | --- | --- |
-| A session starts | Shows the agent [an index of this project's saved records](records.md#recall-records) (one line each, at most 50 lines and 4,096 bytes), from every machine sharing your Mash service, and recent chats, and starts a background `mash index` at most once every ten minutes | `MASH_AUTO_INDEX=off` stops the indexing. `MASH_RECORD_RECALL=off` stops the saved records in session and file hints. Chat hints still appear. |
-| You send a message that looks back at earlier work, or names something the conversation has not mentioned | Reminds the agent to search Mash before guessing | `MASH_PROMPT_RECALL=off` |
+| A session starts | Shows the agent [an index of this project's saved records](records.md#recall-records) (one line each, at most 50 lines and 4,096 bytes), from every machine sharing your Ragabond service, and recent chats, and starts a background `mash index` at most once every ten minutes | `MASH_AUTO_INDEX=off` stops the indexing. `MASH_RECORD_RECALL=off` stops the saved records in session and file hints. Chat hints still appear. |
+| You send a message that looks back at earlier work, or names something the conversation has not mentioned | Reminds the agent to search Ragabond before guessing | `MASH_PROMPT_RECALL=off` |
 | You state a lasting decision or preference | Reminds the agent how to save it. A session that runs long without saving anything gets one reminder at most every fifteen minutes | `MASH_RECORD_CAPTURE=off` |
 | The agent reads a file in the project | Shows records and earlier chats about that file, once per file and session | `MASH_FILE_RECALL=off` |
 
@@ -126,11 +126,11 @@ arrives with what the agent read, just after the read, not before it.
 [Cursor](#cursor) gets no reminders with your messages.
 
 Set a switch in the environment the agent starts in. Every hook does nothing,
-silently, when Mash is missing, not set up, or slow to answer, so it never
-blocks the agent. The hooks call Mash on your machine. Excerpts they show at
+silently, when Ragabond is missing, not set up, or slow to answer, so it never
+blocks the agent. The hooks call Ragabond on your machine. Excerpts they show at
 session start or on file reads enter the agent’s context, which it can send to
 its model provider. Enabled hooks can run without an MCP connection. For
-dashboard or terminal use only, [remove any installed Mash plugin](#update-or-remove-the-plugin)
+dashboard or terminal use only, [remove any installed Ragabond plugin](#update-or-remove-the-plugin)
 and [disconnect the agent](agents.md#disconnect-an-agent).
 [When history can leave your machine](privacy.md#when-history-can-leave-your-machine)
 
@@ -159,9 +159,9 @@ To remove the search tools too, [disconnect the agent](agents.md#disconnect-an-a
 ## GitHub Copilot CLI
 
 Mash 0.2.0 and later connect GitHub Copilot CLI from `mash init` when
-`copilot` is on your `PATH`. In v0.1.1-alpha and earlier, Mash can read
-Copilot’s saved chats, and you can manually give Copilot access to Mash search.
-After [setting up Mash](../README.md#quick-start), register its tools from a
+`copilot` is on your `PATH`. In v0.1.1-alpha and earlier, Ragabond can read
+Copilot’s saved chats, and you can manually give Copilot access to Ragabond search.
+After [setting up Ragabond](../README.md#quick-start), register its tools from a
 terminal.
 
 ```sh
@@ -170,11 +170,11 @@ copilot mcp add mash -- mash mcp
 
 If Copilot cannot find `mash`, replace the executable after `--` with the
 quoted full path to your installation. Optionally [install the Copilot plugin](#install-in-github-copilot-cli)
-for skills and hooks. Open a new Copilot session and ask it to use Mash to
+for skills and hooks. Open a new Copilot session and ask it to use Ragabond to
 find an earlier chat. `copilot mcp list` shows `mash`, and `copilot plugin list`
 shows `mash@mash` if you installed the plugin.
 
-In v0.1.1-alpha and earlier, remove the Copilot connection before uninstalling Mash.
+In v0.1.1-alpha and earlier, remove the Copilot connection before uninstalling Ragabond.
 If you installed the plugin, run its removal command too.
 
 ```sh
@@ -203,10 +203,10 @@ plugin comes in two parts:
 
 - `mash init` writes `~/.mash/plugin/opencode`, which holds the skills and
   the recall scripts, so they match your `mash`. Rerun `mash init` after
-  upgrading Mash to refresh it; `mash status --installation` says when it is
+  upgrading Ragabond to refresh it; `mash status --installation` says when it is
   out of date.
 - It has OpenCode install a small package that runs them, with
-  `opencode plugin add 'github:mashhq/mash#main::path:plugins/mash/opencode'`.
+  `opencode plugin add 'github:ragabondhq/ragabond#main::path:plugins/mash/opencode'`.
   This step needs network access and Git. OpenCode keeps that package up to
   date itself. `mash init --marketplace OWNER/REPO` installs it from a fork.
 - It registers the search tools with `opencode mcp add --global mash`. Both
@@ -227,13 +227,13 @@ What to expect:
   the chat is indexed.
 - `mash init --backfill-memory` does not accept OpenCode.
 - OpenCode 1 gets the search tools only. It had another plugin API, for
-  which Mash has no plugin: `mash init` registers the tools and says to
+  which Ragabond has no plugin: `mash init` registers the tools and says to
   upgrade OpenCode.
 
 To disconnect, run `opencode plugin list` and pass the source it shows for
 `mash` to `opencode plugin remove`. OpenCode has no command that removes a
 server: delete the `"mash"` entry under `"mcp"`, `"servers"` in its config
-file. [`mash uninstall`](uninstall.md) removes the folder Mash wrote and
+file. [`mash uninstall`](uninstall.md) removes the folder Ragabond wrote and
 names those two steps; it never edits OpenCode's file.
 
 ## Antigravity
@@ -248,7 +248,7 @@ network access:
   the plugin to `~/.mash/plugin/antigravity` and runs `agy plugin install` on
   that folder, which copies it to `~/.gemini/config/plugins/mash`. Antigravity
   loads the copy.
-- Rerun `mash init` after upgrading Mash: it has `agy` install the newer
+- Rerun `mash init` after upgrading Ragabond: it has `agy` install the newer
   plugin over the copy. `mash status --installation` says when the copy is
   out of date, and when you have turned it off with `agy plugin disable mash`.
 - Skills have a `mash-` prefix, because Antigravity lists a plugin's skills
@@ -279,28 +279,28 @@ Mash 0.3.3 and later connect Cursor from `mash init` when Cursor is on
 the machine: its CLI (`cursor-agent`) or the editor's `cursor` command is on
 your `PATH`, or `~/.cursor` exists. No command-line program is needed.
 
-Cursor is the one agent whose own files Mash writes. Every other agent is
+Cursor is the one agent whose own files Ragabond writes. Every other agent is
 connected through that agent's own commands, but Cursor's CLI has no command
 that adds an MCP server and none that installs a plugin. So `mash init`
 writes exactly two things in `~/.cursor`, and nothing else there:
 
 - **A `mash` entry under `mcpServers` in `~/.cursor/mcp.json`**, which runs
-  the search tools. Mash creates the file if there is none. Every other
+  the search tools. Ragabond creates the file if there is none. Every other
   server and setting in it stays exactly as written. If the file is not
-  valid JSON, Mash does not touch it and tells you; fix the file and rerun
+  valid JSON, Ragabond does not touch it and tells you; fix the file and rerun
   `mash init`.
 - **The folder `~/.cursor/plugins/local/mash`**, Cursor's place for a local
   plugin. It is a copy of `~/.mash/plugin/cursor`, which comes with `mash`
-  itself and needs no network access. Mash replaces only that folder.
+  itself and needs no network access. Ragabond replaces only that folder.
 
 What to expect:
 
 - Cursor may show the `mash` server as needing approval. When `cursor-agent`
   is installed, `mash init` runs `cursor-agent mcp enable mash` for you. If
   that fails, for example because you are signed out, or you have no CLI,
-  run it yourself or approve `mash` in Cursor's settings. Mash cannot see
+  run it yourself or approve `mash` in Cursor's settings. Ragabond cannot see
   what you have approved, so `mash status --installation` repeats this advice.
-- Rerun `mash init` after upgrading Mash: it replaces the folder with the
+- Rerun `mash init` after upgrading Ragabond: it replaces the folder with the
   newer plugin. `mash status --installation` says when the copy is out of
   date.
 - Skills have a `mash-` prefix: `mash-save-memory`, `mash-show-memory`,
@@ -318,17 +318,17 @@ What to expect:
   still ask it to remember something once the chat is indexed.
 - `mash init --backfill-memory` does not accept Cursor.
 
-If you also use Mash's Claude Code plugin, Cursor may show Mash's skills and
+If you also use Ragabond's Claude Code plugin, Cursor may show Ragabond's skills and
 recall twice. By default Cursor imports Claude Code's plugins, skills and
 hooks from `~/.claude`. To stop that, turn off **Include Third-Party Plugins,
 Skills, and Other Configs** under Cursor Settings → Agents → Third-Party
 Imports. That switch covers everything Cursor imports from other agents, not
-only Mash.
+only Ragabond.
 
 To disconnect, delete the `"mash"` entry under `"mcpServers"` in
 `~/.cursor/mcp.json` and the folder `~/.cursor/plugins/local/mash`.
 [`mash uninstall`](uninstall.md) deletes both for you. It keeps the file,
-with an empty `mcpServers` when Mash's was the only server.
+with an empty `mcpServers` when Ragabond's was the only server.
 
 ## Check that it is working
 
@@ -340,4 +340,4 @@ Each agent's `connection` is `full` when the tools and plugin are both in
 place, and `mcp-only` when only the tools are connected. `next_action` gives
 the next step when an integration needs attention. For Copilot in v0.1.1-alpha and
 earlier, use [Copilot’s own checks](#github-copilot-cli).
-[Use Mash with your agent](agents.md#confirm-the-connection)
+[Use Ragabond with your agent](agents.md#confirm-the-connection)

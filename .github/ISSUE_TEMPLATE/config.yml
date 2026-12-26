@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/mashhq/mash/security/advisories/new
     about: Report a vulnerability privately instead of opening an issue.
   - name: Documentation
-    url: https://getmash.io
+    url: https://ragabond.ai
     about: Setup, search, sharing and troubleshooting guides.

@@ -20,7 +20,7 @@
   --type-sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --type-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   /* Surfaces: the page, the docs header, raised cards and windows, tiles
-     inside them, the alternate bands, Mashy's band, hover, the current page
+     inside them, the alternate bands, Bondito's band, hover, the current page
      in the sidebar, and code. */
   --surface-page: #141311;
   --surface-nav: #1b1a17;
@@ -118,7 +118,7 @@
   --chart-4: #27a27a;
   --chart-5: #8f7fe6;
   --chart-other: #6f6a61;
-  /* Brand colours of the projects Mash is built with. */
+  /* Brand colours of the projects Ragabond is built with. */
   --stack-tauri: #24c8d8;
   --stack-qdrant: #dc244c;
   --stack-tokio: #f3efe6;
@@ -161,7 +161,7 @@
   --desk-bar: rgba(20, 19, 17, 0.55);
   --desk-panel: rgba(35, 33, 29, 0.94);
   --desk-row-on: rgba(255, 250, 240, 0.07);
-  /* The Mash tile, drawn in CSS for the small mark inside the menu bar. */
+  /* The Ragabond tile, drawn in CSS for the small mark inside the menu bar. */
   --mark-top: #3b7ad6;
   --mark-bottom: #2a62b8;
   /* The app icon the landing page features: the same tile and mark, a soft

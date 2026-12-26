@@ -4,7 +4,7 @@
 use super::Client;
 use crate::AppError;
 
-const START_GUIDE: &str = "https://getmash.io/installation/#start-the-mash-service";
+const START_GUIDE: &str = "https://ragabond.ai/installation/#start-the-ragabond-service";
 
 /// How to start Qdrant, readable offline. A plain-HTTP endpoint on this
 /// machine is the Mash service's own Qdrant, which `mash services start` runs; any

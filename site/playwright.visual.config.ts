@@ -55,7 +55,7 @@ export default defineConfig({
     deviceScaleFactor: 1,
     locale: "en-US",
     timezoneId: "UTC",
-    // Stops Mashy's examples from changing by themselves; the page's scenes
+    // Stops Bondito's examples from changing by themselves; the page's scenes
     // do not ask, and the landing page's test plays them to their end.
     reducedMotion: "reduce",
     launchOptions: { args: ["--hide-scrollbars"] },

@@ -1,8 +1,8 @@
 # MCP tool reference
 
-<!-- Generated from Mash's tool definitions by `just generate-docs`; do not edit. -->
+<!-- Generated from Ragabond's tool definitions by `just generate-docs`; do not edit. -->
 
-These are the tools an agent sees once [Mash is connected](agents.md), or that
+These are the tools an agent sees once [Ragabond is connected](agents.md), or that
 [another MCP client](mcp.md) can call. You rarely call them yourself: ask your
 agent in plain words and it picks the tool. Open a tool to see what it does
 and accepts; the descriptions are the ones your agent reads.
@@ -141,7 +141,7 @@ read tools against your own history.
 <details class="mash-tool read" id="tool-resume_context">
 <summary><span class="badge">READ</span><code>resume_context</code><span class="about">Recover where work stopped in a project or a specific chat.</span></summary>
 <ul>
-<li>Returns recent dialogue, explicit Mash handoffs and recorded choices or outcomes with openable message citations.</li>
+<li>Returns recent dialogue, explicit Ragabond handoffs and recorded choices or outcomes with openable message citations.</li>
 <li>The last 14 days are the default for a project.</li>
 <li>Use before_ms to replay from a past cutoff.</li>
 <li>Never indexes or calls a model.</li>
@@ -194,7 +194,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-trace_change">
-<summary><span class="badge">READ</span><code>trace_change</code><span class="about">Trace what Mash observed after a cited message.</span></summary>
+<summary><span class="badge">READ</span><code>trace_change</code><span class="about">Trace what Ragabond observed after a cited message.</span></summary>
 <ul>
 <li>Give its lookup.view as anchor.</li>
 <li>Returns cited file, commit, issue and PR references, with made, edited, read and mentioned distinguished.</li>
@@ -274,10 +274,10 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-ask_mashy">
-<summary><span class="badge">WRITE</span><code>ask_mashy</code><span class="about">Ask Mashy to gather and synthesize evidence from retained Mash history.</span></summary>
+<summary><span class="badge">WRITE</span><code>ask_mashy</code><span class="about">Ask Bondito to gather and synthesize evidence from retained Ragabond history.</span></summary>
 <ul>
 <li>Uses the configured model service and can incur charges.</li>
-<li>Use only when the person asks for Mashy.</li>
+<li>Use only when the person asks for Bondito.</li>
 <li>Requires MASH_MCP_ALLOW_MASHY=1 on this MCP server.</li>
 <li>Set handoff=true to get actionable gaps.</li>
 <li>Select a registered tool_set or supply inline tools you can run for read-only evidence.</li>
@@ -286,14 +286,14 @@ read tools against your own history.
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>question</code><small>text</small><b>required</b></span><span class="about">The new question about Mash history. The configured model provider receives it.</span></div>
-<div class="param"><span class="name"><code>conversation_id</code><small>text</small></span><span class="about">An opaque ID reused within one conversation for provider routing. Mash stores no session for it.</span></div>
+<div class="param"><span class="name"><code>question</code><small>text</small><b>required</b></span><span class="about">The new question about Ragabond history. The configured model provider receives it.</span></div>
+<div class="param"><span class="name"><code>conversation_id</code><small>text</small></span><span class="about">An opaque ID reused within one conversation for provider routing. Ragabond stores no session for it.</span></div>
 <div class="param"><span class="name"><code>handoff</code><small>true or false</small></span><span class="about">Return actionable gaps to a calling agent. Send findings back in normal follow-up messages.</span></div>
 <div class="param"><span class="name"><code>messages</code><small>list of object</small></span><span class="about">Recent user and assistant turns before this question, oldest first. Reuse them for follow-ups.</span></div>
 <div class="param"><span class="name"><code>open_chat</code><small>object</small></span><span class="about">The archived chat and owning machine for questions about a specific chat.</span></div>
 <div class="param"><span class="name"><code>tool_results</code><small>list of object</small></span><span class="about">Results of the preceding batch of caller tool requests, identified by ID and name.</span></div>
-<div class="param"><span class="name"><code>tool_set</code><small>text</small></span><span class="about">Name of a group tool set registered in the Mash service's configuration. Use either <code>tool_set</code> or inline tools.</span></div>
-<div class="param"><span class="name"><code>tools</code><small>list of object</small></span><span class="about">Optional read-only tools the calling agent can run when Mashy requests them.</span></div>
+<div class="param"><span class="name"><code>tool_set</code><small>text</small></span><span class="about">Name of a group tool set registered in the Ragabond service's configuration. Use either <code>tool_set</code> or inline tools.</span></div>
+<div class="param"><span class="name"><code>tools</code><small>list of object</small></span><span class="about">Optional read-only tools the calling agent can run when Bondito requests them.</span></div>
 <div class="param"><span class="name"><code>utc_offset</code><small>whole number</small></span><span class="about">Minutes east of UTC for date words such as “yesterday”. Defaults to UTC.</span></div>
 </div>
 </details>
@@ -338,7 +338,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-query_analytics_builder">
-<summary><span class="badge">READ</span><code>query_analytics_builder</code><span class="about">Run a structured analytical request through Mash's SQL compiler.</span></summary>
+<summary><span class="badge">READ</span><code>query_analytics_builder</code><span class="about">Run a structured analytical request through Ragabond's SQL compiler.</span></summary>
 <ul>
 <li>Discover measures, fields and executable examples with describe_analytics_builder.</li>
 <li>For prompting by agent and machine, choose version 1, measure prompts and group_by agent and machine.</li>
@@ -351,7 +351,7 @@ read tools against your own history.
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>request</code><small>object (<code>AnalyticsBuilderRequest</code>)</small><b>required</b></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Mash returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Ragabond returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
 </div>
 </details>
 
@@ -359,7 +359,7 @@ read tools against your own history.
 <summary><span class="badge">READ</span><code>insights_activity_chart</code><span class="about">Count the chats started each day over a period of up to 30 days, excluding subagents.</span></summary>
 <ul>
 <li>Supply start (inclusive) and end (exclusive) as UTC epoch milliseconds.</li>
-<li>Render the interactive Mash Insights chart when the host supports MCP Apps.</li>
+<li>Render the interactive Ragabond Insights chart when the host supports MCP Apps.</li>
 <li>Set detail to true for a bounded list of chats over a range of up to 24 hours.</li>
 <li>Results include rows, coverage and warnings.</li>
 </ul>
@@ -375,7 +375,7 @@ read tools against your own history.
 <details class="mash-tool read" id="tool-describe_analytics">
 <summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Advanced SQL tool.</span></summary>
 <ul>
-<li>Describe Mash Insights analytical views and their columns for a custom read-only query.</li>
+<li>Describe Ragabond Insights analytical views and their columns for a custom read-only query.</li>
 <li>Start with typed history and analytics tools for ordinary questions.</li>
 </ul>
 <p class="none">Takes no parameters.</p>
@@ -392,7 +392,7 @@ read tools against your own history.
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>sql</code><small>text</small><b>required</b></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Mash returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
+<div class="param"><span class="name"><code>chart</code><small>object</small></span><span class="about">Renderer-neutral chart hint: which result columns to draw and how.  Ragabond returns the data and this hint; each surface draws it with its own tools. Columns name the result's columns. Draw rows in their returned order (the query's ORDER BY is the sort), except a heatmap's numeric and date axes, which ascend. Stacked kinds stack the y values of each color group from zero. <code>x_title</code> and <code>y_title</code> name the axes and carry units, for example "Seconds".</span></div>
 <div class="param"><span class="name"><code>limits</code><small>object</small></span><span class="about"><small>Default <code>{"max_bytes":1000000,"max_rows":1000,"timeout_ms":10000}</code>.</small></span></div>
 <div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>parameters</code><small>object</small></span><span class="about"></span></div>
@@ -413,7 +413,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-annotate">
-<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message.</span></summary>
+<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Ragabond service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message.</span></summary>
 <ul>
 <li>Use chat to read saved notes and describe_analytics_builder to discover aggregate coverage measures before starting any annotation. estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
 <li>A run stops admitting chats once it would spend more than that estimate plus the group's margin (20% unless configured): its status then says over_estimate, what it wrote is kept, and a new estimate covers the rest, for the person to agree to again.</li>
@@ -435,7 +435,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-explore_links">
-<summary><span class="badge">READ</span><code>explore_links</code><span class="about">Read the links Mash already stores around one thing, the graph the dashboard's explorer draws: chats in projects, a chat's chapters, the subjects of its choices, the PRs, issues, commits and files it referenced (made, edited, read or mentioned), its topics and their parents, the chats a memory cites and links between memories. find gives nodes whose label contains a text; node (kind, scope, key as find returns them) gives its neighbours, a capped number per kind of link and direction, latest first, with how many more there are (more), each link's evidence message (open it with view) and how many selected chats the derived links cover.</span></summary>
+<summary><span class="badge">READ</span><code>explore_links</code><span class="about">Read the links Ragabond already stores around one thing, the graph the dashboard's explorer draws: chats in projects, a chat's chapters, the subjects of its choices, the PRs, issues, commits and files it referenced (made, edited, read or mentioned), its topics and their parents, the chats a memory cites and links between memories. find gives nodes whose label contains a text; node (kind, scope, key as find returns them) gives its neighbours, a capped number per kind of link and direction, latest first, with how many more there are (more), each link's evidence message (open it with view) and how many selected chats the derived links cover.</span></summary>
 <ul>
 <li>Expand further by calling again with a neighbour.</li>
 <li>For counts across the whole history, query the graph_edges and graph_nodes views with query_analytics instead.</li>
@@ -457,7 +457,7 @@ read tools against your own history.
 <summary><span class="badge">WRITE</span><code>record</code><span class="about">Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note.</span></summary>
 <ul>
 <li>A note is anything else the person asks you to keep, such as where something runs; save one only on their request.</li>
-<li>Cite evidence by message_id, or your own session by session_id, with the exact words of one message (line breaks and space runs may differ); Mash finds a session's message once it is indexed; when it is not yet, Mash indexes that session, or waits for the index watcher, for up to about 40 seconds, reporting progress when the request carries a progress token, then answers a retryable error, so try again in a minute.</li>
+<li>Cite evidence by message_id, or your own session by session_id, with the exact words of one message (line breaks and space runs may differ); Ragabond finds a session's message once it is indexed; when it is not yet, Ragabond indexes that session, or waits for the index watcher, for up to about 40 seconds, reporting progress when the request carries a progress token, then answers a retryable error, so try again in a minute.</li>
 <li>A refusal names the evidence item that failed.</li>
 <li>An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates.</li>
 <li>Endorsements must quote the person's own message, not hook, task, program or another agent's text on their side.</li>
@@ -653,7 +653,7 @@ read tools against your own history.
 <ul>
 <li>A project is a repository, keyed by its address in one spelling (github.com/owner/name), or a folder on one machine when there is no repository; records saved under a scope belong to its project on every machine.</li>
 <li>Link (join) says two things are the same: an alias makes an earlier address of the repository, a fork, a folder, or a folder that moved part of a project, and nothing is rewritten.</li>
-<li>Mash adds an alias by itself only for a rename: the same folder seen under a new address that kept the repository's name or owner. list shows each project's aliases, detected or confirmed, and cases: folders whose chats ran under addresses that are not one project. detach removes an alias (an address Mash had joined then stands alone and is not joined again). describe sets the project's name, colour and icon. move says records belong somewhere else: name them by records (IDs) or by from (a scope, with optional kind, after, before) and give to; the first call is a preview that counts and lists what would move and returns a revision, and nothing moves until the same call is repeated with confirm set to that revision, after the person agreed to the preview.</li>
+<li>Ragabond adds an alias by itself only for a rename: the same folder seen under a new address that kept the repository's name or owner. list shows each project's aliases, detected or confirmed, and cases: folders whose chats ran under addresses that are not one project. detach removes an alias (an address Ragabond had joined then stands alone and is not joined again). describe sets the project's name, colour and icon. move says records belong somewhere else: name them by records (IDs) or by from (a scope, with optional kind, after, before) and give to; the first call is a preview that counts and lists what would move and returns a revision, and nothing moves until the same call is repeated with confirm set to that revision, after the person agreed to the preview.</li>
 <li>A moved record gains a revision that keeps the scope it moved from, so moving it back undoes it; its statement, saved time, review state, evidence and confirmations are unchanged.</li>
 <li>Records of every machine move to an address or to personal; a folder or a chat is this machine's, so only its records move there and elsewhere counts the others.</li>
 </ul>
@@ -691,7 +691,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-doctor">
-<summary><span class="badge">READ</span><code>doctor</code><span class="about">Examine this machine and say what is wrong and how to repair it: configuration, service readiness, pending uploads, the watcher, running Mash processes, agent integrations and the agent's own transcript retention.</span></summary>
+<summary><span class="badge">READ</span><code>doctor</code><span class="about">Examine this machine and say what is wrong and how to repair it: configuration, service readiness, pending uploads, the watcher, running Ragabond processes, agent integrations and the agent's own transcript retention.</span></summary>
 <ul>
 <li>Each finding is ok, warning or problem, with its cause and the command that repairs it. healthy is false when any problem is found.</li>
 <li>Changes nothing: never indexes, migrates, downloads or restarts.</li>
@@ -716,7 +716,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-index">
-<summary><span class="badge">WRITE</span><code>index</code><span class="about">Read configured native agent histories and upload them to the Mash service.</span></summary>
+<summary><span class="badge">WRITE</span><code>index</code><span class="about">Read configured native agent histories and upload them to the Ragabond service.</span></summary>
 <ul>
 <li>Pending uploads survive interruptions and resume with the same receipt identity. full rereads admitted sources.</li>
 <li>Provider and time selectors limit discovery.</li>
@@ -740,7 +740,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-forget">
-<summary><span class="badge">WRITE</span><code>forget</code><span class="about">Forget a chat or message owned by this machine in the Mash service.</span></summary>
+<summary><span class="badge">WRITE</span><code>forget</code><span class="about">Forget a chat or message owned by this machine in the Ragabond service.</span></summary>
 <ul>
 <li>Returns the committed history revision.</li>
 </ul>
@@ -752,7 +752,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-export_history">
-<summary><span class="badge">WRITE</span><code>export_history</code><span class="about">Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence.</span></summary>
+<summary><span class="badge">WRITE</span><code>export_history</code><span class="about">Export this machine's canonical history from the configured Ragabond service to a new private directory, including attachments, memories and deletion evidence.</span></summary>
 <ul>
 <li>The archive contains sensitive canonical history.</li>
 </ul>
@@ -763,7 +763,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool write" id="tool-import_history">
-<summary><span class="badge">WRITE</span><code>import_history</code><span class="about">Verify and import a canonical archive into the configured Mash service.</span></summary>
+<summary><span class="badge">WRITE</span><code>import_history</code><span class="about">Verify and import a canonical archive into the configured Ragabond service.</span></summary>
 <ul>
 <li>Requires a newly configured machine with an unused upload queue.</li>
 <li>Preserves chat, message and memory identities and rebuilds search data.</li>

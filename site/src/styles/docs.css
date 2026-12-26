@@ -1,6 +1,6 @@
 /*
  * The blocks inside a docs page, drawn as the dashboard draws its own: code
- * windows, ringed tables, callouts with a pat of butter light, Mashy's tips,
+ * windows, ringed tables, callouts with a pat of butter light, Bondito's tips,
  * the tool reference's rows, the guides' cards, and the agents' and systems'
  * marks. scripts/layouts.ts adds the classes this file names to the
  * generated pages. Every colour, line, corner and typeface comes from a role
@@ -315,7 +315,7 @@
   height: 1.0625rem;
 }
 
-/* Mashy beside a tip, on a raised card. */
+/* Bondito beside a tip, on a raised card. */
 .sl-markdown-content .mash-mashy,
 .mash-mashy {
   display: flex;

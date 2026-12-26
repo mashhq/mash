@@ -38,7 +38,7 @@ pub(super) fn write_configuration(
     };
     if providers.is_empty() && !connecting_only {
         return Err(AppError::configuration(
-            "no supported agent history was found in its default location. Save a chat with a supported agent, then run `mash init` again. If your chats are stored elsewhere, choose their folder in interactive setup. See https://getmash.io/troubleshooting/#nothing-is-indexed-yet",
+            "no supported agent history was found in its default location. Save a chat with a supported agent, then run `mash init` again. If your chats are stored elsewhere, choose their folder in interactive setup. See https://ragabond.ai/troubleshooting/#nothing-is-indexed-yet",
         ));
     }
     let text = if let Some(plan) = plan {

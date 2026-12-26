@@ -6,7 +6,7 @@ import { settle } from "./settle.ts";
 
 const pages = [
   { name: "docs", path: "/search-across-machines/", shows: "Search across your machines" },
-  { name: "downloads", path: "/downloads/", shows: "Download and verify Mash" },
+  { name: "downloads", path: "/downloads/", shows: "Download and verify Ragabond" },
   { name: "supported-agents", path: "/supported-agents/", shows: "Supported agents" },
   { name: "not-found", path: "/no-such-page/", shows: "Page not found" },
 ] as const;

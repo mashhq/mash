@@ -177,7 +177,7 @@ impl Build {
     pub fn require_intent(&self, intent: super::exact::Intent) -> Result<(), AppError> {
         if intent == super::exact::Intent::RelatedDiscussion && !self.dense_enabled() {
             return Err(AppError::usage(
-                "related-discussion needs semantic search, which this configuration turns off (word search only); search with --intent exact-mention, or run `mash models install`, then update your existing configuration as shown at https://getmash.io/indexing/#enable-semantic-search",
+                "related-discussion needs semantic search, which this configuration turns off (word search only); search with --intent exact-mention, or run `mash models install`, then update your existing configuration as shown at https://ragabond.ai/indexing/#enable-semantic-search",
             ));
         }
         Ok(())

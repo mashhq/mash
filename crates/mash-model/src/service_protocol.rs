@@ -38,7 +38,7 @@ pub const OLDEST_HEADER: &str = "x-mash-oldest-protocol";
 pub const VERSION_HEADER: &str = "x-mash-version";
 
 /// Where to read how to upgrade the service or a machine.
-const GUIDE: &str = "https://getmash.io/upgrades/";
+const GUIDE: &str = "https://ragabond.ai/upgrades/";
 
 /// A Mash service as its answers describe it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

@@ -165,7 +165,7 @@ pub async fn run(paths: Paths, options: Options, action: Action) -> Result<(), A
     let Options { port, public, .. } = options;
     let Some(supervisor) = Supervisor::current() else {
         return Err(AppError::usage(
-            "`mash dash remote` manages a user service and is available on Linux and macOS; on other systems follow https://getmash.io/dashboard/#set-it-up-by-hand",
+            "`mash dash remote` manages a user service and is available on Linux and macOS; on other systems follow https://ragabond.ai/dashboard/#set-it-up-by-hand",
         ));
     };
     if public && !FUNNEL_PORTS.contains(&port) {

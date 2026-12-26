@@ -3,7 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 const phone = { width: 390, height: 844 };
 const steps = [
   "You chat with Codex",
-  "Mash remembers",
+  "Ragabond remembers",
   "Later, you ask Claude",
   "Claude already knows",
 ];
@@ -24,7 +24,7 @@ const left = (band: Locator) => track(band).evaluate((node) => node.scrollLeft);
 const off = async (band: Locator, count: number, step: number) =>
   Math.abs((await left(band)) - count * step);
 
-test("the plugin band comes after the prompts and Insights, and the surfaces and machines after Mashy", async ({
+test("the plugin band comes after the prompts and Insights, and the surfaces and machines after Bondito", async ({
   page,
 }) => {
   await page.goto("/");

@@ -1,15 +1,15 @@
 # Open the dashboard on another device
 
-Use the Mash dashboard from your phone without installing Mash on it. The
-computer running Mash serves the dashboard over HTTPS through your private
+Use the Ragabond dashboard from your phone without installing Ragabond on it. The
+computer running Ragabond serves the dashboard over HTTPS through your private
 Tailscale network, called a tailnet. Your tailnet's access rules still apply.
 [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)
 
 ## Open it from your phone
 
-1. On a Linux or macOS computer configured for your Mash service, connect
+1. On a Linux or macOS computer configured for your Ragabond service, connect
    [Tailscale](https://tailscale.com/download) and enable HTTPS for your tailnet.
-   Linux needs a systemd user session. If Mash is still running from an earlier
+   Linux needs a systemd user session. If Ragabond is still running from an earlier
    `mash dash` command on port 8790, close it first or choose another port.
    [Enable HTTPS in Tailscale](https://tailscale.com/docs/how-to/set-up-https-certificates)
 2. On that computer, run this in a terminal.
@@ -18,7 +18,7 @@ Tailscale network, called a tailnet. Your tailnet's access rules still apply.
    mash dash remote
    ```
 
-   Mash starts a user service, sets up the private HTTPS address, and prints
+   Ragabond starts a user service, sets up the private HTTPS address, and prints
    the address and a one-time code. In an interactive terminal, it also shows
    a QR code. Look for `dashboard` and `code` in the output. You can close the
    terminal and leave the service running. Keep the host awake and connected
@@ -57,16 +57,16 @@ fragment from the browser address before it signs in.
 
 <span id="serve-a-shared-index"></span>
 
-## Read history from your Mash service
+## Read history from your Ragabond service
 
 Configure the dashboard host's [service connection](shared-index.md).
 The dashboard uses its machine token to read the group's retained history.
-If you connected through Setup or `mash init --join`, Mash can read the saved token from
+If you connected through Setup or `mash init --join`, Ragabond can read the saved token from
 `~/.mash/node.env`. Open a chat from another computer to check.
 [Search across your machines](search-across-machines.md)
 
 Set the configured machine token variable in the shell
-where you run `mash dash remote`. Mash saves the token for the service in
+where you run `mash dash remote`. Ragabond saves the token for the service in
 `~/.mash/dashboard.env`, readable only by your user. On macOS, the LaunchAgent
 also stores the service environment in
 `~/Library/LaunchAgents/dev.mash.dash.plist` and writes its output to
@@ -80,7 +80,7 @@ of its own. Run the normal command on that configured host.
 mash dash remote
 ```
 
-Chats, search and memories come from the Mash service.
+Chats, search and memories come from the Ragabond service.
 
 ## Allow access from outside your tailnet
 
@@ -103,16 +103,16 @@ Open the printed address and enter the code, or scan the QR code. Run
 ## Set it up by hand
 
 Use this approach on Windows or when you manage your own HTTPS reverse
-proxy, such as Caddy. Keep Mash listening on loopback and put the HTTPS
+proxy, such as Caddy. Keep Ragabond listening on loopback and put the HTTPS
 proxy in front of it.
 
 1. On the host, forward an HTTPS address to `http://127.0.0.1:8790`. With
    Tailscale, run `tailscale serve --bg 8790` and use the HTTPS address it
    prints. [Tailscale Serve command](https://tailscale.com/docs/reference/tailscale-cli/serve)
-2. In the shell that will run Mash, set a private token of at least 32
+2. In the shell that will run Ragabond, set a private token of at least 32
    printable ASCII characters without spaces as the `MASH_DASH_TOKEN`
    environment variable. For example, generate it with a password manager.
-3. On the host, start Mash with the name from the HTTPS address. Replace
+3. On the host, start Ragabond with the name from the HTTPS address. Replace
    `laptop.your-tailnet.ts.net` with your own hostname.
 
    ```sh
@@ -122,7 +122,7 @@ proxy in front of it.
    Include the port in `--allow-host` if the browser address shows one.
    Repeat `--allow-host` to allow more than one name.
 4. On the phone or other computer, open the HTTPS address and enter the
-   token. Leave the host's Mash terminal running. Restarting Mash with a
+   token. Leave the host's Ragabond terminal running. Restarting Ragabond with a
    new token signs every browser out.
 
 ## Keep access private

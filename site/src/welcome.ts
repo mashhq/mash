@@ -1,5 +1,5 @@
 /**
- * Starts the welcome page: the card rails, the surface showcase, Mashy's examples, the
+ * Starts the welcome page: the card rails, the surface showcase, Bondito's examples, the
  * light that follows the pointer over its cards, the Insights charts' tooltips, and
  * the page's motion.
  *
@@ -16,7 +16,7 @@ import { mountWords } from "./words.ts";
 
 /** Starts the page; returns what stops it again. */
 export function mountWelcome(root: HTMLElement): () => void {
-  const chats = [...root.querySelectorAll<HTMLElement>("[data-mashy-chat]")].map(mountMashyChat);
+  const chats = [...root.querySelectorAll<HTMLElement>("[data-mashy-chat]")].map(mountBonditoChat);
   const showcases = [...root.querySelectorAll<HTMLElement>("[data-surfaces]")].map(mountSurfaces);
   const rails = mountRails(root);
   const lit = mountLit(root);
@@ -40,10 +40,10 @@ export function mountWelcome(root: HTMLElement): () => void {
   };
 }
 
-/** How long each Mashy example stays before the next. */
+/** How long each Bondito example stays before the next. */
 const exampleMs = 6000;
 
-/** A change of Mashy's example, announced on the carousel as `mashy:change`. */
+/** A change of Bondito's example, announced on the carousel as `mashy:change`. */
 export interface ExampleChange {
   readonly from: number;
   readonly to: number;
@@ -55,14 +55,14 @@ export interface ExampleChange {
 const swipe = 40;
 
 /**
- * Shows Mashy's examples one at a time. They change by themselves while on
+ * Shows Bondito's examples one at a time. They change by themselves while on
  * screen, unless the reader prefers less motion, and stop for good once the
  * reader picks one: with the pager, its arrow keys, or a swipe across the
  * window. Each change is announced for the motion to play (motion/mashy.ts);
  * the page is already in its final state by then. Returns what stops it and
  * shows every example again.
  */
-function mountMashyChat(carousel: HTMLElement): () => void {
+function mountBonditoChat(carousel: HTMLElement): () => void {
   const examples = [...carousel.querySelectorAll<HTMLElement>("[data-example]")];
   const pager = carousel.querySelector<HTMLElement>(".pager");
   const dots = [...carousel.querySelectorAll<HTMLButtonElement>("[data-example-to]")];

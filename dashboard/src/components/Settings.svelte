@@ -156,7 +156,7 @@ async function save(): Promise<void> {
 <div class="hd set-top">
   <div>
     <h1 class="h1">Settings</h1>
-    <p class="meta set-path"><span class="mono"><Wrapped value={path || "Ragabond configuration"} /></span> {@render copyPath()} <a class="a" href="https://getmash.io/dashboard-settings/" target="_blank" rel="noreferrer">Settings guide</a></p>
+    <p class="meta set-path"><span class="mono"><Wrapped value={path || "Ragabond configuration"} /></span> {@render copyPath()} <a class="a" href="https://ragabond.ai/dashboard-settings/" target="_blank" rel="noreferrer">Settings guide</a></p>
   </div>
   {#if status.data}
     <span class="pill" class:ok={status.data.ready} class:warn={!status.data.ready}>
@@ -169,7 +169,7 @@ async function save(): Promise<void> {
 <SettingsNav {sections} />
 <div class="set-main">
 {#if file && !file.editable}
-  <p class="card tight">Shown from this machine's configuration file. This dashboard can be reached from other machines and was not started with a services configuration, so it does not change settings. Open the dashboard on the machine itself, or edit the file named above. <a class="a" href="https://getmash.io/dashboard-settings/#if-settings-are-read-only" target="_blank" rel="noreferrer">Why settings are read-only</a></p>
+  <p class="card tight">Shown from this machine's configuration file. This dashboard can be reached from other machines and was not started with a services configuration, so it does not change settings. Open the dashboard on the machine itself, or edit the file named above. <a class="a" href="https://ragabond.ai/dashboard-settings/#if-settings-are-read-only" target="_blank" rel="noreferrer">Why settings are read-only</a></p>
 {:else if file}
   <p class="meta">These are this machine's settings. Choose <strong>Save to file</strong> to write your changes.</p>
 {/if}
@@ -205,7 +205,7 @@ async function save(): Promise<void> {
         </div>
       {/if}
       {#if file.editable && file.agents.length}
-        <p id="history-sources-help" class="meta">These switches control which histories Ragabond reads from now on. Connected agents can still look up chats already indexed. <a class="a" href="https://getmash.io/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
+        <p id="history-sources-help" class="meta">These switches control which histories Ragabond reads from now on. Connected agents can still look up chats already indexed. <a class="a" href="https://ragabond.ai/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
       {:else if !file.agents.length}
         <p class="meta">Ragabond found no agent histories on this machine.</p>
       {/if}
@@ -235,7 +235,7 @@ async function save(): Promise<void> {
             {@render changedPill("range")}
             <span id="history-range-help" class="meta set-help">
               The range applies to future indexing. Chats already indexed stay searchable.
-              <a class="a" href="https://getmash.io/privacy/#remove-a-chat" target="_blank" rel="noreferrer">How to remove an indexed chat</a>
+              <a class="a" href="https://ragabond.ai/privacy/#remove-a-chat" target="_blank" rel="noreferrer">How to remove an indexed chat</a>
             </span>
           </span>
         </div>
@@ -319,7 +319,7 @@ async function save(): Promise<void> {
   <section class="sec" id="set-assistant">
     <div class="hd set-hd">
       <h2 class="h2">Bondito</h2>
-      <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer" style:font-size="12.5px">Set up Bondito</a>
+      <a class="a" href="https://ragabond.ai/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer" style:font-size="12.5px">Set up Bondito</a>
     </div>
     <div class="card set-list">
       {#if file?.assistant && draft?.assistant && file.editable}
@@ -421,7 +421,7 @@ async function save(): Promise<void> {
       {@render value("Chats", status.data.chats?.toLocaleString() ?? "Unavailable")}
       {@render value("Messages stored", status.data.messages?.toLocaleString() ?? "Unavailable")}
     </dl>
-    <p class="meta">Search and storage are configured on the Ragabond server. <a class="a" href="https://getmash.io/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
+    <p class="meta">Search and storage are configured on the Ragabond server. <a class="a" href="https://ragabond.ai/configuration/" target="_blank" rel="noreferrer">Configuration guide</a></p>
   </section>
 {/if}
 

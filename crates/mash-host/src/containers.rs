@@ -11,7 +11,7 @@ const LOG_FILE: &str = "start.log";
 #[cfg(all(test, unix))]
 mod tests;
 /// Said once, on the first start after a release through 0.4.
-pub(super) const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
+pub(super) const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://ragabond.ai/upgrades/#upgrade-from-mash-04";
 const START: Duration = Duration::from_mins(30);
 
 /// Old bundles are already overwritten on upgrade. The fixed overlay is

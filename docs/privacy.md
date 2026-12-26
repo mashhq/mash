@@ -2,51 +2,51 @@
 
 ## What stays on your machine
 
-Your agents keep their original history files. Mash reads the histories you
+Your agents keep their original history files. Ragabond reads the histories you
 choose and uploads them to your authenticated service, which you can run on
 the same computer or a private server. PostgreSQL retains a canonical copy,
-including sensitive text. The [public demo](https://getmash.io/demo/) uses
+including sensitive text. The [public demo](https://ragabond.ai/demo/) uses
 sample chats and has no access to your history.
 
-The Compose setup binds Mash to loopback by default and authenticates clients
+The Compose setup binds Ragabond to loopback by default and authenticates clients
 with machine tokens. The local dashboard accepts requests from programs on
 the same computer. To open it from another device, use the
 [dashboard with sign-in](dashboard-access.md).
 
 An agent that keeps history in a SQLite database, such as OpenCode, may gain
-`-wal` and `-shm` files beside that database when Mash reads it. SQLite
+`-wal` and `-shm` files beside that database when Ragabond reads it. SQLite
 creates them for any reader; the database's contents are unchanged.
 
 ## Choose agent access
 
 You can search your chats in the local dashboard or terminal without
-connecting an agent. Choose which histories Mash reads separately from which
+connecting an agent. Choose which histories Ragabond reads separately from which
 agents you want to connect.
 
 - **During setup**, leave all agents unchecked to skip new connections.
-  Existing Mash tools and plugins stay in place.
+  Existing Ragabond tools and plugins stay in place.
   [Set up without connecting agents](installation.md#skip-agent-connections).
-- **To remove an existing integration**, remove the Mash tools and disable or
-  remove the Mash plugin, then restart the agent. This includes plugins you
+- **To remove an existing integration**, remove the Ragabond tools and disable or
+  remove the Ragabond plugin, then restart the agent. This includes plugins you
   installed separately. [Remove an agent connection](agents.md#disconnect-an-agent).
-- **To stop indexing a source**, [change which histories Mash reads](dashboard-settings.md#choose-which-histories-mash-reads).
-  Existing connections stay in place, and the chats Mash already indexed stay
-  searchable. [Remove a chat from Mash](#remove-a-chat).
+- **To stop indexing a source**, [change which histories Ragabond reads](dashboard-settings.md#choose-which-histories-mash-reads).
+  Existing connections stay in place, and the chats Ragabond already indexed stay
+  searchable. [Remove a chat from Ragabond](#remove-a-chat).
 
-When you connect an agent during Mash setup, Mash registers its tools and
+When you connect an agent during Ragabond setup, Ragabond registers its tools and
 tries to install its plugin. [What the connection installs](agents.md#what-the-connection-installs).
 
 ## When history can leave your machine
 
-| How you use Mash | What can be read or sent |
+| How you use Ragabond | What can be read or sent |
 | --- | --- |
-| Dashboard or terminal search | Mash sends the request to your service and shows the returned history. A service on another computer receives the query. |
+| Dashboard or terminal search | Ragabond sends the request to your service and shows the returned history. A service on another computer receives the query. |
 | Connected agent tools (MCP) | An agent can search indexed chats and read matching messages with their surrounding conversation. The agent can send what it reads to its model provider. |
-| Mash plugin with hooks enabled | The plugin can give an agent recent chat details and saved memories at session start, and add chat excerpts when the agent reads a related file. Memories about a repository, and personal ones, come from every machine that shares your Mash service, so one saved on your laptop can reach an agent on your desktop. These hints can reach its model provider even without an MCP connection. [What happens automatically and how to turn it off](plugin.md#what-happens-without-asking). |
-| Indexing and multiple machines | Mash uploads selected chats and retained attachments to your server. Any computer with a token for the same group can read them. Stop future uploads by changing provider selections and stopping any watcher or catch-up indexing. Retained history remains until explicitly removed. [Review what you will upload](shared-index.md#before-sharing). |
-| Mashy in the dashboard | If you enable Mashy, it sends your questions, selected passages, and the chat text and memories it reads, through your Mash service, to the [model service you configure](configuration.md#the-dashboard-assistant). With Mashy on, opening an unwritten month on [Your month](insights.md#your-month) has Mashy write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. [Turn Mashy off](mashy.md#turn-mashy-off). |
-| Annotation in the Mash service | Only when you press **Annotate**, or **Summarize** on a chat, and confirm its estimate, or, with [background annotation](insights.md#background-annotation) switched on and its estimate approved, for chats that have gone quiet, within its daily and monthly limits and never for projects, agents or chats you left out: for each chapter, its dialogue within the chapter's budget (never tool calls or their output), credentials masked, then the chapters' notes with the chat's last ten messages of dialogue, masked the same way, to the model service the [service is set up with](insights.md#annotate-chats). The notes stay in your history database, are deleted when you forget the chat and are never exported. |
-| Friction decisions in Your month | Only if you add [`[decisions]`](configuration.md#friction-decisions): when Mashy writes a month, Mash sends the opening of each prompt you typed in a chat you began, with the end of the agent's message before it, credentials masked, to the decision service you configure (TypeSafe), to judge whether you pushed back on the agent. Each prompt is sent once: writing a month again sends only its new or changed prompts. Remove the table to stop it. |
+| Ragabond plugin with hooks enabled | The plugin can give an agent recent chat details and saved memories at session start, and add chat excerpts when the agent reads a related file. Memories about a repository, and personal ones, come from every machine that shares your Ragabond service, so one saved on your laptop can reach an agent on your desktop. These hints can reach its model provider even without an MCP connection. [What happens automatically and how to turn it off](plugin.md#what-happens-without-asking). |
+| Indexing and multiple machines | Ragabond uploads selected chats and retained attachments to your server. Any computer with a token for the same group can read them. Stop future uploads by changing provider selections and stopping any watcher or catch-up indexing. Retained history remains until explicitly removed. [Review what you will upload](shared-index.md#before-sharing). |
+| Bondito in the dashboard | If you enable Bondito, it sends your questions, selected passages, and the chat text and memories it reads, through your Ragabond service, to the [model service you configure](configuration.md#the-dashboard-assistant). With Bondito on, opening an unwritten month on [Your month](insights.md#your-month) has Bondito write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. [Turn Bondito off](bondito.md#turn-mashy-off). |
+| Annotation in the Ragabond service | Only when you press **Annotate**, or **Summarize** on a chat, and confirm its estimate, or, with [background annotation](insights.md#background-annotation) switched on and its estimate approved, for chats that have gone quiet, within its daily and monthly limits and never for projects, agents or chats you left out: for each chapter, its dialogue within the chapter's budget (never tool calls or their output), credentials masked, then the chapters' notes with the chat's last ten messages of dialogue, masked the same way, to the model service the [service is set up with](insights.md#annotate-chats). The notes stay in your history database, are deleted when you forget the chat and are never exported. |
+| Friction decisions in Your month | Only if you add [`[decisions]`](configuration.md#friction-decisions): when Bondito writes a month, Ragabond sends the opening of each prompt you typed in a chat you began, with the end of the agent's message before it, credentials masked, to the decision service you configure (TypeSafe), to judge whether you pushed back on the agent. Each prompt is sent once: writing a month again sends only its new or changed prompts. Remove the table to stop it. |
 
 - **A remote embedding worker** receives prepared searchable text, which may
   contain sensitive history. Indexing embeddings run on the service by default, and
@@ -54,10 +54,10 @@ tries to install its plugin. [What the connection installs](agents.md#what-the-c
 - **A remote reranking worker** receives each query and the excerpts being
   ranked. Reranking stays local unless you opt in. [Remote reranking](configuration.md#remote-reranking).
 - **Memory backfill** sends selected existing chats to the provider of the
-  signed-in agent you choose. Mash asks before doing this during setup.
+  signed-in agent you choose. Ragabond asks before doing this during setup.
   [How memory backfill works](records.md#backfill-earlier-memory).
 
-## Where Mash stores data
+## Where Ragabond stores data
 
 PostgreSQL on the service host holds canonical history and saved memories.
 Qdrant stores derived search data, including searchable dialogue. Compose
@@ -65,26 +65,26 @@ keeps both on persistent disk volumes, with a separate volume for service
 configuration and machine enrollment. [Service storage](local-search.md#where-history-is-stored)
 
 Each client keeps configuration, credentials and a durable pending-upload
-queue under its Mash directory. Unacknowledged payloads can contain history
+queue under its Ragabond directory. Unacknowledged payloads can contain history
 and remain available for retry. Acknowledged source checkpoints track what
 was accepted. [See what uninstall removes](uninstall.md)
 
 ## Insights
 
-The Mash server runs analytical queries and report analysis over authorized
+The Ragabond server runs analytical queries and report analysis over authorized
 history. It keeps saved reports and results per group, in
 `~/.mash/service/native/data/insights` or the Compose `insights` volume.
 Reports can contain history excerpts, chat titles and first prompts.
 Ordinary analysis stays on the service and needs no model key. Optional
-[Mashy](mashy.md) requests may send selected evidence to the model service you configured.
+[Bondito](bondito.md) requests may send selected evidence to the model service you configured.
 
 ## The usage log
 
-Mash keeps a usage stream in the service's history database. The stream
+Ragabond keeps a usage stream in the service's history database. The stream
 includes reads the service answered and diagnostics from connected clients.
 Each client keeps a local SQLite log and a bounded queue for delivery.
 
-| | Usage log on this computer | Usage stream on the Mash service |
+| | Usage log on this computer | Usage stream on the Ragabond service |
 | --- | --- | --- |
 | Records | Calls and their local details, including failures before reaching the service. | Service reads and a bounded diagnostic record for eligible new client calls, including failures. |
 | Kept in | `usage.sqlite3`, beside this computer's configuration. | The service's history database, beside your history. |
@@ -92,24 +92,24 @@ Each client keeps a local SQLite log and a bounded queue for delivery.
 | Kept for | 90 days. | 90 days. |
 | `mash forget` | Deletes this computer's calls that named the chat or memory. | Deletes every machine's events that named it. |
 
-Mash keeps a log of every command and tool call in `usage.sqlite3`, beside
+Ragabond keeps a log of every command and tool call in `usage.sqlite3`, beside
 the configuration (by default `~/.mash/usage.sqlite3`), covering searches, reads, memory
 lookups and actions from the terminal, connected agents and the dashboard.
 Each row holds the call's arguments as given, such as search text, paths and
 chat IDs, and references to what it returned, but not the returned text. It
 also holds this machine's name, the calling agent's ID for its session, and
-what Mash measured while answering: how a search was run, how long each stage
+what Ragabond measured while answering: how a search was run, how long each stage
 took, each result's scores, and the size of the index at that moment.
 Recognizable credentials are masked, and join strings and keys are never
 stored. The SQLite file stays on this computer. The diagnostic record sent
-to the configured Mash service includes the operation, outcome, duration,
+to the configured Ragabond service includes the operation, outcome, duration,
 result count, final ranking scores and bounded chat or memory references
 for forgetting. Search text, raw arguments and error messages stay in
 their original log. Delivery is enabled for new events on both fresh and
 upgraded installations. Previously recorded local calls stay local.
 [Query the usage log](cli.md#usage-log)
 
-- **How long:** 90 days. Mash deletes older calls as it records new ones; to
+- **How long:** 90 days. Ragabond deletes older calls as it records new ones; to
   keep more or less, [set `retention_days`](configuration.md#usage-log).
 - **Forgetting:** `mash forget CHAT_ID`, from the terminal or an agent, deletes
   every call in this computer's log that named the chat: a search or listing
@@ -140,7 +140,7 @@ rank order. Join `usage_client_results` by `usage_source_id` and `call_id`
 to resolve a rank's `subject_index` to its result position, where the
 result's machine is in scope.
 
-Read the service's search candidates through Mash:
+Read the service's search candidates through Ragabond:
 
 ```sh
 mash query --sql 'SELECT u.call_id,u.node,u.id AS usage_id,r.node AS result_node,r.chat_id,r.message_id,r.rank,r.via
@@ -168,18 +168,18 @@ record of every candidate or proof that an agent used a result.
 
 ### The service's log of history reads
 
-The Mash service keeps its own log of the history reads it answers: each
+The Ragabond service keeps its own log of the history reads it answers: each
 search, view, page of a chat, chat list and memory list, lookup or recall,
-from any program and any machine connected to it, including older Mash
+from any program and any machine connected to it, including older Ragabond
 releases. Each event holds when it happened, which machine asked, the kind of
 program (`mcp`, `cli`, `dashboard`, `raycast`, `desktop`, or `hook` for the
-Mash plugin's own hooks reading for an agent unasked), the program's
+Ragabond plugin's own hooks reading for an agent unasked), the program's
 name and version where it says (such as the agent an MCP client announces),
 the calling agent's ID for the chat it asked from where the agent gives one
 (Claude Code and Codex do), the search words and other parameters, whether it
 succeeded, how long it took, and up to 50 references to the chats, messages
 and memories the answer named. Agents and dashboard questions use these
-history reads directly; Mash no longer records a separate question plan or
+history reads directly; Ragabond no longer records a separate question plan or
 offers wrong-plan feedback. Older question events remain subject to the same
 retention and deletion rules. A search's references are the candidates the
 service returned, before your computer ranks them. Never stored: message
@@ -209,7 +209,7 @@ text, search vectors, or anything sent anywhere else.
 The service's PostgreSQL keeps statistics on the statements it runs
 (`pg_stat_statements`), to find what makes the service slow: for each kind of
 statement, how often it ran and how long it took, with its text. PostgreSQL
-replaces the values in that text with `$1`, `$2` and so on, and Mash passes
+replaces the values in that text with `$1`, `$2` and so on, and Ragabond passes
 history as parameters, never in its own SQL; an analytical query written by
 hand keeps its column and table names, though, so the text counts as history.
 
@@ -223,7 +223,7 @@ hand keeps its column and table names, though, so the text counts as history.
 
 ## Try a small local setup
 
-[Try a sample chat search](https://getmash.io/demo/#/search?q=invoice+exports+queue)
+[Try a sample chat search](https://ragabond.ai/demo/#/search?q=invoice+exports+queue)
 in the demo first. For a fresh setup with one of your own histories:
 
 1. Start the [Compose service](local-search.md) on your computer, configure
@@ -231,7 +231,7 @@ in the demo first. For a fresh setup with one of your own histories:
 2. If you see the review first, choose **Customize setup**. Keep only the
    history for one agent you used in the past week, then choose **Next**.
 3. Choose **another number of days** and enter **7** to select history
-   updated in the past seven days. Mash checks the conversation's recorded
+   updated in the past seven days. Ragabond checks the conversation's recorded
    activity when available, or when the history file last changed.
    The conversations it indexes can contain older messages.
    Choose **Next**, turn off any selected agent connections, and continue to
@@ -244,27 +244,27 @@ You can widen the range or connect an agent later.
 [Dashboard setup](dashboard.md#set-up-mash-from-the-dashboard)
 
 If you decide to stop, run `mash uninstall` to preview removal. When you
-confirm, Mash removes the client resources listed in its plan. Manage Compose
+confirm, Ragabond removes the client resources listed in its plan. Manage Compose
 containers and retained service history separately. [See what uninstall removes](uninstall.md)
 
 ## Shorten the history range
 
 The range applies to future indexing. If you change it from 90 days to 7, a
-chat last updated 30 days ago that Mash already indexed stays searchable,
+chat last updated 30 days ago that Ragabond already indexed stays searchable,
 even after another index run. A recently updated chat can still contain older
 messages. [Change the history range](dashboard-settings.md#change-the-history-range)
-or [remove a chat from Mash](#remove-a-chat).
+or [remove a chat from Ragabond](#remove-a-chat).
 
 ## Sensitive information
 
-Mash masks recognizable credentials in results and outgoing history by
+Ragabond masks recognizable credentials in results and outgoing history by
 default. Review anything you intend to share because masking can miss secrets.
 
 Canonical history and portable backups can still contain credentials. Store
 backups privately, just as you would the original conversations.
 
 Text enclosed in `<private>…</private>` within a single message is omitted
-from Mash's stored message text. Both tags must be present. This does not
+from Ragabond's stored message text. Both tags must be present. This does not
 remove text from the agent's own files or hide content inside attachments.
 
 ## Remove a chat
@@ -275,13 +275,13 @@ Find its `chat_id` with `mash list-chats` or `mash search`, then run:
 mash forget CHAT_ID
 ```
 
-Mash removes the owning machine's retained chat and its associated memory
+Ragabond removes the owning machine's retained chat and its associated memory
 evidence, then updates search data. It also deletes every written
 [Your month](insights.md#your-month) reflection whose month held the chat, and
 every month's kept facts on the service. It deletes every event in the service's
 [log of history reads](#the-services-log-of-history-reads) that named the chat,
 and every call in this computer's [usage log](#the-usage-log) that named it, and the
-summary and chapter names Mashy wrote for it. It also resets the service's
+summary and chapter names Bondito wrote for it. It also resets the service's
 [statement statistics](#the-history-databases-statement-statistics). A persistent deletion record
 prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.

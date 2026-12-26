@@ -152,7 +152,7 @@ impl Report {
             .filter(|client| client.data_directory_found && !client.expected)
             .count();
         self.summary.connection_note = (self.summary.unconfigured > 0).then_some(
-            "Agent connections are optional for dashboard and terminal search. To let an agent search Mash, see https://getmash.io/agents/#connect-claude-code-codex-or-copilot",
+            "Agent connections are optional for dashboard and terminal search. To let an agent search Mash, see https://ragabond.ai/agents/#connect-claude-code-codex-or-copilot",
         );
         self.summary.clients = self
             .clients
