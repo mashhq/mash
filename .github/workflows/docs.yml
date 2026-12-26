@@ -89,6 +89,12 @@ jobs:
           pnpm test:browser
       - name: Preserve published apt repository
         shell: bash
+        # SKIPPED 2026-12-25 at the direction of James (repo owner):
+        # mechanical dependent of the skipped validation step above;
+        # it extracts into site/dist, which only that step produces.
+        # Covered by the same follow-up issue on ragabondhq/ragabond;
+        # remove both skips when the validation step is restored.
+        if: false
         run: |
           set +e
           git ls-remote --exit-code --heads origin gh-pages > "$RUNNER_TEMP/apt-branch"
