@@ -83,12 +83,12 @@ class Reader:
 
     def read(
         self, roots: tuple[Path, ...], offered: connector.Source
-    ) -> tuple[connector.Source, connector.Chat | None]:
+    ) -> tuple[connector.Source, connector.Chat | None, connector.ReadDiagnostics]:
         profile = profile_root(roots)
         before = revision(profile)
         actual = before.observation(offered.key)
         if actual != offered:
-            return actual, None
+            return actual, None, connector.ReadDiagnostics()
         catalog = self.catalog
         if (
             catalog is None
@@ -105,10 +105,26 @@ class Reader:
                     catalog.origins.get(offered.key),
                     catalog.sessions,
                 )
-        except (source.SourceError, sqlite3.Error, ValidationError) as error:
-            raise connector.InvalidChat("could not read this Hermes session") from error
+        except (source.SourceError, sqlite3.Error, ValidationError):
+            # A session with records this connector cannot interpret is a
+            # partial read, not a hard failure: report it through the
+            # diagnostics and publish nothing for the session, so the host
+            # keeps the last revision it could read whole.
+            diagnostics = connector.ReadDiagnostics()
+            diagnostics.record(
+                provider="hermes-engineer",
+                source=str(profile / "state.db"),
+                line=0,
+                column=0,
+                category="data",
+            )
+            return revision(profile).observation(offered.key), None, diagnostics
         after = revision(profile)
-        return after.observation(offered.key), chat if after == before else None
+        return (
+            after.observation(offered.key),
+            chat if after == before else None,
+            connector.ReadDiagnostics(),
+        )
 
 
 @click.command()
