@@ -57,7 +57,7 @@ try {
     $validChecksum = "$hash  mash-x86_64-pc-windows-msvc.zip"
     Set-Content -LiteralPath $checksums -Value $validChecksum
 
-    $output = Install-Mash -Directory $destination -Version 'v0.8.0' 6>&1 |
+    $output = Install-Ragabond -Directory $destination -Version 'v0.8.0' 6>&1 |
         ForEach-Object { $_.ToString() }
     $commandPath = Join-Path (Join-Path $root "install with ''quotes''") 'mash.exe'
     Assert-Equal ($output -contains "  & '$commandPath' qdrant install") $true 'search service command'
@@ -77,22 +77,22 @@ try {
 
     Set-Content -LiteralPath $installed -Value 'previous binary' -NoNewline
     Set-Content -LiteralPath $checksums -Value (('0' * 64) + '  mash-x86_64-pc-windows-msvc.zip')
-    Assert-Fails { Install-Mash -Directory $destination } 'checksum mismatch'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'checksum mismatch'
     Assert-Equal (Get-Content -LiteralPath $installed -Raw) 'previous binary' 'bad checksum preserves existing binary'
 
     Set-Content -LiteralPath $checksums -Value ($validChecksum + "`n" + $validChecksum)
-    Assert-Fails { Install-Mash -Directory $destination } 'exactly one entry'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'exactly one entry'
     Set-Content -LiteralPath $checksums -Value ($validChecksum.Replace('windows-msvc', 'other-target'))
-    Assert-Fails { Install-Mash -Directory $destination } 'exactly one entry'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'exactly one entry'
 
     Set-Content -LiteralPath $checksums -Value $validChecksum
     $script:mode = 'network-failure'
-    Assert-Fails { Install-Mash -Directory $destination } 'fixture download failed'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'fixture download failed'
     Assert-Equal (Get-Content -LiteralPath $installed -Raw) 'previous binary' 'download failure preserves existing binary'
     $script:mode = 'valid'
 
     $script:requests = @()
-    Install-Mash -Directory $destination -Version ''
+    Install-Ragabond -Directory $destination -Version ''
     Assert-Equal (Get-Content -LiteralPath $installed -Raw) 'new binary' 'replacement install'
     Assert-Equal $script:requests[0] 'https://github.com/mashhq/mash/releases/latest/download/mash-x86_64-pc-windows-msvc.zip' 'latest release URL'
     Assert-Equal @(Get-ChildItem -LiteralPath $destination -Force -Filter '.mash-incoming-*').Count 0 'staging cleanup'
@@ -171,7 +171,7 @@ printf 'ran %s\n' "$*"
     Start-MashSetup -Executable $setupFixture -Dashboard 6>$null | Out-Null
     Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'qdrant install,dash' 'an older release prepares its search service'
     Remove-Item Env:MASH_INSTALL_TEST_BEFORE_START
-    Assert-Fails { Install-Mash -Directory $destination -Setup -Dashboard } 'Choose -Dashboard'
+    Assert-Fails { Install-Ragabond -Directory $destination -Setup -Dashboard } 'Choose -Dashboard'
     Remove-Item -LiteralPath $setupSteps
     Start-MashSetup -Executable $setupFixture -Dashboard 6>$null | Out-Null
     Assert-Equal ((Get-Content -LiteralPath $setupSteps) -join ',') 'services start,dash' 'browser setup succeeds on retry'
@@ -189,20 +189,20 @@ printf 'ran %s\n' "$*"
     Compress-Archive -LiteralPath $wrongFile -DestinationPath $archive
     $wrongHash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
     Set-Content -LiteralPath $checksums -Value "$wrongHash  mash-x86_64-pc-windows-msvc.zip"
-    Assert-Fails { Install-Mash -Directory $destination } 'contains no mash.exe'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'contains no mash.exe'
     Assert-Equal (Get-Content -LiteralPath $installed -Raw) 'new binary' 'incomplete archive preserves existing binary'
 
-    Assert-Fails { Install-Mash -Directory $destination -Version '../invalid' } 'release tag'
+    Assert-Fails { Install-Ragabond -Directory $destination -Version '../invalid' } 'release tag'
     $env:PROCESSOR_ARCHITECTURE = 'ARM64'
     $script:requests = @()
     # The fixture checksums name only the x64 archive, so the ARM64 install
     # stops at verification, after asking for its own archive.
-    Assert-Fails { Install-Mash -Directory $destination } 'exactly one entry'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'exactly one entry'
     Assert-Equal $script:requests[0] 'https://github.com/mashhq/mash/releases/latest/download/mash-aarch64-pc-windows-msvc.zip' 'ARM64 archive URL'
     $env:PROCESSOR_ARCHITECTURE = 'x86'
-    Assert-Fails { Install-Mash -Directory $destination } 'No prebuilt Mash binary'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'No prebuilt Ragabond binary'
     $env:OS = 'Unix'
-    Assert-Fails { Install-Mash -Directory $destination } 'supports Windows x64 and ARM64'
+    Assert-Fails { Install-Ragabond -Directory $destination } 'supports Windows x64 and ARM64'
     Write-Host 'PowerShell installer checks passed.'
 } finally {
     $env:OS = $originalOs
