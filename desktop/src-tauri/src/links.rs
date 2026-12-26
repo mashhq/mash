@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn other_schemes_and_unsafe_links_are_refused() {
         for link in [
-            "https://getmash.io/",
+            "https://ragabond.ai/",
             "javascript:alert(1)",
             "mashy://chat/abc",
             "file:///etc/passwd",

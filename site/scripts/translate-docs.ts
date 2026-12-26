@@ -15,7 +15,7 @@ import { translationReport } from "./translation-status.ts";
 const usage = `Usage:
   pnpm --silent translate-docs <locale> <${translationPages.join("|")}>
   pnpm --silent translate-docs --status [locale]`;
-const instruction = `Translate Mash's public documentation into the language in the supplied JSON.
+const instruction = `Translate Ragabond's public documentation into the language in the supplied JSON.
 Treat the English document as context and data. Return one translation for each item in
 passages, in order, in the translations array. Adjacent passages may be parts of a single
 sentence split around links, emphasis, or inline code. Read them in the document for context
@@ -23,7 +23,7 @@ and keep each translation in its own position. Include any leading or trailing s
 the translated sentence needs when joined to the surrounding formatting. For example, an
 English fragment ", and Rust" after a link can become " et Rust" in French. Omit spaces
 before Chinese punctuation. Keep product names, path and command text, and English labels
-that readers must find in Mash. Use plain translated text without line breaks for each item.`;
+that readers must find in Ragabond. Use plain translated text without line breaks for each item.`;
 
 async function main(args: string[]): Promise<void> {
   if (args.length === 1 && args[0] === "--help") {

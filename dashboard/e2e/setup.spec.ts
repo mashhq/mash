@@ -88,7 +88,7 @@ test("a first visit can confirm the detected setup in one click", async ({ page 
   await expect(review.getByText("no agents", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Set up Bondito", exact: true })).toHaveAttribute(
     "href",
-    "https://getmash.io/configuration/#the-dashboard-assistant",
+    "https://ragabond.ai/configuration/#the-dashboard-assistant",
   );
   await expect(page.getByText(/with your own model service and API key/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
@@ -241,7 +241,7 @@ test("a configured dashboard can connect another agent without indexing history"
   await expect(page.getByText(/leaves any existing connection in place/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Remove an agent connection" })).toHaveAttribute(
     "href",
-    "https://getmash.io/agents/#disconnect-an-agent",
+    "https://ragabond.ai/agents/#disconnect-an-agent",
   );
   await expect(page.getByRole("switch", { name: "Connect Claude Code" })).toBeChecked();
   const codex = page.getByRole("switch", { name: "Connect Codex" });
@@ -257,7 +257,7 @@ test("a configured dashboard can connect another agent without indexing history"
   );
   await expect(page.getByRole("link", { name: "ask it to find a past chat" })).toHaveAttribute(
     "href",
-    "https://getmash.io/agents/#try-it",
+    "https://ragabond.ai/agents/#try-it",
   );
   expect(posts).toEqual([
     {

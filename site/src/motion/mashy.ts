@@ -1,5 +1,5 @@
 /**
- * Mashy's scene: his answer types out, he bobs while he is on screen, and a
+ * Bondito's scene: his answer types out, he bobs while he is on screen, and a
  * change of example slides the last one out as the next slides in.
  */
 import { gsap } from "gsap";
@@ -58,7 +58,7 @@ function examples(carousel: HTMLElement): Stop {
 }
 
 /**
- * G. Mashy: his first answer types out in place and its quote follows, and on
+ * G. Bondito: his first answer types out in place and its quote follows, and on
  * a wide screen he bobs. The answer's whole text holds its space while it
  * types, so the window keeps its size. His other examples are not typed.
  */

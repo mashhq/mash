@@ -364,7 +364,7 @@ fn init_without_history_writes_nothing() {
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();
     let message = error["error"]["message"].as_str().unwrap();
     assert!(message.contains("no supported agent history"), "{error}");
-    assert!(message.contains("https://getmash.io/troubleshooting/#nothing-is-indexed-yet"));
+    assert!(message.contains("https://ragabond.ai/troubleshooting/#nothing-is-indexed-yet"));
     assert!(!root.path().join(".mash/config.toml").exists());
 }
 

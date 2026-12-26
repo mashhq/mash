@@ -1,10 +1,10 @@
 # Back up and restore your history
 
-Use a portable backup to move retained history to another Mash service or
+Use a portable backup to move retained history to another Ragabond service or
 restore a separate copy. To save a conversation for reading or sharing, use
 [transcript export](dashboard.md#save-a-transcript).
 
-For a complete service backup, save its PostgreSQL database and Mash service
+For a complete service backup, save its PostgreSQL database and Ragabond service
 state together. The database is ordinary PostgreSQL 19, so `pg_dump` and
 `pg_restore` back it up and restore it without extra steps. Restore into the
 same PostgreSQL major version, and follow the
@@ -23,7 +23,7 @@ spaces.
 mash export "/absolute/path/to/new-backup"
 ```
 
-Mash downloads the configured machine's retained history from your service.
+Ragabond downloads the configured machine's retained history from your service.
 The result reports the chat and message counts. The directory contains
 `history.jsonl` and `manifest.json`. Keep both files together.
 
@@ -41,7 +41,7 @@ Repeat the export with each machine's configuration to back up its history.
 
 ## Restore without replacing your current history
 
-Add a new machine to your Mash service and save its connection settings in a
+Add a new machine to your Ragabond service and save its connection settings in a
 separate configuration directory. Import before running its first index.
 The service and the machine's upload queue must both be unused.
 
@@ -53,16 +53,16 @@ mash --config "/absolute/path/to/restored/node.toml" import "/absolute/path/to/n
 mash --config "/absolute/path/to/restored/node.toml" list-chats --limit 5
 ```
 
-Mash verifies the archive, imports it in one database transaction and rebuilds
+Ragabond verifies the archive, imports it in one database transaction and rebuilds
 its search data. The result includes a receipt and reports whether search is
 ready. If the connection drops, run the same import command again. Its
 operation identifier lets the service return the original receipt.
 
-An import requires a running Mash service. Keep older archive formats and the
-Mash version that created them for recovery. Current portable archives use
+An import requires a running Ragabond service. Keep older archive formats and the
+Ragabond version that created them for recovery. Current portable archives use
 format version 3 when they contain agent-chat source details, and format 2
 otherwise. Formats 1 and 2 still import; format 1 chats join projects by the
-rules alone. An older Mash must be upgraded before importing a format 3 archive.
+rules alone. An older Ragabond must be upgraded before importing a format 3 archive.
 
 ## Make the restored chats searchable
 

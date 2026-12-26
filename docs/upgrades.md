@@ -1,4 +1,4 @@
-# Upgrade Mash
+# Upgrade Ragabond
 
 Upgrade the service first, then the computers that use it: a service keeps
 working with computers a version behind it, so they need not all move at once.
@@ -7,7 +7,7 @@ database versions.
 [Make a portable backup](backup.md#make-a-portable-backup)
 
 - **Coming from Mash 0.3 or earlier?** [Upgrade from Mash 0.3](#upgrade-from-mash-03).
-  Mash now keeps history in a service, so that upgrade has its own steps.
+  Ragabond now keeps history in a service, so that upgrade has its own steps.
 - **Coming from Mash 0.4?** [Upgrade from Mash 0.4](#upgrade-from-mash-04).
   Mash 0.5 starts a new history database, so you index again, and saved
   memory crosses only through a backup you make before upgrading.
@@ -28,18 +28,18 @@ releases after 0.5. Earlier releases move to 0.5 or later once, their own way:
 A service never changes a history database it cannot upgrade in place. It
 stops at startup, leaves the database as it was, and names the versions
 involved: a database from Mash 0.4 or earlier needs the move above, and one
-that a newer Mash has already upgraded needs that release or a newer one,
-because Mash never downgrades a database. For a service on this computer
+that a newer Ragabond has already upgraded needs that release or a newer one,
+because Ragabond never downgrades a database. For a service on this computer
 without containers, `mash services start`, `mash status` and `mash doctor`
 repeat what it said; in containers, `docker compose logs mash` shows it.
 
-Some upgrades also change how Mash reads your agents' history, and the first
+Some upgrades also change how Ragabond reads your agents' history, and the first
 `mash index` afterwards reads every chat again.
 [After an upgrade that rereads history](#after-an-upgrade-that-rereads-history)
 
 ## Upgrade an existing installation
 
-After the usage outbox upgrade, Mash delivers diagnostics for eligible new
+After the usage outbox upgrade, Ragabond delivers diagnostics for eligible new
 calls to its configured server. Existing SQLite rows stay local. Set
 `[usage] upload_diagnostics = false` on a node to keep its new diagnostics local.
 [What the usage log keeps](privacy.md#the-usage-log)
@@ -54,7 +54,7 @@ calls to its configured server. Existing SQLite rows stay local. Set
    mash export "/absolute/path/to/new-backup"
    ```
 
-3. Back up PostgreSQL and the Mash service-state volume. Preserve the client
+3. Back up PostgreSQL and the Ragabond service-state volume. Preserve the client
    configuration, credentials and pending-upload state.
 4. Upgrade the service in its existing installation directory. If this upgrade
    removes the separate Insights runtime, follow the
@@ -79,7 +79,7 @@ Search data is reused when its recipe and canonical inputs remain compatible.
 
 ### Move from the separate Insights runtime
 
-Insights runs in the Mash server after the upgrade. Upgrade a local
+Insights runs in the Ragabond server after the upgrade. Upgrade a local
 installation with `mash services start`. For a Compose release bundle, unpack
 it in the existing bundle directory and run `./install.sh`. The upgrade stops
 the old Insights writer and keeps the reports and paid results in their
@@ -98,16 +98,16 @@ Scripts that used the Python SDK can submit SQL through [mash query](insights.md
 
 ### The desktop app updates itself
 
-When a newer version exists, the Mash app shows a banner across the top of
+When a newer version exists, the Ragabond app shows a banner across the top of
 its window that names the version. Nothing is ever installed until you
 choose to update; **Later** puts the banner away until the app next starts
 or a newer version appears.
 
 On macOS, and on Linux when you run the AppImage, the app downloads new
 versions in the background, and the button is **Update and restart**. It
-installs the update and restarts the app's Mash client processes.
+installs the update and restarts the app's Ragabond client processes.
 Upgrade the Compose service separately. The menu bar
-menu offers the same update as **Mash (version) Is Available — Update and
+menu offers the same update as **Ragabond (version) Is Available — Update and
 Restart**, which does what the banner's button does, and **Check for
 Updates…** checks now and brings the banner forward when there is a newer
 version. If the update cannot be installed, the banner says why and offers
@@ -143,8 +143,8 @@ the release you want.
 | Homebrew | `brew update && brew upgrade mashhq/tap/mash` |
 | apt | `sudo apt update && sudo apt install --only-upgrade mash-cli` |
 | Scoop | Run `scoop update`, then `scoop update mash`. |
-| mise | `mise upgrade github:mashhq/mash` |
-| cargo-binstall | Install the [full release archive](downloads.md) to get the reader packages alongside Mash. |
+| mise | `mise upgrade github:ragabondhq/ragabond` |
+| cargo-binstall | Install the [full release archive](downloads.md) to get the reader packages alongside Ragabond. |
 | Source | [Build the revision you want](install-methods.md#build-from-source), including the web files if you use the dashboard. |
 
 If you installed the first release's Debian package under the name `mash`,
@@ -245,7 +245,7 @@ when changing an existing deployment.
 
 ### After an upgrade that rereads history
 
-Some releases change how Mash reads your agents' history, as schemas 24 and
+Some releases change how Ragabond reads your agents' history, as schemas 24 and
 25 did. Most such changes concern one agent, and only that agent's chats are
 read again; a few concern every agent. Until the chats read by the earlier
 release are read again, search is not ready and `mash status` and `mash doctor`
@@ -253,7 +253,7 @@ say how many sources wait, for which agents, and what to run. The dashboard's ov
 the command, under its **Search** line.
 
 ```text
-Warning — history needs reading again: 1120 of 1519 sources on this computer (claude-code 1120) were read by an earlier release of Mash, so search is not ready until they are read again. Run `mash index`; it reads the most recently changed first.
+Warning — history needs reading again: 1120 of 1519 sources on this computer (claude-code 1120) were read by an earlier release of Ragabond, so search is not ready until they are read again. Run `mash index`; it reads the most recently changed first.
 ```
 
 Plain `mash index` does the reread: it reads again every source this computer
@@ -270,14 +270,14 @@ An imported history needs `mash index --all-history` once: this computer did
 not read those sources itself, so a plain run reads only those within your
 indexing range. `mash status` names that command when it applies. A history
 indexed on another computer is read again by running `mash index` there, with
-the upgraded Mash.
+the upgraded Ragabond.
 
 <span id="upgrade-a-shared-index"></span>
 
-### Upgrade the Mash service
+### Upgrade the Ragabond service
 
 The same service procedure applies to one machine or several. Upgrade the
-Mash service first, then each computer. A portable export covers
+Ragabond service first, then each computer. A portable export covers
 the configured machine, so export each machine separately or back up the
 PostgreSQL database for a complete service backup.
 
@@ -290,7 +290,7 @@ build the release pins. When
 the release pins a newer PostgreSQL major version, that start also
 [upgrades the history database](#postgresql-major-upgrades) in place.
 
-Preserve the Mash state volume, which holds enrollment and administrative
+Preserve the Ragabond state volume, which holds enrollment and administrative
 state. Restore PostgreSQL and service state consistently when recovering
 the whole deployment.
 
@@ -312,7 +312,7 @@ Service: Mash 0.5.0, protocol 2 (serves machines at protocol 1 to 2); this machi
 
 When it is not, `mash status`, `mash doctor` and every command that reaches
 the service name both releases and which one to upgrade: the service, or
-Mash on this computer.
+Ragabond on this computer.
 
 ### PostgreSQL major upgrades
 
@@ -353,7 +353,7 @@ following, and stops with nothing changed at the first check that fails:
 6. Writes `receipt.json` beside the backup and prints where both are.
 
 The earlier directory shares its data files with the upgraded database, so
-it must never be started again. Mash refuses to start it, even when it is
+it must never be started again. Ragabond refuses to start it, even when it is
 moved back into place, and `pg_upgrade` has renamed its control file so that
 PostgreSQL alone does not start it either. Removing it frees little space.
 Once searches and `mash status` look right, remove it with the command the
@@ -427,7 +427,7 @@ restored service works.
 
 #### A service in containers
 
-Mash does not upgrade a container service's database across major versions.
+Ragabond does not upgrade a container service's database across major versions.
 The PostgreSQL image keeps each major version's data in its own directory of
 the history volume, so a stack that pins a newer major starts a new, empty
 database beside the earlier one and leaves the earlier one untouched. Move
@@ -444,7 +444,7 @@ history across with a database backup:
    through `docker compose exec -T postgres`, and start `mash` again.
 
 A [portable backup](backup.md#make-a-portable-backup) of each machine works
-too, imported into the new service before its first index. Mash has no
+too, imported into the new service before its first index. Ragabond has no
 two-image `pg_upgrade` for containers: it would need a container with both
 PostgreSQL versions, which the official images do not provide, and the
 backup is needed either way.
@@ -476,9 +476,9 @@ so every history is read and uploaded again.
 What you keep and what you do not:
 
 - **Kept as they are:** the service's credentials, its port and address, this
-  computer's token, your Mash configuration, and your agents' own history
-  files, which Mash only ever reads.
-- **Rebuilt by `mash index`:** every chat Mash can still read from those
+  computer's token, your Ragabond configuration, and your agents' own history
+  files, which Ragabond only ever reads.
+- **Rebuilt by `mash index`:** every chat Ragabond can still read from those
   files, and the search data for them.
 - **Not rebuilt by indexing:** saved memory, your decisions to forget chats,
   and chats whose files the agent has since deleted. To keep these,
@@ -594,7 +594,7 @@ With Podman, use `podman volume rm` and `podman image rm`. Do not remove
 
 This is optional, and for Linux and Apple-silicon macOS only. A service keeps
 the runtime it was set up with: `mash services start --runtime native` is
-refused for a service that runs in containers, and Mash has no command that
+refused for a service that runs in containers, and Ragabond has no command that
 converts one. The history of a container service is in Docker or Podman
 volumes and that of a service without containers is in
 `~/.mash/service/native/data`; it crosses only as a
@@ -674,7 +674,7 @@ earlier volumes carry the Compose project's name as their prefix, `mash`
 unless you changed it; `docker volume ls` shows them.
 [Compose notes for this upgrade](../deployment/compose/README.md#upgrade-from-04)
 
-### A PostgreSQL that Mash's Compose files do not manage
+### A PostgreSQL that Ragabond's Compose files do not manage
 
 The 0.5 server refuses a database that 0.4 created and leaves it unchanged:
 it stops at startup saying the history database was created by Mash 0.4 or
@@ -693,7 +693,7 @@ backup first, as above. Drop the old database when you no longer need it.
 
 Mash 0.3 and earlier kept your history in a file on each computer,
 `~/.mash/mash.sqlite3`, and ran its own search service. Mash 0.4 and later
-keep history in the [Mash service](local-search.md) and do not read that
+keep history in the [Ragabond service](local-search.md) and do not read that
 file. The service runs in Docker or Podman containers in 0.4, and from 0.5
 without containers on Linux and Apple-silicon macOS. Move each computer over once.
 These steps install the current release directly; the service they start is
@@ -729,7 +729,7 @@ new, so the [upgrade from 0.4](#upgrade-from-mash-04) does not apply.
    forgot, and saved memory.
 
    ```sh
-   uvx --from "git+https://github.com/mashhq/mash#subdirectory=tools/legacy-index" \
+   uvx --from "git+https://github.com/ragabondhq/ragabond#subdirectory=tools/legacy-index" \
      mash-legacy-convert ~/mash-0.3-history
    mash import ~/mash-0.3-history
    ```
@@ -737,7 +737,7 @@ new, so the [upgrade from 0.4](#upgrade-from-mash-04) does not apply.
    Import before the first `mash index`: it needs a machine with no history
    yet.
 
-4. Index all of your history once, so Mash checks the imported history
+4. Index all of your history once, so Ragabond checks the imported history
    against your agents' files and adds anything newer, then search for
    something you remember. `--all-history` matters this first time: it also
    reads the files older than your indexing range, which 0.3 read in a way
@@ -765,13 +765,13 @@ older release, upgrade to 0.3.3 and run `mash index` once first.
 
 The Compose stack pins Qdrant 1.20. Upgrade its image on the existing persistent
 volume only through a supported Qdrant upgrade path. Back up before changing
-versions. A Mash restart applies supported collection settings and checks
+versions. A Ragabond restart applies supported collection settings and checks
 compatibility before reporting readiness.
 
 ### The search service from 0.3 and earlier
 
 Releases up to 0.3.3 ran their own Qdrant as a user service, set up by
-`mash qdrant install`. Later releases run Qdrant inside the Mash service and
+`mash qdrant install`. Later releases run Qdrant inside the Ragabond service and
 no longer have that command. Before upgrading from one of those releases, run
 `mash qdrant uninstall` with the old version to stop and unregister that
 service. Add `--delete-storage` to remove its search data as well.

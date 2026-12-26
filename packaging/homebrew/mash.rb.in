@@ -37,7 +37,7 @@ class Mash < Formula
         mash init
       Open the browser dashboard.
         mash dash
-      Visit the address it prints. The setup guide is at https://getmash.io/installation/
+      Visit the address it prints. The setup guide is at https://ragabond.ai/installation/
     EOS
   end
 

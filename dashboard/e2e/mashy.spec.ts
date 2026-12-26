@@ -320,7 +320,7 @@ test("an answer can quote, point to places, offer the full search and a command 
   await expect(mashy.locator("a.mashy-all")).toHaveAttribute("href", "#/search?q=port");
   // A guide opens on the documentation site, beside the dashboard.
   const guide = mashy.locator("a.mashy-chip.place", { hasText: "the search guide" });
-  await expect(guide).toHaveAttribute("href", "https://getmash.io/search/");
+  await expect(guide).toHaveAttribute("href", "https://ragabond.ai/search/");
   await expect(guide).toHaveAttribute("target", "_blank");
   await mashy.getByRole("button", { name: "Copy", exact: true }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("mash index");

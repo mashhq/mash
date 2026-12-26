@@ -178,7 +178,7 @@ function toggleConnect(agent: Integration): void {
     {:else}
       <p><strong>Start the Ragabond service first.</strong> Ragabond keeps your history in a service that runs on this computer. Run this in a terminal; the first start downloads what it runs.</p>
       {@render command(mashCommand("services start"))}
-      <p class="meta">Then choose Check again. <a class="a" href="https://getmash.io/installation/#start-the-mash-service" target="_blank" rel="noreferrer">Start the Ragabond service</a></p>
+      <p class="meta">Then choose Check again. <a class="a" href="https://ragabond.ai/installation/#start-the-ragabond-service" target="_blank" rel="noreferrer">Start the Ragabond service</a></p>
     {/if}
     <button class="btn sm" type="button" onclick={() => void setup.refetch()}>Check again</button>
   </div>
@@ -194,7 +194,7 @@ function toggleConnect(agent: Integration): void {
   </div>
 {/snippet}
 {#snippet connectionHelp()}
-  <p class="meta">You can search without connecting an agent. Turning a switch off leaves any existing connection in place. <a class="a" href="https://getmash.io/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
+  <p class="meta">You can search without connecting an agent. Turning a switch off leaves any existing connection in place. <a class="a" href="https://ragabond.ai/agents/#disconnect-an-agent" target="_blank" rel="noreferrer">Remove an agent connection</a></p>
 {/snippet}
 
 <main class="setup">
@@ -303,7 +303,7 @@ function toggleConnect(agent: Integration): void {
           <p class="meta">Ragabond uses each selected agent's own commands to add Ragabond tools and try to install the plugin.</p>
         {/if}
         {#if !file.configured && file.editable}
-          <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://getmash.io/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Bondito</a> with your own model service and API key.</span></p>
+          <p class="card tight mashy-card note"><img src={asset("mashy.png")} alt="" /><span>Want to ask questions about your chats? <a class="a" href="https://ragabond.ai/configuration/#the-dashboard-assistant" target="_blank" rel="noreferrer">Set up Bondito</a> with your own model service and API key.</span></p>
         {/if}
         {#if !serverReady}
           {@render connectionProblem(file.server)}
@@ -377,7 +377,7 @@ function toggleConnect(agent: Integration): void {
 
       {#if outcome.agents.length}
         {#if outcome.agents.some((agent) => stepWord(agent.mcp).ok)}
-          <p class="meta">Start a new session in the connected agent, then <a class="a" href="https://getmash.io/agents/#try-it" target="_blank" rel="noreferrer">ask it to find a past chat</a>.</p>
+          <p class="meta">Start a new session in the connected agent, then <a class="a" href="https://ragabond.ai/agents/#try-it" target="_blank" rel="noreferrer">ask it to find a past chat</a>.</p>
         {/if}
         <section class="setup-card" aria-label="Connected agents">
           {#each outcome.agents as agent (agent.agent)}

@@ -16,7 +16,7 @@ function Get-MashServiceCommand {
     return @('qdrant', 'install')
 }
 
-# `mash init` starts the Mash service itself in releases that have its
+# `mash init` starts the Ragabond service itself in releases that have its
 # `--no-services` option; earlier 0.4 releases need `mash services start` first.
 function Test-MashInitStartsService {
     param([string] $Executable)
@@ -35,36 +35,36 @@ function Start-MashSetup {
     if ($Dashboard -or -not (Test-MashInitStartsService -Executable $Executable)) {
         $service = @(Get-MashServiceCommand -Executable $Executable)
         if ($service[0] -eq 'services') {
-            Write-Host 'Starting the Mash service. It needs Docker or Podman, and the first start downloads its images.'
-            $guide = 'https://getmash.io/installation/#start-the-mash-service'
+            Write-Host 'Starting the Ragabond service. It needs Docker or Podman, and the first start downloads its images.'
+            $guide = 'https://ragabond.ai/installation/#start-the-ragabond-service'
         } else {
             Write-Host 'Preparing the local search service (Qdrant).'
-            $guide = 'https://getmash.io/troubleshooting/#qdrant-connection-failed'
+            $guide = 'https://ragabond.ai/troubleshooting/#qdrant-connection-failed'
         }
         & $Executable @service > $null
         if ($LASTEXITCODE -ne 0) {
             $quotedExecutable = $Executable.Replace("'", "''")
-            Write-Host 'Mash is installed.'
+            Write-Host 'Ragabond is installed.'
             Write-Host "See $guide to start the service."
             Write-Host 'Then resume setup with:'
             Write-Host "  & '$quotedExecutable' $command"
-            throw "Mash could not start its service (exit $LASTEXITCODE)."
+            throw "Ragabond could not start its service (exit $LASTEXITCODE)."
         }
     } else {
-        Write-Host 'Setup starts the Mash service first. That needs Docker or Podman, and the first start downloads its images.'
+        Write-Host 'Setup starts the Ragabond service first. That needs Docker or Podman, and the first start downloads its images.'
     }
     if ($Dashboard) {
         Write-Host 'Open the address below in your browser to choose which chats to index.'
         Write-Host 'Keep this terminal open while you use the dashboard.'
         & $Executable dash
-        if ($LASTEXITCODE -ne 0) { throw "Mash dashboard exited with an error (exit $LASTEXITCODE)." }
+        if ($LASTEXITCODE -ne 0) { throw "Ragabond dashboard exited with an error (exit $LASTEXITCODE)." }
     } else {
         & $Executable init
-        if ($LASTEXITCODE -ne 0) { throw "Mash setup did not finish (exit $LASTEXITCODE)." }
+        if ($LASTEXITCODE -ne 0) { throw "Ragabond setup did not finish (exit $LASTEXITCODE)." }
     }
 }
 
-function Install-Mash {
+function Install-Ragabond {
     param(
         [string] $Directory = $(if ($env:MASH_INSTALL_DIR) { $env:MASH_INSTALL_DIR } else { Join-Path $HOME '.local\bin' }),
         [string] $Version = $env:MASH_VERSION,
@@ -81,7 +81,7 @@ function Install-Mash {
     $target = switch ($architecture) {
         'AMD64' { 'x86_64-pc-windows-msvc' }
         'ARM64' { 'aarch64-pc-windows-msvc' }
-        default { throw "No prebuilt Mash binary for Windows $architecture; build from source." }
+        default { throw "No prebuilt Ragabond binary for Windows $architecture; build from source." }
     }
     if ($Version -and $Version -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?$') {
         throw 'MASH_VERSION must be a release tag such as v0.8.0.'
@@ -105,7 +105,7 @@ function Install-Mash {
         if ($matchesForArchive.Count -ne 1) { throw 'Release checksums must contain exactly one entry for the Windows archive.' }
         $expected = [Regex]::Match($matchesForArchive[0], $pattern).Groups[1].Value
         if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $expected) {
-            throw 'Mash archive checksum mismatch; existing installation was not changed.'
+            throw 'Ragabond archive checksum mismatch; existing installation was not changed.'
         }
 
         Expand-Archive -LiteralPath $download -DestinationPath (Join-Path $scratch 'unpacked')
@@ -166,9 +166,9 @@ function Install-Mash {
         Start-MashSetup -Executable $mash
         Write-Host 'After setup, start the browser dashboard and open the address it prints.'
     } else {
-        Write-Host 'After an upgrade, reconnect your Mash MCP sessions.'
+        Write-Host 'After an upgrade, reconnect your Ragabond MCP sessions.'
         if (Test-MashInitStartsService -Executable $mash) {
-            Write-Host 'Set Mash up with one command. It starts the Mash service, which needs Docker or Podman, then asks which chats to index.'
+            Write-Host 'Set Ragabond up with one command. It starts the Ragabond service, which needs Docker or Podman, then asks which chats to index.'
             Write-Host "  & '$quotedMash' init"
             Write-Host 'After setup, start the browser dashboard and open the address it prints.'
         } else {
@@ -188,4 +188,4 @@ function Install-Mash {
 # this variable. The way the script was invoked cannot be trusted for that:
 # piped into iex from a script that was itself dot-sourced, as CI runners do,
 # it looks dot-sourced too and would install nothing, silently.
-if (-not $env:MASH_INSTALL_DEFINE_ONLY) { Install-Mash -Setup:$Setup -Dashboard:$Dashboard }
+if (-not $env:MASH_INSTALL_DEFINE_ONLY) { Install-Ragabond -Setup:$Setup -Dashboard:$Dashboard }

@@ -5,7 +5,7 @@ cask "mash-desktop" do
   url "https://github.com/mashhq/mash/releases/download/v#{version}/mash-desktop-macos-arm64.dmg"
   name "Mash"
   desc "Search past coding-agent chats in a desktop app"
-  homepage "https://getmash.io/"
+  homepage "https://ragabond.ai/"
 
   depends_on arch: :arm64
   depends_on :macos

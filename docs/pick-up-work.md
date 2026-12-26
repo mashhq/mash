@@ -4,7 +4,7 @@ Start with a past chat and find the first thing you can do next.
 
 ## Follow a sample handoff
 
-1. [Open the saved sign-in decision in the demo](https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop).
+1. [Open the saved sign-in decision in the demo](https://ragabond.ai/demo/#/record/record-sign-in-tokens?node=laptop).
 2. Choose **open the message** to read the original Claude Code conversation.
    The remaining task is to store the mobile refresh token in the device keychain.
 3. Choose **See the Codex follow-up** to see how a later sample chat picks up that task.
@@ -34,7 +34,7 @@ agent's app:
 - **Open in Copilot** opens a Copilot session in the GitHub Copilot app, for
   sessions in one of the app's own workspaces.
 
-Mash shows these only when the app is installed and the dashboard is on that
+Ragabond shows these only when the app is installed and the dashboard is on that
 computer. Cursor, Antigravity, OpenCode and VS Code have no link to one chat,
 so they get none. The Codex and Claude actions, and **Copy Resume Command**,
 are also in the [Raycast extension](https://www.raycast.com/james_ko/mash).
@@ -54,10 +54,10 @@ title, or start a fresh session with a recap.
 
 ## Ask an agent for a recap
 
-With the Mash plugin and search tools set up, start a session in the project
+With the Ragabond plugin and search tools set up, start a session in the project
 you want to continue. Run `/mash:resume` in Claude Code. In Codex or Copilot,
-ask “Use the Mash resume skill to tell me where we left off on this project.”
-[Set up Mash in your agent](plugin.md#finish-setup-in-the-agent)
+ask “Use the Ragabond resume skill to tell me where we left off on this project.”
+[Set up Ragabond in your agent](plugin.md#finish-setup-in-the-agent)
 
 The skill tries to refresh the index, then checks for any handoff and reads
 recent chats from the project. It summarises what happened, what is still
@@ -67,14 +67,14 @@ decision you want to check.
 ## Leave a handoff for the next session
 
 1. Before ending a session, run `/mash:handoff` in Claude Code or ask your
-   agent to use the Mash `handoff` skill. It writes a short brief into the
+   agent to use the Ragabond `handoff` skill. It writes a short brief into the
    current chat. Check that it names the files or branch, settled decisions,
    unfinished work, and the next step.
 2. After the agent has finished writing the brief, run `mash index` on the
    computer that has the chat. On the same computer, the resume skill can also
    refresh the index when you return.
 3. Open the project in your next session and ask the agent to use `resume`.
-   You can also search for `"Mash handoff"` in the dashboard and read the
+   You can also search for `"Ragabond handoff"` in the dashboard and read the
    brief yourself.
 
 If you switch computers, set up sharing first and index on the computer that

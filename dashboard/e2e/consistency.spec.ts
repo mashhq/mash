@@ -210,7 +210,7 @@ test("a memory shows its project and dates as the lists do and explains how to c
   await expect(note).toContainText("To confirm this, ask your agent to review your memory");
   await expect(note.getByRole("link", { name: "How review works" })).toHaveAttribute(
     "href",
-    "https://getmash.io/records/#correct-or-replace",
+    "https://ragabond.ai/records/#correct-or-replace",
   );
 });
 

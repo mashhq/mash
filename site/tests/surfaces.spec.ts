@@ -67,7 +67,7 @@ test("the showcase is a tablist: one tab per surface, each with its panel and ca
   await expect(band.getByRole("heading", { level: 2 })).toHaveText(
     "One history. Everywhere you work.",
   );
-  const list = band.getByRole("tablist", { name: "Where Mash works" });
+  const list = band.getByRole("tablist", { name: "Where Ragabond works" });
   const tabs = list.getByRole("tab");
   await expect(tabs).toHaveCount(labels.length);
   for (const [index, label] of labels.entries()) {

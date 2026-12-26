@@ -326,7 +326,7 @@ function step(event: KeyboardEvent): void {
       {:else if filtered}
         <a href={clearFiltersHref}>Clear filters</a>
       {:else}
-        <a href="https://getmash.io/troubleshooting/#nothing-is-indexed-yet" target="_blank" rel="noreferrer">Check history setup</a>
+        <a href="https://ragabond.ai/troubleshooting/#nothing-is-indexed-yet" target="_blank" rel="noreferrer">Check history setup</a>
       {/if}
     </div>
   </section>

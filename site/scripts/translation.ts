@@ -51,7 +51,7 @@ const repo = new URL("../../", import.meta.url);
 const sourceMarker = /^<!-- mash-docs-source: ([a-f0-9]{64}) -->$/m;
 const uiLabels = new Set([
   "Apply filters",
-  "Ask Mashy",
+  "Ask Bondito",
   "Browse chats",
   "Check for updates",
   "Check search service again",
@@ -86,12 +86,12 @@ const uiLabels = new Set([
   "Search again",
   "Search your history",
   "Use existing settings",
-  "Which agents should get access to Mash search?",
+  "Which agents should get access to Ragabond search?",
   "agents",
   "another number of days",
   "check for updates",
   "chats",
-  "connect Mash to",
+  "connect Ragabond to",
   "export chats",
   "find a statement",
   "fleet manager",

@@ -1,10 +1,10 @@
-# Inspect and manage Mash services
+# Inspect and manage Ragabond services
 
 Run `mash dash` and open **services** in the dashboard's rail. It shows
-registered MCP and watcher processes, the dashboard and the configured Mash
+registered MCP and watcher processes, the dashboard and the configured Ragabond
 service. Checks inspect readiness and compatibility without migrating storage.
 
-The map connects agent histories and client ingestion to the Mash service,
+The map connects agent histories and client ingestion to the Ragabond service,
 which owns PostgreSQL history and Qdrant search. Choose a box for its details,
 then **Full details** for diagnostics and configured controls. This page
 inspects the computer running the dashboard. Histories from other machines
@@ -20,12 +20,12 @@ remain available in search and **machines**.
   and when each last uploaded history. The server's search index box says
   **Ready** once it has caught up with every machine, or names the machines
   it is still building for or catching up
-  with. A server running an older Mash doesn't report this, so the box says
+  with. A server running an older Ragabond doesn't report this, so the box says
   so instead of guessing.
 - Agent sessions on an older build show as **reconnect to update**, and an
   unsupervised watcher has no verdict. Neither counts against the machine;
   under agent setup the older sessions are one quiet line, such as "2 agent
-  sessions still use an older Mash", since they update when those sessions
+  sessions still use an older Ragabond", since they update when those sessions
   restart.
 - **Needs attention** lists each fault once, with what to do, and merges
   faults that share a cause and remedy, such as checks blocked by the same
@@ -48,23 +48,23 @@ each agent's integration, once, with what each check found and the build that
 checked it. `mash status --installation` runs the same check on one machine.
 The same section appears on the **Tools** page and on this machine's page.
 
-- **Connection:** the agent has Mash registered as an MCP server.
-- **Plugin** and **Skill:** the Mash plugin is installed and matches the Mash
+- **Connection:** the agent has Ragabond registered as an MCP server.
+- **Plugin** and **Skill:** the Ragabond plugin is installed and matches the Ragabond
   binary on that machine.
 - **Hooks:** the plugin's hook scripts are present and unmodified.
 - **Hook approval:** Codex only. Codex runs a plugin's hooks after you review
   them in its `/hooks` screen, and asks again when they change.
 
-Mash only reads settings and files, so a part can read as present without
+Ragabond only reads settings and files, so a part can read as present without
 having run. An approved Codex hook is not a fault: only Codex can confirm it
 matches the current hooks, so Details marks it as one only the agent can
-verify and no card asks you to act. A machine running an older Mash cannot
+verify and no card asks you to act. A machine running an older Ragabond cannot
 report its setup: update it first.
 
-When the plugin does not match the installed Mash, **Reinstall the plugin**
+When the plugin does not match the installed Ragabond, **Reinstall the plugin**
 does what `mash init --yes --no-index` does, inside that machine's dashboard:
 it finds each agent's CLI where your shell would, including the usual install
-folders, and reinstalls the plugin through it. To update Mash itself, follow
+folders, and reinstalls the plugin through it. To update Ragabond itself, follow
 the [upgrade guide](upgrades.md) and reopen the dashboard on the new release
 before reinstalling the plugin. Restarting the agent is always left to you.
 The steps by hand stay folded under the button and open when it cannot finish.
@@ -139,7 +139,7 @@ canonical history have no process controls.
   IDs must be unique.
 - A dashboard accepts at most 16 supervisor targets on this computer.
 - Unsupported managers and unverifiable states show **Unknown** with no controls.
-- OS permissions still apply. Mash never runs sudo or installs a service.
+- OS permissions still apply. Ragabond never runs sudo or installs a service.
 - For launchd, add an absolute
   `plist = "/Users/you/Library/LaunchAgents/…plist"` path matching the label.
 
@@ -148,7 +148,7 @@ an absolute `log = "/private/path/to/service.log"`, of which the final 64 KiB
 is read. Recognizable credentials are masked, but logs can still contain
 private operational data. The API never accepts a log path from a browser.
 
-PostgreSQL schema readiness comes from the configured Mash service. Its
+PostgreSQL schema readiness comes from the configured Ragabond service. Its
 database credentials stay on the service host.
 
 ## Actions, interruptions and recovery

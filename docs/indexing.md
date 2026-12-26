@@ -2,7 +2,7 @@
 
 ## Add older history
 
-On a new setup, Mash reads history that your agents updated in the last 90
+On a new setup, Ragabond reads history that your agents updated in the last 90
 days. A recently updated conversation can contain older messages. To include
 earlier conversations still on disk:
 
@@ -29,7 +29,7 @@ To select installed readers by their IDs, use `mash index --connector ID`.
 Repeat `--connector` to select multiple readers. The same selection works
 with `mash index --watch`.
 
-Indexing uploads accepted history to your configured Mash service. Start the
+Indexing uploads accepted history to your configured Ragabond service. Start the
 [Compose stack](local-search.md) first and check the command's final result for
 errors. Your original history files stay with their agents.
 
@@ -50,12 +50,12 @@ page. To install a newer revision from the same publisher, use its connector ID.
 mash connectors update CONNECTOR_ID ./new-connector-package
 ```
 
-Mash verifies the package before activating it. An update keeps the same
+Ragabond verifies the package before activating it. An update keeps the same
 source folders and indexed history. A running watcher picks up the new
 revision on its next pass.
 
 To replace a shipped reader, install a package signed for its existing ID,
-such as `codex`. Omit `--root`. Mash uses the folders already configured for
+such as `codex`. Omit `--root`. Ragabond uses the folders already configured for
 that provider and preserves its history identity. Once installed, update it
 with the same `mash connectors update` command.
 
@@ -74,7 +74,7 @@ Index each kind of session on the machine that stores it:
 - **Copilot CLI** sessions started from the chat view of a remote window run on
   the remote machine and are stored in its `~/.copilot/session-state`.
 
-If Copilot is still writing a session while Mash reads it, Mash keeps that
+If Copilot is still writing a session while Ragabond reads it, Ragabond keeps that
 chat's previously indexed messages and reads the session again on the next
 refresh.
 
@@ -129,7 +129,7 @@ way is not started again by itself, because a remote one is paid for. To ask
 for it again, stop the service, delete
 `~/.mash/service/native/data/server/search.applied` and start it.
 
-In containers, `mash services start` mounts Mash's models directory into
+In containers, `mash services start` mounts Ragabond's models directory into
 the server read-only; on a shared server, set `MASH_MODELS_DIR` in the
 stack's `.env`. The
 [Compose maintenance guide](../deployment/compose/README.md#semantic-search)

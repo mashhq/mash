@@ -1,13 +1,13 @@
 # Keep history up to date
 
-A new chat becomes searchable after Mash indexes the history your agent saved.
+A new chat becomes searchable after Ragabond indexes the history your agent saved.
 Use [Refresh now](#refresh-now) when you're looking for a chat you just had.
 For updates while you work, [keep a watcher running](#keep-refreshing-while-you-work).
 
 ## Refresh now
 
 Run these commands on the computer where the agent saved the chat. If you
-haven't chosen which histories Mash should read, [finish setup](installation.md#connect-your-histories)
+haven't chosen which histories Ragabond should read, [finish setup](installation.md#connect-your-histories)
 first.
 
 ```bash
@@ -34,7 +34,7 @@ mash index --watch
 
 It indexes once, then refreshes when history changes settle. It waits at least
 30 seconds between passes, and can wait longer after a slow pass. When an agent
-saves a memory citing its own session, Mash asks the watcher for a pass at once,
+saves a memory citing its own session, Ragabond asks the watcher for a pass at once,
 so the session's newest messages arrive within seconds. Ctrl-C lets
 the active pass finish and stops watching. Closing the terminal also stops it.
 
@@ -48,14 +48,14 @@ mash index --watch --all-history
 For a permanent age setting, edit [your configuration](configuration.md).
 `--watch` cannot be combined with `--full` or `--reread`.
 
-When you upgrade Mash, the watcher finishes its active pass and then starts the
+When you upgrade Ragabond, the watcher finishes its active pass and then starts the
 new `mash` with the same options, so a terminal or service keeps watching
 without a restart. If it cannot start the new executable, it exits with an
 error; start it again yourself.
 
 ## What the agent plugin does automatically
 
-The [Mash plugin](plugin.md) starts a low-priority catch-up index at session
+The [Ragabond plugin](plugin.md) starts a low-priority catch-up index at session
 start, at most once every ten minutes.
 The agent does not wait for it. If another indexing run is active, that attempt
 exits without changes.
@@ -71,7 +71,7 @@ the history from the last indexing run. If an older release says “Live
 indexing is inactive,” it means updates happen when indexing runs again.
 
 A search can still return earlier chats when the last scan of an agent's
-whole history was incomplete or Mash could not read its status. A narrower
+whole history was incomplete or Ragabond could not read its status. A narrower
 scan, such as `mash index --since-days 3` or the one a memory save runs for
 its own session, cannot show the rest was read: it never makes an incomplete
 history complete, and one that does not finish leaves it incomplete until the

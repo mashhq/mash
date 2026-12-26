@@ -1,6 +1,6 @@
 # Search from the terminal
 
-Mash searches your [saved coding-agent conversations](supported-agents.md) in
+Ragabond searches your [saved coding-agent conversations](supported-agents.md) in
 the configured service, across the machines in your group.
 Search covers what you and your agent wrote. Open the transcript to read tool
 calls and their output.
@@ -57,7 +57,7 @@ A match in a long chat can also carry `chapter`: which of the chat's
 chapters (the places it moved on) the message is in, as `number` of
 `count`, with the chapter's first message (`message_id`) and when it started
 (`started_at`, milliseconds since the epoch). `title` is present when the
-chat was annotated, for example with [**Summarize**](mashy.md#summarize-a-chat)
+chat was annotated, for example with [**Summarize**](bondito.md#summarize-a-chat)
 in the dashboard.
 Search never works out chapters itself, so it stays fast: a match has one
 only when that chat's chapters were read recently, for example by opening the
@@ -106,7 +106,7 @@ identifier was `made`, `edited`, `read` or `mentioned`. Commit filters accept
 filters match a whole path suffix: `reads.rs` finds `src/reads.rs`, and
 `src/reads.rs` narrows it further. Use `--project` to distinguish repositories.
 
-These lookups need no models or search index. Mash takes only exact
+These lookups need no models or search index. Ragabond takes only exact
 identifiers, never guesses:
 
 - **Pull requests and issues**: GitHub URLs in dialogue, in commands and
@@ -125,7 +125,7 @@ identifiers, never guesses:
   started in it, is left out. Shell file reads are skipped.
 
 Tool output text remains outside search. Existing stored chats gain
-references when the upgraded Mash server starts; no reindex is needed. A
+references when the upgraded Ragabond server starts; no reindex is needed. A
 missing reference is not proof that a chat did not touch the item.
 
 ## Find a chat by title
@@ -192,13 +192,13 @@ timestamp. `--after` includes the boundary; `--before` excludes it. On
 `list-chats`, the same two flags filter by chat activity and also take an age,
 such as `3d` or `12h`.
 
-Search requires a reachable Mash service and ready Qdrant search data.
+Search requires a reachable Ragabond service and ready Qdrant search data.
 `mash status` reports readiness and `mash doctor` names a failing dependency
 and its repair.
 
 ## Search by meaning
 
-Mash searches by word without any models by default. Pass `--intent exact-mention`
+Ragabond searches by word without any models by default. Pass `--intent exact-mention`
 to choose word search explicitly if your configuration sets a different
 [default](configuration.md#search-defaults).
 

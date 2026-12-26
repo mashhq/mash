@@ -271,7 +271,7 @@ impl Job<'_> {
             if Some(after) != upgrade.before {
                 let held = upgrade.before.as_ref().map_or_else(String::new, Contents::describe);
                 return Err(AppError::shared(format!(
-                    "The upgraded history database holds {}, and the earlier one held {held}. The service was not started. Nothing was deleted: the earlier database is kept in {} and must not be started, and the backup made first is {}; restore it as https://getmash.io/upgrades/#restore-the-upgrades-backup describes.",
+                    "The upgraded history database holds {}, and the earlier one held {held}. The service was not started. Nothing was deleted: the earlier database is kept in {} and must not be started, and the backup made first is {}; restore it as https://ragabond.ai/upgrades/#restore-the-upgrades-backup describes.",
                     after.describe(),
                     upgrade.kept(self.layout).display(),
                     upgrade.backup(self.layout).display()

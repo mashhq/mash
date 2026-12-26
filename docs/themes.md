@@ -64,7 +64,7 @@ phases or change the hierarchy.
 **Use my categories** opens the separate supplied-category analysis. Describe
 the categories you care about and review their similarity thresholds. A chat
 may match several categories; others remain unclassified. This explicit
-analysis uses the Mash server and installed embeddings.
+analysis uses the Ragabond server and installed embeddings.
 It does not replace the service's topic hierarchy.
 
 **Historical saved analyses** reads existing definitions and results with

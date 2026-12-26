@@ -8,8 +8,8 @@ describe("shared links", () => {
     expect(shareLink("#/chat/abc?node=laptop&message=m-2", base, false)).toBe(
       "http://127.0.0.1:8790/#/chat/abc?node=laptop&message=m-2",
     );
-    expect(shareLink("#/chat/abc", "https://getmash.io/demo/", false)).toBe(
-      "https://getmash.io/demo/#/chat/abc",
+    expect(shareLink("#/chat/abc", "https://ragabond.ai/demo/", false)).toBe(
+      "https://ragabond.ai/demo/#/chat/abc",
     );
   });
 

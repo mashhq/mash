@@ -56,7 +56,7 @@ for (const [source, route] of routes) {
   const filename = route.slice(1, -1);
   // The guides directory is a page of cards across the full width.
   const template = page === "guides" ? "template: splash\n" : "";
-  const frontmatter = `---\ntitle: ${JSON.stringify(heading)}\neditUrl: ${JSON.stringify(`https://github.com/mashhq/mash/edit/main/${source}`)}\n${template}---\n`;
+  const frontmatter = `---\ntitle: ${JSON.stringify(heading)}\neditUrl: ${JSON.stringify(`https://github.com/ragabondhq/ragabond/edit/main/${source}`)}\n${template}---\n`;
   const layout = { page: page ?? "", strings };
   pages.set(`${filename}.md`, frontmatter + renderMarkdown(body, source, markdownRoutes, layout));
 }

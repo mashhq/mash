@@ -322,7 +322,7 @@ async fn asset(uri: Uri) -> Response {
         if !has_web_dashboard() {
             return (
                 [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-                "<!doctype html><title>Mash</title><h1>The dashboard has not been built into this copy of Mash</h1><p>Use <a href=\"https://getmash.io/search/#your-first-search\">terminal search</a> or <a href=\"https://getmash.io/install-methods/#include-the-web-dashboard\">build with the dashboard</a>.</p>",
+                "<!doctype html><title>Mash</title><h1>The dashboard has not been built into this copy of Mash</h1><p>Use <a href=\"https://ragabond.ai/search/#your-first-search\">terminal search</a> or <a href=\"https://ragabond.ai/install-methods/#include-the-web-dashboard\">build with the dashboard</a>.</p>",
             )
                 .into_response();
         }

@@ -1,6 +1,6 @@
-# Connect machines to one Mash service
+# Connect machines to one Ragabond service
 
-Use the same Mash service for your laptop, workstation and other computers.
+Use the same Ragabond service for your laptop, workstation and other computers.
 Each machine has its own identity and credential. Machines in one group can
 search and read the group's retained history.
 
@@ -22,14 +22,14 @@ masking before the first index. [History and privacy](privacy.md)
 
 | Where | What runs |
 | --- | --- |
-| The service host | Mash, PostgreSQL and Qdrant with persistent storage |
-| Each computer with agent histories | The Mash ingestion client and its durable pending-upload queue |
-| A computer used only to search | Mash CLI, MCP, dashboard or desktop connected to the service |
+| The service host | Ragabond, PostgreSQL and Qdrant with persistent storage |
+| Each computer with agent histories | The Ragabond ingestion client and its durable pending-upload queue |
+| A computer used only to search | Ragabond CLI, MCP, dashboard or desktop connected to the service |
 
 PostgreSQL owns retained chats, messages, memories and source revisions.
 Qdrant holds the search data derived from those records. The service commits
-accepted history before refreshing search. Use the same Mash release for
-the service and clients. [How Mash works](architecture.md)
+accepted history before refreshing search. Use the same Ragabond release for
+the service and clients. [How Ragabond works](architecture.md)
 
 <span id="the-quick-way"></span>
 
@@ -37,9 +37,9 @@ the service and clients. [How Mash works](architecture.md)
 
 Follow the [Docker Compose setup](../deployment/compose/README.md).
 It starts all three services, creates separate database credentials for
-writes and analytical reads, and exposes Mash on loopback by default.
+writes and analytical reads, and exposes Ragabond on loopback by default.
 
-To connect other computers, bind Mash's published port to the host's private
+To connect other computers, bind Ragabond's published port to the host's private
 network address or put an HTTPS reverse proxy on your private network in front
 of it. Keep PostgreSQL and Qdrant on the Compose internal network.
 
@@ -50,7 +50,7 @@ of it. Keep PostgreSQL and Qdrant on the Compose internal network.
 Connect the host and clients to your tailnet. Set `MASH_BIND_ADDRESS` in the
 Compose `.env` to the host's Tailscale address, then run
 `docker compose up --build --wait`. Use that address and port in client
-connections. You can also configure Tailscale Serve to proxy Mash's loopback
+connections. You can also configure Tailscale Serve to proxy Ragabond's loopback
 port and use its HTTPS address.
 
 Set up [a dashboard with an admin key](#manage-machines-from-any-computer)
@@ -58,7 +58,7 @@ before approving connections.
 
 ## 2. Connect each computer
 
-Install the Mash client on each computer. The service already owns its
+Install the Ragabond client on each computer. The service already owns its
 PostgreSQL and Qdrant dependencies. Choose which histories this computer
 will upload before running its first index.
 
@@ -66,15 +66,15 @@ will upload before running its first index.
 
 ### From Setup
 
-1. On the computer you're connecting, open Mash Setup and expand **Connect to
+1. On the computer you're connecting, open Ragabond Setup and expand **Connect to
    an existing server**. Enter the server address and a unique machine name.
 2. In the server's dashboard, open **Machines → Connection requests**.
    Compare the machine name and code with the new computer's screen, choose
    a group if asked, then approve. The request expires after 10 minutes.
-3. Keep Setup open while Mash saves the connection. Review the history range
+3. Keep Setup open while Ragabond saves the connection. Review the history range
    and which agents to index before starting the first upload.
 
-Mash saves the service address, group and machine identity, and keeps the
+Ragabond saves the service address, group and machine identity, and keeps the
 credential in the private `~/.mash/node.env` file.
 
 ### Scripted setup
@@ -115,7 +115,7 @@ node_id = "laptop"
 token_env = "MASH_NODE_TOKEN"
 ```
 
-Set `MASH_NODE_TOKEN` to that machine's token wherever Mash runs, including
+Set `MASH_NODE_TOKEN` to that machine's token wherever Ragabond runs, including
 the shell, agent MCP processes and watcher. The group and node must match
 the service registration. Keep credentials out of Git.
 
@@ -158,7 +158,7 @@ The key is printed once. Use a computer already connected to this server.
 For a first Compose installation, the
 [configured machine](../deployment/compose/README.md#start-a-source-build)
 can be the managing computer. In **Machines**, choose **Manage this server**
-and save the key after verification. Mash keeps it in the private
+and save the key after verification. Ragabond keeps it in the private
 `~/.mash/admin.env` file. A remotely accessible dashboard requires its normal
 sign-in and service-management configuration before using privileged controls.
 
@@ -197,7 +197,7 @@ request from that machine. Compare its code in **Connection requests** and
 choose **Approve and replace credential**.
 For a static registration, change or remove its `[[nodes]]` entry in
 `server.toml` and the corresponding Compose environment token, then restart
-Mash. Revoking a credential retains history until it is explicitly retired.
+Ragabond. Revoking a credential retains history until it is explicitly retired.
 
 Read the [upgrade guide](upgrades.md#upgrade-a-shared-index) before replacing
 service binaries or database versions.

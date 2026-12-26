@@ -1,12 +1,12 @@
-# Bring another agent's chats into Mash
+# Bring another agent's chats into Ragabond
 
-Use the Mash Connector SDK to bring another agent's conversations and tool
-activity into Mash over a local pipe. You can also import existing inbox files.
+Use the Ragabond Connector SDK to bring another agent's conversations and tool
+activity into Ragabond over a local pipe. You can also import existing inbox files.
 
 The SDK uses Pydantic for validation. It
 shares the `mash` namespace with Insights, but does not depend on Insights.
 Installing the connector SDK does not install Insights' numerical
-packages. PyPI publication is deferred; use the package from a Mash checkout.
+packages. PyPI publication is deferred; use the package from a Ragabond checkout.
 
 ## Run a pipe connector
 
@@ -36,10 +36,10 @@ In a real connector, `discover` reads the supplied roots and returns stable
 source keys and revisions. Change the revision when the source changes.
 `read` returns the revision it actually read. Return a chat with the same
 stable chat and message IDs on each read. Raise `connector.InvalidChat` for
-an incomplete read so Mash retains the previous history. To remove an
+an incomplete read so Ragabond retains the previous history. To remove an
 individual contribution, keep advertising the source with a new revision
 and return `None` as its chat. Simply omitting a source from discovery
-leaves its history in Mash.
+leaves its history in Ragabond.
 
 Place the executable and a `connectors.toml` manifest in a directory you
 control. On Linux and macOS the executable can be a script with an absolute
@@ -54,7 +54,7 @@ id = "my-agent"
 executable = "read-history"
 ```
 
-Then name the package and history roots in Mash's configuration:
+Then name the package and history roots in Ragabond's configuration:
 
 ```toml
 [connectors.my-agent]
@@ -64,7 +64,7 @@ roots = ["/home/you/.my-agent/history"]
 
 Run `mash index --connector my-agent` and find the result with
 `mash list-chats --connector my-agent`. On Linux, separately installed connectors require
-`bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Mash
+`bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Ragabond
 mounts the package and history roots read-only and gives the connector a
 private network namespace. This includes packages that replace a shipped reader.
 System binaries and libraries are available read-only.
@@ -73,12 +73,12 @@ access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.
 Separately installed connectors use `sandbox-exec` on macOS and AppContainer
 on Windows to restrict file and network access. On Windows, use local history
-paths and a native executable entry point. Mash needs permission to grant the
+paths and a native executable entry point. Ragabond needs permission to grant the
 connector access to its package, roots, and configured runtime paths.
-On Linux and macOS, each connector has a per-process CPU-time limit, and Mash
+On Linux and macOS, each connector has a per-process CPU-time limit, and Ragabond
 stops child processes in the connector's process group when the connection ends.
 On Windows, the connector and its child processes share a 4 GiB
-committed-memory limit. Mash stops those processes when the connection ends.
+committed-memory limit. Ragabond stops those processes when the connection ends.
 
 Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
@@ -111,7 +111,7 @@ exec /path/to/mash/connector-sdk/.venv/bin/python /path/to/mash/connector-sdk/ex
 ```
 
 Run `chmod +x read-history` in the package, then use the manifest above with
-`id = "reference"`. Add the package and CSV under the same ID in Mash's
+`id = "reference"`. Add the package and CSV under the same ID in Ragabond's
 configuration:
 
 ```toml
@@ -141,7 +141,7 @@ stable so updates preserve the chat and message identities.
 
 The Hermes example reads one profile's saved agent conversations, including
 its Slack, scheduled-job and CLI sessions. Point it at the profile directory
-that contains `state.db`. From a Mash checkout on Linux or macOS, install the
+that contains `state.db`. From a Ragabond checkout on Linux or macOS, install the
 example into its checkout environment:
 
 ```bash
@@ -158,7 +158,7 @@ and run `chmod +x read-history`:
 exec /path/to/mash/connector-sdk/examples/hermes_engineer/.venv/bin/mash-hermes-engineer
 ```
 
-In Mash's configuration, point the connector at a single Hermes profile:
+In Ragabond's configuration, point the connector at a single Hermes profile:
 
 ```toml
 [connectors.hermes-engineer]
@@ -183,7 +183,7 @@ and the connector never treats a session's user as every message's author.
 Run indexing again to include new messages or corrections with the same IDs.
 An unsupported row, including structured multimodal content or observed-only
 context, leaves that chat's earlier indexed history intact. The connector reads
-only saved local history. A session that disappears from Hermes stays in Mash
+only saved local history. A session that disappears from Hermes stays in Ragabond
 until you forget it.
 
 ## Write your own connector
@@ -257,18 +257,18 @@ For a session explicitly continued from another, set `ChatOrigin.continued_from`
 to that source chat's ID. This is separate from the `parent` subagent marker.
 It does not join the chats or invent missing conversation history.
 
-An external attachment keeps its name and media type; Mash does not fetch it.
+An external attachment keeps its name and media type; Ragabond does not fetch it.
 `Attachment.embedded(name=..., media_type=..., data=...)` accepts up to 4 MiB
-of bytes. Mash applies its configured attachment sharing rules when it indexes
+of bytes. Ragabond applies its configured attachment sharing rules when it indexes
 the chat.
 
 Use the same source, chat and message IDs for a growing conversation. Advertise
-the new revision and send the chat with the new messages at the end. Mash tracks
+the new revision and send the chat with the new messages at the end. Ragabond tracks
 the acknowledged history and sends only the change downstream when it can.
 
 Each connector has its own identity namespace. A forgotten chat stays forgotten
 if the connector submits it again. The SDK never
-reads or changes Mash credentials or contacts the service.
+reads or changes Ragabond credentials or contacts the service.
 
 ## Move legacy inbox history to a connector
 
@@ -289,8 +289,8 @@ For a mix of formats, set the usual format and add overrides with the original
 chat IDs, for example `formats = { "session-42" = "append-log" }`.
 
 Run `mash index --provider custom --all-history`. When the connector provides
-a complete chat, Mash updates the same indexed contribution. Chats the
-connector has yet to read stay searchable. Mash records the handover locally,
+a complete chat, Ragabond updates the same indexed contribution. Chats the
+connector has yet to read stay searchable. Ragabond records the handover locally,
 so disabling the connector leaves the migrated source out of later inbox
 scans. Other inbox sources can still be indexed. Keep the old files for
 recovery. This handover recognizes the filenames created by the old Python
@@ -306,11 +306,11 @@ connector, or `custom` for all custom agents.
 
 The interchange accepts versions 1 and 2; version 2 adds source provenance.
 Its authoritative JSON Schemas ship with the SDK:
-[snapshot schema](https://github.com/mashhq/mash/blob/main/connector-sdk/src/mash/connector/schemas/snapshot.json)
-and [append-record schema](https://github.com/mashhq/mash/blob/main/connector-sdk/src/mash/connector/schemas/record.json).
+[snapshot schema](https://github.com/ragabondhq/ragabond/blob/main/connector-sdk/src/mash/connector/schemas/snapshot.json)
+and [append-record schema](https://github.com/ragabondhq/ragabond/blob/main/connector-sdk/src/mash/connector/schemas/record.json).
 Rust generates them; both readers and writers are checked against shared fixtures.
 
-Mash reads regular files in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
+Ragabond reads regular files in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
 source per chat. Exporter names are 1–64 lowercase ASCII letters, digits,
 hyphens or underscores, starting with a letter or digit. The header's exporter
 must match the directory. Symlink sources and nested directories are ignored.
@@ -324,11 +324,11 @@ with the ID of an earlier message. Tool results have role `tool` and empty
 
 An append log starts with one `header` record, then `message` and `commit`
 records. A commit names the total `messages` count, including earlier commits.
-Mash reads only the last committed prefix of a log.
+Ragabond reads only the last committed prefix of a log.
 
 Files are limited to 256 MiB, chats to 100,000 messages, message content to
 4 MiB, and IDs to 256 UTF-8 bytes. Discovery accepts at most 128 exporters and
 10,000 chat files per exporter, with additional bounds on directory entries.
 An invalid or incomplete file keeps its earlier contribution and is reported
 for that connector. Export only agent conversations; general documents and
-external content feeds are outside Mash's history model.
+external content feeds are outside Ragabond's history model.

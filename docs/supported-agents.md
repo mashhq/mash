@@ -12,9 +12,9 @@ You can also [connect an agent](agents.md#connect-claude-code-codex-or-copilot)
 and ask it to find past work for you. This is optional. A connected agent can
 search any history you've indexed, including chats from other agents.
 
-[Set up Mash and find your first chat](../README.md#quick-start).
+[Set up Ragabond and find your first chat](../README.md#quick-start).
 
-| Agent | Saved chats Mash can read | Connect with `mash init` |
+| Agent | Saved chats Ragabond can read | Connect with `mash init` |
 | --- | --- | --- |
 | Claude Code | Local Claude Code conversations | Yes |
 | Codex | Local Codex conversations | Yes, through the Codex CLI |
@@ -29,18 +29,18 @@ see [how to connect manually](mcp.md#connect-another-mcp-client).
 
 ## If a chat is missing
 
-Run `mash init` to review which agents Mash found and which histories it will
-read. If Mash is already set up, choose **Customize setup** to change your
+Run `mash init` to review which agents Ragabond found and which histories it will
+read. If Ragabond is already set up, choose **Customize setup** to change your
 selection. If you keep your history in a custom location, use the
 [configuration guide](configuration.md#choose-histories-and-an-age-limit) to add it.
 
-Run `mash index` to read newly saved chats. By default, Mash starts with the last
+Run `mash index` to read newly saved chats. By default, Ragabond starts with the last
 90 days. See [how to include older chats](indexing.md#add-older-history) and
 [where VS Code remote sessions are saved](indexing.md#copilot-in-vs-code-remote-windows).
 
 ## Tested with
 
-These are the histories Mash has indexed and searched so far.
+These are the histories Ragabond has indexed and searched so far.
 
 | Agent | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -54,15 +54,15 @@ These are the histories Mash has indexed and searched so far.
 - **Daily use** covers hundreds of real chats from an installed agent on that system.
 - **Light use** covers fewer than twenty real chats from an installed agent.
 - **Simulated in CI** means an automated test writes history as the agent would
-  while Mash indexes it.
-- **Partial** means Mash read chats from a real Cursor CLI installation.
+  while Ragabond indexes it.
+- **Partial** means Ragabond read chats from a real Cursor CLI installation.
   Some older Cursor editor formats are unsupported.
 - **Recorded history only** means tests use records in the agent's format.
   Verification against an installed copy on that system is still pending.
 
-[Linux CI](https://github.com/mashhq/mash/actions/workflows/ci.yml) and
-[Windows CI](https://github.com/mashhq/mash/actions/workflows/windows.yml) run
-on pushes. [Apple Silicon build and smoke checks](https://github.com/mashhq/mash/actions/workflows/macos-build.yml)
+[Linux CI](https://github.com/ragabondhq/ragabond/actions/workflows/ci.yml) and
+[Windows CI](https://github.com/ragabondhq/ragabond/actions/workflows/windows.yml) run
+on pushes. [Apple Silicon build and smoke checks](https://github.com/ragabondhq/ragabond/actions/workflows/macos-build.yml)
 run on demand. If your chats are missing or look wrong, you can
-[open an issue](https://github.com/mashhq/mash/issues) with the agent name,
+[open an issue](https://github.com/ragabondhq/ragabond/issues) with the agent name,
 version, and operating system.

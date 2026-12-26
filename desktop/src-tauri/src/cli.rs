@@ -88,7 +88,7 @@ for app in "$recorded" "{applications}/Mash.app" "$HOME/Applications/Mash.app"; 
     exec "$app/Contents/MacOS/mash" "$@"
   fi
 done
-echo "mash: Mash.app isn't installed at $recorded; reinstall it or run the install script (https://getmash.io)." >&2
+echo "mash: Mash.app isn't installed at $recorded; reinstall it or run the install script (https://ragabond.ai)." >&2
 exit 127
 "#
     )
@@ -168,7 +168,7 @@ fn installable() -> Result<PathBuf, String> {
         return Err(
             "This copy of Mash runs from an AppImage, whose files move each time it starts, \
              so a command that runs its mash would stop working. Install the Mash \
-             command-line tool from getmash.io instead; it updates separately from the app."
+             command-line tool from ragabond.ai instead; it updates separately from the app."
                 .into(),
         );
     }

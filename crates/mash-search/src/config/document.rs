@@ -254,7 +254,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         // A setting this version does not know is most often one an earlier
         // version wrote, so say how to bring the file up to date.
         let retired = if error.message().contains("unknown field") {
-            " If an earlier Mash wrote this file, remove that setting (https://getmash.io/upgrades/#settings-that-are-no-longer-accepted lists them), or run `mash init --force` to write a new configuration and keep this one as config.toml.previous."
+            " If an earlier Mash wrote this file, remove that setting (https://ragabond.ai/upgrades/#settings-that-are-no-longer-accepted lists them), or run `mash init --force` to write a new configuration and keep this one as config.toml.previous."
         } else {
             ""
         };

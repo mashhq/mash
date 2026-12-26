@@ -213,7 +213,7 @@ mod tests {
     use crate::provider::Provider;
     use clap::CommandFactory;
 
-    /// The setup page agents follow (getmash.io/setup.md) names only commands
+    /// The setup page agents follow (ragabond.ai/setup.md) names only commands
     /// this binary accepts.
     #[test]
     fn agent_setup_page_commands_parse() {

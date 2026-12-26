@@ -1,6 +1,6 @@
-# Run the Mash service
+# Run the Ragabond service
 
-The Mash service is the Mash server, PostgreSQL for your history and Qdrant
+The Ragabond service is the Ragabond server, PostgreSQL for your history and Qdrant
 for search, and, once you install it, the
 [Insights analysis](insights.md#where-insights-runs) for themes and charts.
 On a new computer [`mash init`](installation.md#start-the-mash-service)
@@ -17,7 +17,7 @@ How the service runs depends on the computer:
 | Linux (x86-64 or arm64), Apple-silicon macOS | [Without containers](#without-containers), as ordinary programs of your user | Nothing installed beforehand |
 | Windows | [In containers](#in-containers) by default, or in [WSL 2 without containers](#windows-with-wsl-2) | WSL 2, plus Docker or Podman with Compose for the default |
 
-Mash releases through 0.4 ran the service in containers everywhere. A
+Ragabond releases through 0.4 ran the service in containers everywhere. A
 service that one of them set up stays in containers after you upgrade:
 [a service keeps its runtime](#a-service-keeps-its-runtime).
 
@@ -34,14 +34,14 @@ ends, on standard error, and the JSON result's `elapsed_ms` is how long the
 start took and its `runtime` is `native`, `docker`, `podman`, or `wsl`.
 
 Run `mash services start` again whenever the service is stopped, and after
-upgrading Mash: it moves the service to the release of the `mash` you run and
+upgrading Ragabond: it moves the service to the release of the `mash` you run and
 keeps its credentials and history. The upgrade from Mash 0.4 is the
 exception: 0.5 starts a new, empty history database and you index again.
 [Upgrade from Mash 0.4](upgrades.md#upgrade-from-mash-04)
 `mash services stop` stops the service and keeps everything else. Neither
 command ever deletes history.
 
-When stopping a service without containers, Mash lets the history database
+When stopping a service without containers, Ragabond lets the history database
 finish writing its checkpoint, allowing up to ten minutes on a busy disk.
 If the stop takes more than ten seconds, the command reports the elapsed
 wait on standard error and keeps waiting; its final result stays JSON.
@@ -49,19 +49,19 @@ wait on standard error and keeps waiting; its final result stays JSON.
 ## Without containers
 
 On Linux and Apple-silicon macOS a new service needs no Docker or Podman.
-Mash downloads its own PostgreSQL and Qdrant and runs them, with the
+Ragabond downloads its own PostgreSQL and Qdrant and runs them, with the
 `mash-server` installed beside `mash`, as ordinary programs of your user.
 
 ```text
-Starting the Mash service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
+Starting the Ragabond service 0.5.0 on this computer, without containers. The first start downloads PostgreSQL and Qdrant, about 140 MB on Linux and 120 MB on macOS; they take about 370 MB on Linux and 340 MB on macOS on disk.
 [1/5] This computer can run the service (0:00)
 [2/5] Downloaded PostgreSQL 19.0 and Qdrant 1.20.0, 139 MB (0:07)
 [3/5] Created the history database (0:09)
 [4/5] Started the service as the user service mash-service-1a2b3c4d.service (0:09)
 [5/5] The server answers (0:12)
-The Mash service is ready. Starting it took 12 s.
-The Mash service 0.5.0 is running at http://127.0.0.1:8787.
-This computer is personal/desktop; its token is saved for Mash as MASH_NODE_TOKEN.
+The Ragabond service is ready. Starting it took 12 s.
+The Ragabond service 0.5.0 is running at http://127.0.0.1:8787.
+This computer is personal/desktop; its token is saved for Ragabond as MASH_NODE_TOKEN.
 Settings and credentials: /home/you/.mash/service
 Next: mash init
 ```
@@ -78,7 +78,7 @@ The first start:
    `~/.mash/service/native/programs`.
 2. Creates the history database once, in
    `~/.mash/service/native/data`, with the generated credentials.
-3. Starts PostgreSQL, Qdrant and the Mash server under one owner process,
+3. Starts PostgreSQL, Qdrant and the Ragabond server under one owner process,
    which starts a program again if it exits. PostgreSQL and Qdrant listen on
    127.0.0.1 only, on free ports chosen at the first start and saved in
    `~/.mash/service/.env`; the server listens on 127.0.0.1:8787.
@@ -88,7 +88,7 @@ On the Linux x86-64 machine it was measured on, a first start took 13
 seconds with a fast connection, and a later start one second. A later start
 downloads nothing, and a start while the service is running restarts nothing.
 
-Mash never uses, stops or changes a PostgreSQL, Qdrant, Python or `uv` that
+Ragabond never uses, stops or changes a PostgreSQL, Qdrant, Python or `uv` that
 is already on the computer: the service runs only its own copies, on its own
 ports, with its own data directory. The Linux builds carry their own C
 library, so they do not depend on the distribution's version.
@@ -114,7 +114,7 @@ choose this yourself, set `MASH_SERVICE_SUPERVISOR=none` when you start it.
 On Linux, systemd stops a user's services when their last session ends and
 starts them at their next login, not when the computer starts. To keep the
 service running on a machine you are not signed in to, turn on lingering for
-your user. Mash does not do this for you; the start and `mash doctor` say so
+your user. Ragabond does not do this for you; the start and `mash doctor` say so
 when it applies.
 
 ```sh
@@ -146,7 +146,7 @@ and the next `mash services start` tries again.
 ## In containers
 
 On Windows, and for a service that an earlier release set up,
-the service runs Mash, PostgreSQL and Qdrant as containers, so the computer needs
+the service runs Ragabond, PostgreSQL and Qdrant as containers, so the computer needs
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
 Compose. To run a new service in containers on Linux or Apple-silicon macOS
 instead of without them, name the runtime on its first start:
@@ -156,12 +156,12 @@ mash services start --runtime docker
 ```
 
 ```text
-Starting the Mash service 0.5.0 on this computer. The first start downloads its images, about 0.6 GB.
+Starting the Ragabond service 0.5.0 on this computer. The first start downloads its images, about 0.6 GB.
 [1/4] Docker with Compose answers (0:00)
 [2/4] Downloaded 4 images, 531 MB (1:32)
 [3/4] Started 4 containers (1:36)
 [4/4] 4 containers ready (1:52)
-The Mash service is ready. Starting it took 1 min 52 s.
+The Ragabond service is ready. Starting it took 1 min 52 s.
 ```
 
 The first run writes the service's Compose files to `~/.mash/service`,
@@ -170,9 +170,9 @@ The step line shows how many images are downloaded and how much has arrived,
 how many containers have started and how many are healthy. If a start fails,
 the error says what Docker or Podman reported, and everything Compose said is
 in `~/.mash/service/start.log`. With `podman-compose`, or a Docker Compose
-older than 2.21, Mash shows Compose's own output instead.
+older than 2.21, Ragabond shows Compose's own output instead.
 
-Without a runtime named, Mash prefers Docker and uses Podman when Docker is
+Without a runtime named, Ragabond prefers Docker and uses Podman when Docker is
 not running. With Podman, install a Compose provider as well, such as the
 `docker-compose` plugin or `podman-compose`. On Windows, both Docker Desktop
 and Podman run on WSL 2:
@@ -180,14 +180,14 @@ and Podman run on WSL 2:
 
 ## Windows with WSL 2
 
-The experimental WSL 2 runtime runs Mash Server, PostgreSQL and Qdrant as
-Linux processes. The Mash desktop app, CLI and agent readers still run on
+The experimental WSL 2 runtime runs Ragabond Server, PostgreSQL and Qdrant as
+Linux processes. The Ragabond desktop app, CLI and agent readers still run on
 Windows and connect over Windows loopback.
 
 1. Enable WSL 2 and install a Linux distribution with a regular default
    user and a home directory on the distribution's Linux filesystem. On
    Ubuntu 24.04, install the `musl` package for the pinned PostgreSQL build.
-2. In that distribution, install the Linux release of Mash that matches
+2. In that distribution, install the Linux release of Ragabond that matches
    the Windows release. Use the Linux installer without `--setup` or
    `--dashboard`, so it only installs the binaries in `~/.local/bin`.
 3. In Windows PowerShell, select the distribution by its name in
@@ -198,14 +198,14 @@ Windows and connect over Windows loopback.
    mash services start --runtime wsl
    ```
 
-Run `mash init` on Windows to connect. Mash saves your distribution and
+Run `mash init` on Windows to connect. Ragabond saves your distribution and
 Linux user on first start. Later, use `mash services start` or
-`mash services stop` from Windows. Stop Mash before terminating its WSL
+`mash services stop` from Windows. Stop Ragabond before terminating its WSL
 distribution so PostgreSQL can finish shutting down. Update the Linux
 binaries to match before starting with a new Windows release.
 
 The guest's `~/.mash/windows-service/.mash/service` holds the history and its
-credentials. Stopping or uninstalling Mash on Windows leaves those files
+credentials. Stopping or uninstalling Ragabond on Windows leaves those files
 and the distribution available. Back up your history before removing the
 distribution. If Windows cannot connect, check WSL localhost forwarding and
 port conflicts. For this runtime, change `MASH_PORT` in the guest service's
@@ -216,7 +216,7 @@ port conflicts. For this runtime, change `MASH_PORT` in the guest service's
 `--runtime` takes `auto` (the default), `native`, `docker`, `podman`, or `wsl`. It
 decides only the first start. That start saves the runtime as `MASH_RUNTIME`
 in `~/.mash/service/.env`, and every later start uses it: the history lives
-in that runtime's storage, and Mash never switches or mixes runtimes by
+in that runtime's storage, and Ragabond never switches or mixes runtimes by
 itself.
 
 - `auto` starts an existing service with the runtime it has. For a new one it
@@ -227,7 +227,7 @@ itself.
 - A service set up by Mash 0.4 or earlier is a container service and stays
   one.
 - On Windows, use `--runtime wsl` for the experimental WSL 2 option.
-- On an Intel Mac every runtime is refused: Mash supports
+- On an Intel Mac every runtime is refused: Ragabond supports
   [macOS on Apple silicon only](installation.md#start-the-mash-service).
 
 History moves from one runtime to the other only through a
@@ -245,7 +245,7 @@ uses the new address.
 
 ## Import a very large history
 
-In a container service, PostgreSQL and the Mash server may each use 2 GiB of
+In a container service, PostgreSQL and the Ragabond server may each use 2 GiB of
 memory. Importing a history of around a million messages needs more: set
 `MASH_POSTGRES_MEMORY=6g` and `MASH_SERVER_MEMORY=4g` in
 `~/.mash/service/.env`, run `mash services start`, then import. A service
@@ -262,13 +262,13 @@ network. Run it on the computer or server that stays on with the
 [Compose setup](../deployment/compose/README.md), which runs in containers:
 running without them is for the service on the computer you work at.
 
-On each additional computer, open Mash Setup and choose **Connect to an existing
+On each additional computer, open Ragabond Setup and choose **Connect to an existing
 server**. Enter its address and request approval from the server's operator.
 [Connect another computer](shared-index.md#join-and-review-each-computer)
 
 For a machine that your operator already registered, you can also configure
 the connection by hand. Set `MASH_NODE_TOKEN` to that machine's token in the
-environment where Mash runs, then add its server address, group and machine
+environment where Ragabond runs, then add its server address, group and machine
 name to your configuration.
 
 ```toml
@@ -305,7 +305,7 @@ docker compose logs qdrant
 
 PostgreSQL holds chats, messages, turns, tool activity and saved memories.
 Qdrant holds the search data built from that history. A third store keeps
-Mash's service state and machine enrollment.
+Ragabond's service state and machine enrollment.
 
 The client retains an upload queue so interrupted ingestion can resume.
 Search, reading transcripts and analysis require the configured service.

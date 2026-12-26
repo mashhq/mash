@@ -1,6 +1,6 @@
-# Explore your history with Mash Insights
+# Explore your history with Ragabond Insights
 
-Open **Insights** in the Mash dashboard and it starts on **Your month**: a
+Open **Insights** in the Ragabond dashboard and it starts on **Your month**: a
 short reflection on a month of your agent chats, with what you worked on and
 prioritized, where you work well, your habits in your largest projects, the
 friction you kept running into with a fix for each, what you keep asking
@@ -11,7 +11,7 @@ The tabs after it go further: **Usage** charts activity across agents,
 projects and machines. Use
 **Explore** to ask a quantitative question with SQL, choose a chart and save
 the query as a saved chart. **Themes** finds recurring subjects and groups related
-chats. The Mash service runs SQL and numerical analysis on scoped history.
+chats. The Ragabond service runs SQL and numerical analysis on scoped history.
 It returns data with a chart hint that the dashboard or your agent can draw.
 
 ## Make a report for your work
@@ -49,7 +49,7 @@ MongoDB?” The report's project, agent, machine and other filters still apply.
 The report's other sections keep their own period.
 
 Press **Answer** to send the question and retrieved evidence to
-[Mashy's configured model](mashy.md). The same model chooses evidence
+[Bondito's configured model](bondito.md). The same model chooses evidence
 lookups and writes the answer in one conversation. It can search history,
 read bounded chat excerpts, inspect existing notes and measurements, and
 run read-only analytical queries. Independent lookups can run together.
@@ -72,11 +72,11 @@ keeps its wording for reuse in other reports, without an answer or execution
 instructions. Saved questions appear in the report editor, where you can add
 one to a report using that report's filters, or remove it. Questions saved by
 older versions retain their wording; old execution plans are no longer used.
-Mash never builds a standing profile of you, and never scores or compares people.
+Ragabond never builds a standing profile of you, and never scores or compares people.
 
 Choose **Save and read** to open the report. Saving, changing its title, moving
 sections and changing widths do not call a model. Measured sections and charts
-load from the selected history. With [Mashy configured](mashy.md), you can ask
+load from the selected history. With [Bondito configured](bondito.md), you can ask
 it to write individual sections. Each section keeps its own result and status;
 if one fails, **Retry this section** leaves successful sections in place.
 Opening a saved report does not automatically request missing prose.
@@ -86,7 +86,7 @@ report's chats, **Clustered from** them (the chat map), or **A model's reading
 of** the chats a written section cites. A chart that reads sessions, busy time,
 programs, references or annotations adds **Covers 1,480 of 1,650 chats** when some chats
 have not been derived or annotated yet, or were derived by an older rule;
-open it to see what each field lacks. Mash derives sessions, busy time,
+open it to see what each field lacks. Ragabond derives sessions, busy time,
 programs and references as each chat is written and brings older chats up to
 date in the background after an upgrade, so for those the line goes away on
 its own; annotations cover the chats you have annotated.
@@ -94,12 +94,12 @@ its own; annotations cover the chats you have annotated.
 Changing the period or filters selects different evidence. Existing prose is
 reused only for the same scope and period, and changes to its supporting history
 mark it out of date. Refreshing evidence does not pay for a rewrite: choose the
-section you want Mashy to write again. Forgetting supporting history removes
+section you want Bondito to write again. Forgetting supporting history removes
 the affected saved results.
 
 The public demo keeps report definitions only while the page is open. Scoped
 counts come from its fictional chat excerpts; model generation requires your
-own Mash installation.
+own Ragabond installation.
 
 ## Your month
 
@@ -118,20 +118,20 @@ Every phone and computer that opens the dashboard shows the same months, days
 and hours in that zone, whichever zone the device itself is in, so a month is
 written once. `mash status` reports the zone in use as
 `configuration.home_time_zone`.
-Mash measures the facts itself: how many chats it read from which agents and
+Ragabond measures the facts itself: how many chats it read from which agents and
 machines, your busiest weekday and hour, the repositories you worked in and
 their shares, instructions you repeated and late sessions. These are counts of
 recorded activity, not hours worked. Chats a script or another agent started
 [headless](#tell-chats-you-opened-from-headless-runs) count and appear in
 topics, but their prompts stay out of the repeated instructions, the friction
-counts, the projects' habits and the sample Mashy reads.
+counts, the projects' habits and the sample Bondito reads.
 Before the month is written, **What you worked on** lists its six largest
 repositories and folds the rest into one **Other** row; the agents and
 machines under it are cut the same way.
 Two Insights charts sit in the sections they support, for the month and the
 machines its reflection read: a weekday-by-hour heatmap of the prompts you
 typed, in the home time zone, under **A pattern in your time**; and the
-[map of related chats](themes.md), coloured by Mashy's topics once the month
+[map of related chats](themes.md), coloured by Bondito's topics once the month
 is written, under **What you worked on**. They load after the text, as you
 scroll to them, and the map takes as long as it does in the Themes tab.
 Pointing at a heatmap cell names its day, hour and prompts; clicking or
@@ -142,9 +142,9 @@ a month's phases of work, use the
 [project timeline](themes.md#follow-a-projects-phases) tab.
 
 Every item on the page leads with a topic icon on a small tile, from the
-[same fixed list memory uses](record-tools.md#save-a-conclusion). Mashy picks
+[same fixed list memory uses](record-tools.md#save-a-conclusion). Bondito picks
 an icon for each topic, strength, habit, friction item and fix, repeat,
-question and the time pattern when it writes the month, and Mash refuses a
+question and the time pattern when it writes the month, and Ragabond refuses a
 name that is not in the list; each area keeps one icon of its own. A month
 written before icons, and the records under **What you settled**, get the
 nearest icon to their words from the search model on the computer running the
@@ -158,7 +158,7 @@ colour, the same wherever that project appears on the page, and are neutral
 when their messages span projects. Friction, questions and the time pattern
 are neutral, and a fix takes the action colour.
 
-[Mashy](mashy.md) writes the rest, with the model service the Mash service
+[Bondito](bondito.md) writes the rest, with the model service the Ragabond service
 is configured with (each request goes through the service, which keeps the
 key and counts what it spends): when you open a month that has chats and nothing written, it starts
 writing by itself. Each section appears as it finishes. It reads the month's facts,
@@ -168,25 +168,25 @@ month), and then writes. A different model can write months than answers
 chat: set `reflection_model` beside `model` in `[assistant]`.
 [Configuration](configuration.md)
 
-Mashy names the topics and Mash counts each topic's share of the month's
-chats. Mash checks the writeup before keeping it: every quote must be the
+Bondito names the topics and Ragabond counts each topic's share of the month's
+chats. Ragabond checks the writeup before keeping it: every quote must be the
 exact words of a message from that month, every topic must name the
 month's own chats, and together the topics must hold all but a tenth of the
-month's chats (Mashy places each chat in one or two topics by number, so none
-is lost copying long lists), and Mashy's own prose calls you "the person"
+month's chats (Bondito places each chat in one or two topics by number, so none
+is lost copying long lists), and Bondito's own prose calls you "the person"
 (they, them), never he or she; quotes are your own words and are not
-checked for it. A section that fails validation goes back to Mashy
+checked for it. A section that fails validation goes back to Bondito
 once, with the failing fields named. If it fails again, that section is not
 saved and the page says why. Successful sections stay. Use **Retry this section**
 to ask again; opening or refreshing the report never retries a failed section.
-Paid friction scores are reused when their input is unchanged. Without Mashy set up, the
+Paid friction scores are reused when their input is unchanged. Without Bondito set up, the
 page shows the facts and a link to set it up in Settings.
 
 Agents read a month's facts with `analyze_history` (`action: "reflection"`),
-naming the home time zone, but do not write reflections; Mash is the only
+naming the home time zone, but do not write reflections; Ragabond is the only
 writer.
 
-Mash keeps each written section for its selected period and scope. Rewriting
+Ragabond keeps each written section for its selected period and scope. Rewriting
 one replaces that section without replacing the others. A month is
 known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
@@ -194,7 +194,7 @@ home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When 
 month's history changes, for example a chat added later, or its memory
 changes, for example a decision saved in it is revised or replaced, or you
 keep or withdraw it in a review, it is shown marked as out of date, with
-an option to rewrite each affected section; Mashy does not rewrite it by itself. Your month counts memory
+an option to rewrite each affected section; Bondito does not rewrite it by itself. Your month counts memory
 as you reviewed it: a memory you withdrew in a review is withdrawn in the
 month of the review, and one you kept is no longer unconfirmed. A memory saved in March marks only March.
 
@@ -223,30 +223,30 @@ many of them still stand. Choose a project to see one of its records with the
 words it quotes, a link to that message in its chat and a link to the record.
 **Changed your mind** lists the records the month replaced, as what it was and
 what it is now, with both quotes; **Withdrawn** lists the ones ended with
-nothing in their place. Mash counts all of it from the saved records each time
+nothing in their place. Ragabond counts all of it from the saved records each time
 the page is shown, on the machines the month read, and lists at most eight
 projects and five changes of each kind. A month that saved, replaced and
 withdrew nothing has no such section, and a service from before memory could
 be counted leaves it out. A record whose quoted message has since changed or
 been forgotten is shown without its quote.
 
-Mashy is told what the month settled so that it does not suggest saving what
+Bondito is told what the month settled so that it does not suggest saving what
 is already saved, but writes nothing in this section.
 
-**What agents leaned on** lists up to three records your agents asked Mash for
+**What agents leaned on** lists up to three records your agents asked Ragabond for
 most in the month, whenever they were saved: how often each was asked for, by
-which agents, with a link to the record and to the message it rests on. Mash
+which agents, with a link to the record and to the message it rests on. Ragabond
 counts this from the service's [usage log](privacy.md): an agent recalling,
-listing or looking up a record counts, and Mash's plugin showing one unasked
+listing or looking up a record counts, and Ragabond's plugin showing one unasked
 does not. The section is absent for a month the log holds no asked read of,
 which is every month before the log began and any month on a server that keeps
 none. It is a reading of the log when the month's facts were measured, so it
-does not mark a written month out of date, and Mashy is never shown it.
+does not mark a written month out of date, and Bondito is never shown it.
 
 ### Priorities, habits, friction and repeats
 
 **What you prioritize** shows what the month's chats attended to beyond their
-subject. Mashy tags each chat with one or two areas from a fixed list, and Mash
+subject. Bondito tags each chat with one or two areas from a fixed list, and Ragabond
 counts each area's share of the month's chats; a chat in two areas counts
 toward both, so the shares can add up to more than 100%. Like topics, the
 areas must cover all but a fifth of the month's chats, which leaves room for a
@@ -270,20 +270,20 @@ your largest projects to see its own chats' shares.
 **Your habits by project** covers the month's three largest repositories by
 the prompts you typed, among those with at least eight chats you began
 yourself (not started headless): fewer than that is too little to call a
-habit. Mash counts each one's chats, prompts and interruptions; Mashy writes
+habit. Ragabond counts each one's chats, prompts and interruptions; Bondito writes
 one or two tendencies for each, quoting only that repository's chats.
 
 **Friction and fixes** names one to three things that kept slowing the work,
 each with a fix and, where useful, actions you choose to take: save a memory,
-draft a skill, or an `AGENTS.md` change for your agent to apply. Mash applies
+draft a skill, or an `AGENTS.md` change for your agent to apply. Ragabond applies
 none of them itself.
 
 Friction is counted only with a decision service
 ([`[decisions]`](configuration.md#friction-decisions), off unless you set it
-up). When Mashy writes the month, Mash sends each prompt you typed in a chat
+up). When Bondito writes the month, Ragabond sends each prompt you typed in a chat
 you began, except a chat's first prompt, with the end of the agent's message
 before it, and the service judges whether you pushed back on or corrected the
-agent. The section then says how many prompts and chats that was, and Mashy
+agent. The section then says how many prompts and chats that was, and Bondito
 reads the highest-scored ones and the chats around them before it names any
 friction: a score is not proof. Each prompt is judged once: the scores are
 kept with the month, as message references and numbers without text, and
@@ -291,10 +291,10 @@ every later read counts from them. Writing the month again sends only the
 prompts added or changed since, and counts friction from the kept scores and
 the new ones together; until then a new prompt is left uncounted. Forgetting
 a chat removes its scores. If the service refuses part-way or the scores do
-not come back with the month's facts, Mashy does not write the month and the
+not come back with the month's facts, Bondito does not write the month and the
 page says why, with Try again, which sends only what is still unscored.
 
-Without a decision service nothing is counted: Mashy finds friction only in
+Without a decision service nothing is counted: Bondito finds friction only in
 the messages it reads and names no counts, and the section says so.
 
 **You keep asking for this** lists up to four things you asked agents for
@@ -304,14 +304,14 @@ an `AGENTS.md` rule, a skill, a hook, a script or a memory, to copy and adapt.
 Drafts use syntax highlighting when their format is known, including scripts
 that declare their interpreter on the first line. Copy draft keeps the exact
 original text. SQL, query parameters and Python examples are highlighted too.
-Mash finds the repeats: the same line typed in at least three independent
+Ragabond finds the repeats: the same line typed in at least three independent
 chats, or lines that say nearly the same thing in different words, grouped by
 the words they share once links, paths, numbers and common words are set
-aside. Mashy is shown the Mash skills you already have, so it does not propose
+aside. Bondito is shown the Ragabond skills you already have, so it does not propose
 one of those again. Commands you ask agents to run are not counted, because
 recorded tool calls keep a tool's name, not its command.
 
-A month written before these sections existed is written again by Mashy when
+A month written before these sections existed is written again by Bondito when
 you open it and replaces the old one.
 
 ## See what memory holds and whether agents use it
@@ -326,7 +326,7 @@ and never scores or ranks you or an agent. Weeks and dates are in
 | **Saved each week** | Every record by the week it was first saved, coloured by project or by kind, including ones replaced or withdrawn since | Lists that week's records |
 | **What agents asked for** | The eight records agents asked for most, each bar split by the agent that asked, and one row for records in use that were never asked for | Opens the record with its counts, or lists the ones never asked for |
 | **Since an agent last asked** | Records in use, grouped by how long since an agent asked for each or you saved, changed or confirmed it | Lists the group; **Quiet for over 90 days** links to [Needs you](dashboard.md#memory-that-needs-you) |
-| **Recalls that came back empty** | The times an agent, or Mash's plugin for it, looked for memory and nothing applied, by the project it looked in | Lists those recalls with the chat each came from |
+| **Recalls that came back empty** | The times an agent, or Ragabond's plugin for it, looked for memory and nothing applied, by the project it looked in | Lists those recalls with the chat each came from |
 
 Every listed record opens its own page.
 
@@ -336,10 +336,10 @@ by default, and no further than the day the server began keeping it. The page
 says the date its counts start from. Until the log covers 90 days, an old
 record nobody asked for is grouped as **Older than the usage log, not asked for
 since**, not as quiet. An asked read is an agent or a command recalling,
-listing or looking up a record; Mash's plugin showing a record at the start of
+listing or looking up a record; Ragabond's plugin showing a record at the start of
 a session or beside a file is counted apart, and the dashboard's own pages are
 not counted. On a server with `[usage] record = false` the page shows **Saved
-each week** and one line saying that Mash keeps no usage log. A section with
+each week** and one line saying that Ragabond keeps no usage log. A section with
 nothing to show is one line. The log holds no search words, so an empty recall
 shows where and when it happened, never what was looked for.
 
@@ -385,7 +385,7 @@ statement in another language or naming anyone's gender is sent back for
 correction.
 
 Press **Annotate** in a report, for the chats in its period and scope, or
-beside one chat. Mash first shows what it would send: how many chats and
+beside one chat. Ragabond first shows what it would send: how many chats and
 how many chapters to note (with those already noted), to which model service,
 about how many tokens and, when the service lists its prices, about what it
 costs, with the chats already annotated or left out.
@@ -415,7 +415,7 @@ for the next. You can
 cancel a run; chats being sent finish their current request, and its
 progress shows beside the button.
 
-An agent can do the same through Mash's `annotate` tool, at your request: it
+An agent can do the same through Ragabond's `annotate` tool, at your request: it
 shows you the estimate first and starts a run only with that estimate's token
 after you agree; the run records that your agent asked. `/mash:analyze` reads
 existing notes with SQL before suggesting a run.
@@ -442,14 +442,14 @@ or from a dashboard started with a services configuration. If the notes
 changed since the page read them, nothing is changed and the page reads them
 again.
 
-Annotation runs in the Mash service, which needs a model service for it:
+Annotation runs in the Ragabond service, which needs a model service for it:
 
 - **On your computer:** turn on **Annotate chats** in the dashboard's
-  **Settings**, under Mashy, or add `annotate = true` to the
+  **Settings**, under Bondito, or add `annotate = true` to the
   [assistant's settings](configuration.md#the-dashboard-assistant), then run
   `mash services start`. The service then annotates with the same model
-  service, model and key as Mashy, with or without containers, but without
-  reasoning unless `annotation_reasoning_effort` asks for it: Mashy's
+  service, model and key as Bondito, with or without containers, but without
+  reasoning unless `annotation_reasoning_effort` asks for it: Bondito's
   `reasoning_effort` does not apply.
 - **On a shared server:** add an `[annotation]` table to the server's
   configuration, naming each group that may annotate:
@@ -477,7 +477,7 @@ Annotation runs in the Mash service, which needs a model service for it:
 ### What annotation costs
 
 Where the model service reports what it charged for each request, as
-OpenRouter does, Mash keeps that amount and shows it as **charged**. For a
+OpenRouter does, Ragabond keeps that amount and shows it as **charged**. For a
 service that does not, the cost is its tokens at the service's listed
 prices and reads **about**, as an estimate: it leaves out cached-prompt
 discounts and the price differences of the provider a gateway routed to. A
@@ -517,7 +517,7 @@ the service reported.
 ### Background annotation
 
 Background annotation keeps notes current without a run each time: once a
-chat has been quiet for a while, the Mash service notes it by itself, within
+chat has been quiet for a while, the Ragabond service notes it by itself, within
 daily and monthly token limits you set. It is off until you switch it on,
 and it never runs in the dashboard, so it goes on while the dashboard is
 closed.
@@ -544,7 +544,7 @@ Nothing is sent until you approve it. **Review the estimate** under the
 switch shows how many chats it would note now and as they go quiet, about
 how many tokens and dollars that comes to, and how many days of the daily
 limit it takes; **Approve** starts it. A newer annotator, model or prompt, or
-changed limits, wait for a new approval: Mash never spends again on a change
+changed limits, wait for a new approval: Ragabond never spends again on a change
 by itself.
 
 Then, every minute or so, the service takes the quiet chats without notes
@@ -585,12 +585,12 @@ annotated have no notes.
 
 ### Topics
 
-Mash groups dialogue turns into **topics** without a language-model key or
+Ragabond groups dialogue turns into **topics** without a language-model key or
 annotations. Similar turns form narrower topics, then broader ones; keyword
 labels describe their dialogue. Tool calls and outputs are excluded. A chat
 can belong to several topics, and chat counts count it once in each topic.
 
-The Mash service maintains this hierarchy after history changes. Reads and
+The Ragabond service maintains this hierarchy after history changes. Reads and
 report filters use its stored identities and never fit another topic model.
 Topics retain their IDs while their members substantially overlap. A lone
 child is carried upward, so it is not duplicated on a path. Unrelated turns
@@ -608,8 +608,8 @@ while keeping topic IDs. A turn is indivisible evidence: a period that
 includes only part of its contributing dialogue leaves that turn out rather
 than using words from the excluded part.
 
-Grouping needs the search model on the Mash service. `mash models install`
-installs it; a service on your computer without containers reads Mash's models
+Grouping needs the search model on the Ragabond service. `mash models install`
+installs it; a service on your computer without containers reads Ragabond's models
 directory, and in containers `mash services start` mounts it (on a shared
 server, set `MASH_MODELS_DIR`, see the
 [Compose guide](../deployment/compose/README.md#semantic-search)). Without it
@@ -643,7 +643,7 @@ chats' dialogue evidence is current, stale or missing.
 
 Choices name their subject as the chat put it: "pg" in one chat, "Postgres"
 in another, "PostgreSQL 19" in a third. The same run merges these spellings
-into **subjects**, one per thing, with a canonical name: Mash embeds each
+into **subjects**, one per thing, with a canonical name: Ragabond embeds each
 spelling, splits them into neighbourhoods of similar ones, and the annotation
 service puts together those in a neighbourhood that name the same thing,
 never things that are only related (PostgreSQL and MySQL, Svelte and
@@ -696,7 +696,7 @@ Agents read one thing's links with the `explore_links` tool.
 
 ## Where Insights runs
 
-The Mash server runs report analysis, validates chart hints and answers SQL
+The Ragabond server runs report analysis, validates chart hints and answers SQL
 against the same history it serves to the dashboard. Open **Insights** on a
 running service to use these features. Saved charts and reports live on the
 service and are shared by machines in the same group.
@@ -705,7 +705,7 @@ Themes and the project timeline read the stored topic hierarchy. It uses the
 service's configured embeddings. If the service needs models, install them
 explicitly with `mash models install`. Ordinary activity charts and SQL need
 no model service or API key. Model-assisted interpretation uses the service
-configured for [Mashy](mashy.md).
+configured for [Bondito](bondito.md).
 
 If you are upgrading an installation that ran Insights separately, follow the
 [report storage handoff](upgrades.md#move-from-the-separate-insights-runtime).
@@ -963,7 +963,7 @@ saved them and adds `effective_state` and `effective_review`, how the record
 reads once your reviews apply; count what agents see with those.
 
 `memory_reads` has a row each time a saved record was read: `asked` is true
-when an agent or a command asked for it, and false when Mash's plugin showed
+when an agent or a command asked for it, and false when Ragabond's plugin showed
 it to the agent unasked, at the start of a session or beside a file (`tool`
 says which). `opened` is true when the same chat went on to look the record
 up or view a message it cites. `memory_misses` has a row for each recall that
@@ -995,7 +995,7 @@ machines.
 
 ### SQL access and limits
 
-Mash accepts one read-only query over the documented views and approved
+Ragabond accepts one read-only query over the documented views and approved
 functions. The service validates its syntax and complexity, binds parameter
 values, and executes through a separate restricted PostgreSQL login. Database
 views enforce the caller's authorized group and machines using transaction-bound
@@ -1030,7 +1030,7 @@ it, with the line and column it points to and the database's hint:
   time, up to 120 seconds.
 
 A failure of the connection, the service or the database itself keeps its
-retryable error. Messages never show the scope Mash wraps around the query, its
+retryable error. Messages never show the scope Ragabond wraps around the query, its
 internal names or history outside your authorized group and machines.
 
 ### Query from an agent
@@ -1083,8 +1083,8 @@ ORDER BY chats DESC
 ```
 
 Your month counts headless chats and places them in topics, but leaves their
-prompts out of the repeated instructions and the sample Mashy reads, because
-they say little about your own habits. Chats indexed before Mash recorded
+prompts out of the repeated instructions and the sample Bondito reads, because
+they say little about your own habits. Chats indexed before Ragabond recorded
 starts read `unknown` until the first `mash index` after the upgrade.
 
 ### Compare tool runtimes and model usage
@@ -1092,8 +1092,8 @@ starts read `unknown` until the first `mash index` after the upgrade.
 Tool runtimes use execution measurements recorded by the agent. Include coverage
 alongside the average so you can see how many calls contributed to it. Codex
 names its shell commands, file edits, web searches and image generation only by
-their kind, so Mash names them `commandExecution`, `fileChange`, `webSearch`
-and `imageGeneration`. Codex chats indexed before Mash recorded those names
+their kind, so Ragabond names them `commandExecution`, `fileChange`, `webSearch`
+and `imageGeneration`. Codex chats indexed before Ragabond recorded those names
 read without one until the first `mash index` after the upgrade.
 
 Tools with recorded durations:
@@ -1166,7 +1166,7 @@ when their interpretation needs updating.
 
 ## Ask an agent
 
-With the [Mash plugin](plugin.md) connected, ask
+With the [Ragabond plugin](plugin.md) connected, ask
 “Chart my conversations by agent this month” or use `/mash:analyze`. The agent
 can discover measures through `describe_analytics_builder` and run a typed query
 with `query_analytics_builder`. For “What have I been working on in this
@@ -1174,13 +1174,13 @@ project?”, it can use the [project timeline action](mcp.md#ask-for-a-project-r
 The agent can draw a chart from the returned rows. Open Insights to explore
 the data interactively.
 
-For a free-form question, the agent chooses Mash's tools directly: search
+For a free-form question, the agent chooses Ragabond's tools directly: search
 and read the relevant messages, recall saved decisions, or query the
 typed analytics builder for counts. It reads the results and answers in the same
 conversation, citing the messages behind its claims. No question plan is
 required. Keep project, machine and period filters on each lookup, and
 distinguish stored annotation claims from the original dialogue.
 
-An agent can read [your month](#your-month), its facts and Mashy's writeup,
-with `analyze_history` (`action: "reflection"`); Mashy writes it in the
+An agent can read [your month](#your-month), its facts and Bondito's writeup,
+with `analyze_history` (`action: "reflection"`); Bondito writes it in the
 dashboard.

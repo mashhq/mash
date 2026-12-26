@@ -273,7 +273,7 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
         {#if !controllable}<p><strong>No actions are available for this service here.</strong></p>{/if}
         {#if issue}<p><span class="warn">Needs attention.</span> {issue.fix}</p>{/if}
         <p>{service.control_note}</p>
-        {#if !controllable && supervised.includes(service.kind)}<p><a class="a" href="https://getmash.io/services/#enable-service-access" target="_blank" rel="noreferrer">How to turn on service controls</a></p>{/if}
+        {#if !controllable && supervised.includes(service.kind)}<p><a class="a" href="https://ragabond.ai/services/#enable-service-access" target="_blank" rel="noreferrer">How to turn on service controls</a></p>{/if}
         {#if service.actions.length || service.logs_available}
           <div class="chips" style:gap="8px">
             {#each service.actions as action (action)}{@const ActionIcon = actionIcon[action]}<button class="btn" class:p={issue?.actions.includes(action)} type="button" disabled={blocked || !machine.reachable} onclick={() => (confirm = { machine, service, action })}><Icon icon={ActionIcon} size={14} />{actionLabel[action]}</button>{/each}

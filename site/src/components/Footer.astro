@@ -1,5 +1,5 @@
 ---
-// The landing page and the guides directory end with the logo and what Mash is, then the ways
+// The landing page and the guides directory end with the logo and what Ragabond is, then the ways
 // onward in three columns. Every other page keeps Starlight's footer.
 import Default from "@astrojs/starlight/components/Footer.astro";
 import { raycastLink, tagline } from "../brand";
@@ -18,7 +18,7 @@ const t = Astro.locals.t;
           <span>mash<i>.</i></span>
         </a>
         <p>{tagline}</p>
-        <p class="name">Mash · open source · MIT or Apache-2.0</p>
+        <p class="name">Ragabond · open source · MITNC-1.1</p>
       </div>
       <nav aria-label={t("mash.footer.label")}>
         <div>
@@ -36,8 +36,8 @@ const t = Astro.locals.t;
         </div>
         <div>
           <h2>{t("mash.footer.project")}</h2>
-          <a href="https://github.com/mashhq/mash">GitHub</a>
-          <a href="https://github.com/mashhq/mash/releases">{t("mash.footer.releases")}</a>
+          <a href="https://github.com/ragabondhq/ragabond">GitHub</a>
+          <a href="https://github.com/ragabondhq/ragabond/releases">{t("mash.footer.releases")}</a>
           <a href="/privacy/">{t("mash.footer.privacy")}</a>
         </div>
       </nav>
@@ -48,7 +48,7 @@ const t = Astro.locals.t;
 }
 
 <style>
-  /* The page ends with the logo and what Mash is on one side, the
+  /* The page ends with the logo and what Ragabond is on one side, the
      ways onward in three columns on the other. */
   .mash-footer {
     display: grid;

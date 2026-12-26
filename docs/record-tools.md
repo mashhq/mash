@@ -1,7 +1,7 @@
 # MCP tools for saved memory
 
-Use this reference when calling Mash's tools directly. For saving and reviewing
-memory in a connected agent or the dashboard, see [Use Mash memory](records.md).
+Use this reference when calling Ragabond's tools directly. For saving and reviewing
+memory in a connected agent or the dashboard, see [Use Ragabond memory](records.md).
 For the current arguments for each tool, see [the MCP tool reference](tools.md#save-and-recall-records)
 or ask a connected client to call `help` with `topic: "records"`.
 
@@ -103,7 +103,7 @@ original message was sent.
 To see whether a record is being used, pass `reads: true` to either tool. Each
 record then carries `reads`: `asked`, how many times an agent or a command
 asked for it (a recall, a list or a lookup) and `last_asked_at`; `injected`,
-how many times Mash's plugin showed it to an agent unasked, at the start of a
+how many times Ragabond's plugin showed it to an agent unasked, at the start of a
 session or beside a file, and `last_injected_at`; and `agents`, who asked.
 Zeros mean nobody read it. The counts cover every machine in the group, leave
 out the dashboard's own lists, and come from the service's
@@ -214,25 +214,25 @@ identity.
   `endorsement`.
 - `endorsement`: the person visibly said it. Hook output, task notifications,
   other agents' messages, programs and scheduled prompts also appear on the
-  person's side of a chat. Mash knows which messages those are, and a quote
+  person's side of a chat. Ragabond knows which messages those are, and a quote
   from one supports a record only as context: it cannot make the record
   established.
 - `report`: a source's attributed factual claim. It does not assert the
   person's approval.
 
 An agent recording from its own running session can cite it without a message
-ID. Mash cites the latest message in that session containing the quote:
+ID. Ragabond cites the latest message in that session containing the quote:
 
 ```json
 {"session_id": "THE_AGENTS_SESSION_ID", "quote": "Yes, let's use Qdrant.", "purpose": "endorsement"}
 ```
 
-The session's message must be in history. When it is not yet, Mash indexes
+The session's message must be in history. When it is not yet, Ragabond indexes
 that session first: only the history files that hold it, found by the
 session's ID, and of a database that keeps an agent's sessions together
 (OpenCode, Cursor, Antigravity, Codex's session store) only that session
 (every history, when none is named after it). When another
-process already indexes, such as `mash index --watch`, Mash sends the change
+process already indexes, such as `mash index --watch`, Ragabond sends the change
 again while that process publishes the session. Either way it waits at most
 40 seconds, reporting progress to a client that asked for it, then answers a
 retryable error that says why. Indexing a long session can take longer,
@@ -248,7 +248,7 @@ A quote that is not found is refused with the number of the evidence item,
 counted from 1, and the reason.
 
 Record writes reject text containing private spans. They also reject a
-statement, rationale, `recorded_by` or detail that contains a credential Mash
+statement, rationale, `recorded_by` or detail that contains a credential Ragabond
 recognizes, or a chat-template token such as `<|im_start|>`, `[INST]`, `</s>`,
 `<system>` or a `Human:` or `Assistant:` label at the start of a line: describe
 the credential without its value. Quotes are not checked, because they must
@@ -335,7 +335,7 @@ changing what was saved:
   or `still_holds` (it is not asked about again for 90 days).
 - `node_id` is the record's machine, from the record; leave it out for this
   machine. `target` is the other record's `{id, revision}` for `holds` and
-  `both_hold`, with its `node_id` when another machine holds it. Mash takes a
+  `both_hold`, with its `node_id` when another machine holds it. Ragabond takes a
   pair linked as contradicting, or two established records in force that
   [may conflict](#possible-conflicts), and refuses any other.
 - `evidence` is exactly one citation: the person's own reply deciding it, in
@@ -372,7 +372,7 @@ To record that two records agree or disagree, use `record` with a new
 ```
 
 `relation` is `supports` or `contradicts`. Both records must be established,
-current, backed by matching evidence, and owned by the authenticated machine in the same scope. Mash
+current, backed by matching evidence, and owned by the authenticated machine in the same scope. Ragabond
 does not infer contradictions from wording or choose a winner.
 
 A correction does not erase a disagreement. Retire or supersede a changed
@@ -414,7 +414,7 @@ the `colour` and `icon` the person chose); `recall_records` names the
 scope's `project` too.
 
 `projects` lists the group's projects, each with `aliases` (an earlier
-address, a fork or a folder, `detected` for a rename Mash saw or `confirmed`
+address, a fork or a folder, `detected` for a rename Ragabond saw or `confirmed`
 for one the person made) and `cases`: folders whose chats ran under
 addresses that are not one project. Change something only when the person
 asks:
@@ -426,7 +426,7 @@ asks:
 {"action": "describe", "project": {"kind": "repository", "address": "team/globe"}, "name": "Globe", "colour": "chart-3", "icon": "rocket"}
 ```
 
-Detaching an address Mash joined by itself leaves it standing alone, so the
+Detaching an address Ragabond joined by itself leaves it standing alone, so the
 rename is not joined again. `describe` without a field clears it.
 
 `move` re-scopes records, chosen by `records` (IDs) or by `from` (a scope,

@@ -167,7 +167,7 @@ mod tests {
             assert!(stays_in_app(&url(inside), Some(&dashboard)), "{inside}");
         }
         for outside in [
-            "https://getmash.io/agents/",
+            "https://ragabond.ai/agents/",
             "http://tauri.localhost:8787/index.html",
             "http://127.0.0.1:8790/",
             "http://localhost:47290/",
@@ -177,7 +177,7 @@ mod tests {
         }
         // Web, mail and agent-app links go to the system; other schemes do not.
         for system in [
-            "https://getmash.io/",
+            "https://ragabond.ai/",
             "mailto:someone@example.com",
             "codex://threads/01a1b649-827e-7692-a5b1-0de415a69df5",
             "claude://resume?session=586f44fa-8aaa-4587-b69f-b763d3279ef1&cwd=%2Fwork%2Fa%20b",
@@ -209,7 +209,7 @@ mod tests {
             );
         }
         assert_eq!(
-            navigation(&url("https://getmash.io/"), Some(&dashboard)),
+            navigation(&url("https://ragabond.ai/"), Some(&dashboard)),
             Navigation::Outside
         );
     }

@@ -427,7 +427,7 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
     configuration
         .shared
         .as_ref()
-        .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash init`, which starts one on this computer and connects to it; https://getmash.io/installation/ has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
+        .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash init`, which starts one on this computer and connects to it; https://ragabond.ai/installation/ has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
 }
 
 pub use mash_model::platform::default_models_path;

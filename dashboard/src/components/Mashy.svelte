@@ -190,7 +190,9 @@ function dress(node: HTMLElement): void {
     } else link.prepend(icon(href.startsWith("#/project") ? "project" : "machine"));
   }
   // A guide opens on the documentation site, beside the dashboard.
-  for (const link of node.querySelectorAll<HTMLAnchorElement>("a[href^='https://getmash.io/']")) {
+  for (const link of node.querySelectorAll<HTMLAnchorElement>(
+    "a[href^='https://ragabond.ai/'], a[href^='https://getmash.io/']",
+  )) {
     if (link.dataset.chip) continue;
     link.dataset.chip = "1";
     link.classList.add("mashy-chip", "place");

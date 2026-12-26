@@ -3,10 +3,10 @@ import { ferrisOrange, raycastLink } from "../src/brand.ts";
 
 const agents = ["Claude Code", "Codex", "GitHub Copilot", "Cursor", "OpenCode", "Antigravity"];
 
-test("the landing page says what Mash is and which agents it reads", async ({ page }) => {
+test("the landing page says what Ragabond is and which agents it reads", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toHaveText("Your agents are butter together.");
-  await expect(page).toHaveTitle("Mash: Supercharged context for your agents.");
+  await expect(page).toHaveTitle("Ragabond: Supercharged context for your agents.");
   const marks = page.locator(".mash-agents li");
   await expect(marks).toHaveCount(agents.length);
   await expect(marks).toHaveText(agents);
@@ -15,7 +15,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
     await expect(mark.locator("svg path").first()).toBeAttached();
   }
   const blurb =
-    "Mash supercharges your agents so that they can search and remember from each others' chats. 100% self-hosted and open-source.";
+    "Ragabond supercharges your agents so that they can search and remember from each others' chats. 100% self-hosted and open-source.";
   await expect(page.locator(".hero .tagline")).toHaveText(`${blurb} Read the docs →`);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", blurb);
   // Link previews carry the tagline.
@@ -23,7 +23,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", tagline);
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
     "content",
-    `Mash: ${tagline}`,
+    `Ragabond: ${tagline}`,
   );
   await expect(page.locator(".hero .actions a:visible")).toHaveText([
     /^\s*Download for \w+$/,
@@ -31,19 +31,19 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
     "Try the demo",
   ]);
   await expect(page.locator(".mash-welcome h2")).toHaveText([
-    "See what Mash can do",
+    "See what Ragabond can do",
     "See how you work with your agents.",
     "Said it nine times? Say it once.",
     "Ask your agent. Or write the SQL yourself.",
     "Start in one agent. Finish in another.",
     "Every chat, one shortcut away.",
-    "Meet Mashy. Ask him anything about your chats.",
+    "Meet Bondito. Ask him anything about your chats.",
     "One history. Everywhere you work.",
     "Every machine. One search.",
     "Fast, and light on your machine.",
     "Self-hosted, end to end. No cloud. No account.",
     "Written with <3 in Rust.",
-    "Butter up your agents with Mash.",
+    "Butter up your agents with Ragabond.",
   ]);
   // A heading is a short claim; the sentence that explains one is a paragraph
   // under it, with the keys it names as keycaps.
@@ -72,7 +72,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
     "href",
     "/search-across-machines/",
   );
-  await expect(privacy.locator("a.more")).toHaveText("How Mash handles your history ›");
+  await expect(privacy.locator("a.more")).toHaveText("How Ragabond handles your history ›");
   await expect(privacy.locator("a.more")).toHaveAttribute("href", "/privacy/");
   // The windows are drawn in HTML, each one image named for what it shows.
   const illustrations = page.locator(".mash-welcome [role=img]");
@@ -90,7 +90,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   await measured.locator("summary").click();
   await expect(measured.locator("dt")).toHaveText(["66 ms and 103k", "5×"]);
   await expect(measured.locator("p")).toContainText(
-    "On supported Windows GPUs, Mash accelerates indexing and reranking by default.",
+    "On supported Windows GPUs, Ragabond accelerates indexing and reranking by default.",
   );
   await expect(measured.getByRole("link", { name: "GPU setup" })).toHaveAttribute(
     "href",
@@ -137,7 +137,7 @@ test("the hero leads with the app download, then the other systems and ways in",
   });
   // The Raycast extension and the demo are buttons of their own beside the
   // download, in that order and the same height. Raycast's shows on every
-  // system, this Linux one included: it says Mash has an extension.
+  // system, this Linux one included: it says Ragabond has an extension.
   const raycast = page.locator(".hero .actions a:visible").nth(1);
   await expect(raycast).toHaveText("Raycast extension");
   await expect(raycast).toHaveAttribute("href", raycastLink);
@@ -179,7 +179,7 @@ test("the hero leads with the app download, then the other systems and ways in",
   await expect(note.locator(".ways a")).toHaveText(["Install with curl", "Star on GitHub"]);
   await expect(note.locator(".ways a.star")).toHaveAttribute(
     "href",
-    "https://github.com/mashhq/mash",
+    "https://github.com/ragabondhq/ragabond",
   );
   await expect(note.locator(".ways a").first()).toHaveAttribute(
     "href",
@@ -299,7 +299,7 @@ test("the quick start offers a prompt that hands setup to a coding agent", async
 }) => {
   await page.goto("/quick-start/");
   await expect(page.locator(".sl-markdown-content")).toContainText(
-    "Read https://getmash.io/setup.md and set up Mash on this machine.",
+    "Read https://ragabond.ai/setup.md and set up Ragabond on this machine.",
   );
   // The file the prompt names is published as plain Markdown.
   const setup = await request.get("/setup.md");
@@ -308,10 +308,10 @@ test("the quick start offers a prompt that hands setup to a coding agent", async
   expect(instructions).toContain(
     "To search on your own from the dashboard or terminal:\n\n```sh\nmash init --yes --no-agents\n```",
   );
-  expect(instructions).toContain("https://getmash.io/install-methods/#include-the-web-dashboard");
+  expect(instructions).toContain("https://ragabond.ai/install-methods/#include-the-web-dashboard");
   expect(instructions).toContain("With only the terminal and agent tools, show them");
   expect(instructions).toContain("unless the person asked you to run their");
-  expect(instructions).toContain("Start or connect the Mash service");
+  expect(instructions).toContain("Start or connect the Ragabond service");
   expect(instructions).toContain("Docker or Podman with Compose");
   // Setup is one command: it starts the service when none is configured.
   expect(instructions).toContain("`mash init` in step 4 starts the service on this computer");
@@ -347,10 +347,10 @@ test("visitors can inspect the installer and read about privacy before setup", a
   );
   await page.getByRole("link", { name: "See what uninstall removes", exact: true }).last().click();
   await expect(page).toHaveURL(/\/uninstall\/$/);
-  await expect(page.getByRole("heading", { name: "Uninstall Mash", exact: true })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Uninstall Ragabond", exact: true })).toBeInViewport();
   await expect(page.getByRole("link", { name: "Preserve your service connection" })).toBeVisible();
   await expect(page.locator(".sl-markdown-content")).toContainText(
-    "The history the Mash service retains is never removed by",
+    "The history the Ragabond service retains is never removed by",
   );
 });
 
@@ -533,7 +533,7 @@ for (const [name, viewport] of [
       await expect(stroke).toHaveCSS("opacity", "1");
       await expect(stroke).toHaveCSS("stroke-dasharray", "none");
     }
-    // The agents, the figures, Mashy's first answer and the closing card.
+    // The agents, the figures, Bondito's first answer and the closing card.
     for (const agent of await welcome.locator(".mash-agents li").all())
       await expect(agent).toHaveCSS("opacity", "1");
     await expect(welcome.locator(".stats dt b")).toHaveText(["66", "103", "5"]);
@@ -726,7 +726,7 @@ test("Ferris stands over the stack chips, which have logos, and the close offers
   expect(heights[1]).toBe(heights[0]);
 });
 
-test("Mashy shows one example at a time, and the pager picks another", async ({ page }) => {
+test("Bondito shows one example at a time, and the pager picks another", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const chat = page.locator("[data-mashy-chat]");
@@ -759,7 +759,7 @@ test("Mashy shows one example at a time, and the pager picks another", async ({ 
   await expect(shown).toHaveText(["Did the payment retry change touch checkout?"]);
 });
 
-/** Mashy's examples as drawn now: which are in view, how far across and how solid, and the window's height. */
+/** Bondito's examples as drawn now: which are in view, how far across and how solid, and the window's height. */
 function examplesNow(carousel: Element) {
   const drawn = [...carousel.querySelectorAll<HTMLElement>(".example")].map((example) => {
     const style = getComputedStyle(example);
@@ -780,7 +780,7 @@ function examplesNow(carousel: Element) {
   };
 }
 
-test("Mashy's examples slide the way the change goes, one left in view at the end", async ({
+test("Bondito's examples slide the way the change goes, one left in view at the end", async ({
   page,
 }) => {
   // The landing page's motion plays for everyone, less motion preferred or not.
@@ -853,7 +853,7 @@ test("Mashy's examples slide the way the change goes, one left in view at the en
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("a swipe across Mashy's window goes on to the next example, and back", async ({ page }) => {
+test("a swipe across Bondito's window goes on to the next example, and back", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const chat = page.locator("[data-mashy-chat]");

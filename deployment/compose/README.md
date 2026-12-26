@@ -1,8 +1,8 @@
-# Run Mash with Docker Compose
+# Run Ragabond with Docker Compose
 
-This stack runs the Mash server with built-in Insights, PostgreSQL 19 and
+This stack runs the Ragabond server with built-in Insights, PostgreSQL 19 and
 Qdrant on one computer.
-Mash stores history in PostgreSQL and builds its search index in Qdrant.
+Ragabond stores history in PostgreSQL and builds its search index in Qdrant.
 PostgreSQL transactions update history and its analytical data
 together.
 The starter configuration enables word search. You can connect the dashboard,
@@ -11,12 +11,12 @@ CLI and agents to the same server.
 On the computer you work at, `mash services start` sets the service up for
 you, with generated credentials, in `~/.mash/service`: as this same stack on
 Windows, and without containers on Linux and Apple-silicon macOS.
-[Run the Mash service](../../docs/local-search.md) Follow this guide to run
+[Run the Ragabond service](../../docs/local-search.md) Follow this guide to run
 the service on a server, to build it from source, or to operate it by hand.
 
 PostgreSQL is the public `postgres:19.0-alpine` image and Qdrant the public
 `qdrant/qdrant` image, both unmodified; `compose.yaml` pins PostgreSQL by
-digest. Mash needs no PostgreSQL extension beyond two of the image's own
+digest. Ragabond needs no PostgreSQL extension beyond two of the image's own
 contrib modules, preloaded on its command line: `pg_stat_statements` for
 [diagnosis](../../docs/troubleshooting.md#the-service-is-slow) and
 `pg_prewarm` to restore the shared buffers after a start. The `mash-server` image is published for Linux x86-64 and ARM64. To run
@@ -29,12 +29,12 @@ created and starts a new one: [upgrade from 0.4](#upgrade-from-04).
 
 ## Install from a release
 
-Each release publishes a service bundle and the two Mash images it runs,
+Each release publishes a service bundle and the two Ragabond images it runs,
 so this needs Docker with Compose and nothing else. Download the bundle,
 unpack it where the service should live, and run its installer.
 
 ```bash
-curl -fLO https://github.com/mashhq/mash/releases/latest/download/mash-service.tar.gz
+curl -fLO https://github.com/ragabondhq/ragabond/releases/latest/download/mash-service.tar.gz
 tar -xzf mash-service.tar.gz
 cd mash-service
 ./install.sh
@@ -62,12 +62,12 @@ An upgrade from 0.4.2 or earlier is different: it keeps `.env` and
 
 ### Preserve saved reports during an upgrade
 
-Keep the existing named `insights` volume. The Mash server mounts it; its
+Keep the existing named `insights` volume. The Ragabond server mounts it; its
 `insights_reports_dir` names its existing
 `/var/lib/mash-insights/reports` directory. Do not replace it with an empty
 directory: it contains saved writeups and paid friction scores.
 
-Earlier Python containers used UID 10002; the Mash server uses UID 10001. `install.sh` and `mash services start` stop both writers, run the
+Earlier Python containers used UID 10002; the Ragabond server uses UID 10001. `install.sh` and `mash services start` stop both writers, run the
 isolated `insights-ownership` maintenance job, and start the service only after
 it succeeds. New bundles overwrite the old Compose definition, so the fixed
 `retire-insights.yaml` maintenance overlay identifies the old service for
@@ -142,7 +142,7 @@ Keep the PostgreSQL passwords hexadecimal so they work in the connection URLs.
 The initial machine is named `desktop` in the `personal` group.
 
 PostgreSQL creates a separate `mash_analytics_reader` login when it initializes
-the history volume, through `postgres-init.sh`. Mash grants the reader access
+the history volume, through `postgres-init.sh`. Ragabond grants the reader access
 to the authorized analytical views during its schema setup. Keep its password
 distinct from the main database password. Changing either password in `.env`
 for an existing volume also requires updating that PostgreSQL login's password.
@@ -157,7 +157,7 @@ the database and its writer login, then create the reader as the database
 administrator with the two statements in `postgres-init.sh`: a
 `mash_analytics_reader` login with no administrative attributes, granted to
 the writer `WITH INHERIT TRUE, SET FALSE`. Nothing else is installed there:
-Mash creates its own schema when it starts, and analytical queries are
+Ragabond creates its own schema when it starts, and analytical queries are
 refused while the reader has more privileges than that. Point both connection URLs in the
 Compose `mash` service at it.
 
@@ -171,18 +171,18 @@ docker compose -f compose.yaml -f compose.build.yaml --profile maintenance run -
 docker compose -f compose.yaml -f compose.build.yaml up --build --wait postgres qdrant mash
 ```
 
-When its services are healthy, Mash is available at
+When its services are healthy, Ragabond is available at
 `http://127.0.0.1:8787`. Subsequent starts use the same command.
-Insights is built into the Mash server and installs no Python or `uv`.
+Insights is built into the Ragabond server and installs no Python or `uv`.
 The stack uses up to 6 GiB across its three containers, with two CPU cores
 available to each container. Adjust the limits in `compose.yaml` for your host.
 
-Set `MASH_NODE_TOKEN` in the environment where you run Mash to the value you
+Set `MASH_NODE_TOKEN` in the environment where you run Ragabond to the value you
 generated in `.env`. On a new computer, run `mash init` in a terminal. Enter
 the service address, group `personal`, machine ID `desktop` and token variable
 `MASH_NODE_TOKEN` when prompted, then review the detected histories.
 
-For an existing Mash configuration, choose to review its settings in
+For an existing Ragabond configuration, choose to review its settings in
 `mash init`, or add this connection while keeping its agent selections.
 
 ```toml
@@ -203,25 +203,25 @@ you enable semantic search.
 
 Set `MASH_BIND_ADDRESS` in `.env` to the host's private network address and
 restart the stack. Use the private address in
-[Mash Setup on the other computer](../../docs/shared-index.md#join-and-review-each-computer)
+[Ragabond Setup on the other computer](../../docs/shared-index.md#join-and-review-each-computer)
 and approve the request in the server's dashboard. Keep the existing
 `desktop` identity for the health check, or update its group and node
 headers when renaming that identity.
 
 PostgreSQL, Qdrant and, when on, the Insights runtime are attached to the internal
-`storage` network. Only Mash's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
+`storage` network. Only Ragabond's HTTP port is published. PostgreSQL uses `sslmode=disable` explicitly
 inside that network. An external PostgreSQL connection should use
 `sslmode=verify-full` with a trusted server certificate.
 
 ## Insights
 
-Insights runs inside the Mash server. There is no separate runtime container,
+Insights runs inside the Ragabond server. There is no separate runtime container,
 profile, port or install command. The existing named `insights` volume keeps
 saved reports and paid results; see [upgrade preservation](#preserve-saved-reports-during-an-upgrade).
 
-## Mashy
+## Bondito
 
-The dashboard's assistant, [Mashy](../../docs/mashy.md), makes every model
+The dashboard's assistant, [Bondito](../../docs/bondito.md), makes every model
 request through the server, which adds its own key: machines hold only their
 own credential. It is off until `server.toml` has an `[assistant]` table
 naming the model service, its models and each group whose machines may use
@@ -244,7 +244,7 @@ monthly_token_limit = 5000000   # optional; tokens a UTC month, all machines tog
 monthly_cost_limit_usd = 20.00  # optional; at the service's listed prices
 ```
 
-The server forwards only the requests Mash makes, with Mash's read-only
+The server forwards only the requests Ragabond makes, with Ragabond's read-only
 lookups, to the models named here, and refuses one that could pass a limit
 before sending it. Run `./install.sh` again after changing it. For the
 service `mash services start` runs, the node's `[assistant]` writes this
@@ -301,18 +301,18 @@ the server to read it. Images never hold the key. For the service
 ## Data and maintenance
 
 Four named disk volumes retain PostgreSQL history (`history`), Qdrant search
-data (`search`), Mash's service state (`mash`) and the reports saved in
+data (`search`), Ragabond's service state (`mash`) and the reports saved in
 Insights (`insights`). Docker and Podman list them with the Compose project's
 name in front, as `mash_history` and so on. `docker compose down` stops and removes the containers
 while preserving those volumes. `docker compose down --volumes` deletes them
 and their history.
 
-Edit `server.toml` here, then restart Mash with `docker compose restart mash`.
+Edit `server.toml` here, then restart Ragabond with `docker compose restart mash`.
 Startup copies that configuration into the service-state volume, beside the
 enrollment and status files. Added machines and service state survive restarts.
 
 Use `docker compose ps` for health and `docker compose logs mash` for errors.
-For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
+For Ragabond upgrades, back up PostgreSQL and the Ragabond state volume, replace the
 binary with the intended Linux build, then run
 `docker compose -f compose.yaml -f compose.build.yaml up --build --wait postgres qdrant mash`.
 An installation from a release upgrades with `./install.sh` instead.
@@ -322,7 +322,7 @@ PostgreSQL major version, which starts an empty database beside the earlier
 one, and restore into it
 ([PostgreSQL major upgrades](../../docs/upgrades.md#a-service-in-containers)).
 
-The database image is pinned by digest, and a Mash release may move the pin
+The database image is pinned by digest, and a Ragabond release may move the pin
 to a later PostgreSQL 19 minor release, which opens the same volume. Record
 the PostgreSQL version with each backup.
 
@@ -366,7 +366,7 @@ Give it a new, empty database with the reader login described under
 
 ### Back up and restore PostgreSQL
 
-Stop Mash while making a backup of the database and service-state volume.
+Stop Ragabond while making a backup of the database and service-state volume.
 Keep the backup files private because they contain your indexed history.
 
 ```bash
@@ -377,7 +377,7 @@ docker compose start mash
 
 Restore into a fresh database using the same PostgreSQL major version as the
 backup. The commands below create `mash_restore` in the
-running stack. Leave Mash stopped until you have selected and verified the
+running stack. Leave Ragabond stopped until you have selected and verified the
 restored database and restored its matching service state.
 
 ```bash
@@ -389,16 +389,16 @@ docker compose exec -T postgres pg_restore -U mash -d mash_restore \
 
 Set both database connection URLs in the Compose `mash` service to use
 `/mash_restore?sslmode=disable`, retaining their respective writer and reader
-credentials. Start Mash with `docker compose up --wait postgres qdrant mash` after restoring its
+credentials. Start Ragabond with `docker compose up --wait postgres qdrant mash` after restoring its
 matching service state.
 
 A dump made while the stack ran Mash 0.4.2 or earlier contains TimescaleDB's
 catalogs and compressed tables. It restores only into that release's database
-image, with the restore steps in that release's copy of this guide, and Mash
+image, with the restore steps in that release's copy of this guide, and Ragabond
 0.5 does not read the result: move that history with a
-[portable backup](../../docs/upgrades.md#upgrade-from-mash-04). Follow Mash's backup guide for the service state and
+[portable backup](../../docs/upgrades.md#upgrade-from-mash-04). Follow Ragabond's backup guide for the service state and
 rebuilding search from restored history.
-[Mash backup guide](../../docs/backup.md) · [PostgreSQL `pg_restore`](https://www.postgresql.org/docs/19/app-pgrestore.html)
+[Ragabond backup guide](../../docs/backup.md) · [PostgreSQL `pg_restore`](https://www.postgresql.org/docs/19/app-pgrestore.html)
 
 ## Semantic search
 
@@ -423,7 +423,7 @@ services:
     command: [--models-dir, /models, --activate-views, --replay-views]
 ``` Allow the initial replay to finish.
 Check `docker compose logs mash` and `mash status` for readiness. Increase the
-Mash container's memory limit if the installed model requires more than the
+Ragabond container's memory limit if the installed model requires more than the
 starter allocation.
 
 After the replay succeeds, remove the override and run

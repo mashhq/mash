@@ -42,7 +42,7 @@ test("the guide index opens a sample search that fits a narrow screen", async ({
   const demo = page.getByRole("complementary", { name: "About this demo" });
   await expect(demo.getByRole("link", { name: "Try a search" })).toBeInViewport({ ratio: 1 });
   await expect(demo.getByRole("link", { name: "See a decision" })).toBeInViewport({ ratio: 1 });
-  await expect(demo.getByRole("link", { name: "Install Mash" })).toBeInViewport({ ratio: 1 });
+  await expect(demo.getByRole("link", { name: "Install Ragabond" })).toBeInViewport({ ratio: 1 });
   await expect(
     page.getByRole("link", { name: /Choose a queue for invoice exports/ }).first(),
   ).toBeVisible();
@@ -57,7 +57,7 @@ test("the guide index opens a sample search that fits a narrow screen", async ({
   await expect(page.getByRole("button", { name: "Check for updates", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   const help = page.getByRole("link", { name: "Find a missing chat", exact: true });
-  await expect(help).toHaveAttribute("href", "https://getmash.io/find-missing-chat/");
+  await expect(help).toHaveAttribute("href", "https://ragabond.ai/find-missing-chat/");
   await expect(page.getByRole("link", { name: "Troubleshoot search" })).toHaveCount(0);
   await page.goto(new URL((await help.getAttribute("href")) ?? "").pathname);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a missing chat");
@@ -69,7 +69,7 @@ test("dashboard settings lead to instructions for changing the history range", a
   await page.goto("/demo/#/settings");
   const help = page.getByRole("link", { name: "Settings guide", exact: true });
   await expect(help).toBeVisible();
-  await expect(help).toHaveAttribute("href", "https://getmash.io/dashboard-settings/");
+  await expect(help).toHaveAttribute("href", "https://ragabond.ai/dashboard-settings/");
   await page.goto(new URL((await help.getAttribute("href")) ?? "").pathname);
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator("#change-the-history-range")).toBeVisible();
@@ -86,7 +86,7 @@ test("the README dashboard picture opens the sign-in decision it shows", async (
   const link = /\]\(assets\/screenshots\/dashboard\.webp\)\]\(([^)]+)\)/.exec(readme)?.[1];
   if (!link) throw new Error("Missing README dashboard picture link");
   const target = new URL(link);
-  expect(target.origin).toBe("https://getmash.io");
+  expect(target.origin).toBe("https://ragabond.ai");
   await page.goto(target.pathname + target.hash);
   await expect(
     page.getByRole("heading", { name: "Move sign-in to short-lived tokens" }),
@@ -120,7 +120,7 @@ test("the sample handoff opens the Claude Code decision and its later Codex chat
   const example = page.getByRole("link", { name: "Open the saved sign-in decision in the demo" });
   await expect(example).toHaveAttribute(
     "href",
-    "https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop",
+    "https://ragabond.ai/demo/#/record/record-sign-in-tokens?node=laptop",
   );
   const target = new URL((await example.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);
@@ -151,11 +151,11 @@ test("the sample handoff opens the Claude Code decision and its later Codex chat
 
 test("the memory guide leads from a saved decision to its source message", async ({ page }) => {
   await page.goto("/records/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use Mash memory");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use Ragabond memory");
   const example = page.getByRole("link", { name: "Open a saved decision in the demo" });
   await expect(example).toHaveAttribute(
     "href",
-    "https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop",
+    "https://ragabond.ai/demo/#/record/record-sign-in-tokens?node=laptop",
   );
   const target = new URL((await example.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);

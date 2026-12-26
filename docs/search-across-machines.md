@@ -1,6 +1,6 @@
 # Search across your machines
 
-Connect your laptop and workstation to the same Mash service to search their
+Connect your laptop and workstation to the same Ragabond service to search their
 retained histories together. Each computer reads its own agent files and
 uploads accepted history. The service keeps those chats available while the
 source computer is asleep. [Connect another machine](shared-index.md)
@@ -10,7 +10,7 @@ To browse from a phone, open a dashboard connected to that service.
 
 ## Try the demo
 
-[Try the sample search](https://getmash.io/demo/#/search?q=invoice+exports+queue)
+[Try the sample search](https://ragabond.ai/demo/#/search?q=invoice+exports+queue)
 and open **Choose a queue for invoice exports**, a conversation from the
 `workstation` machine. Each result names its source machine and opens the
 original message.
@@ -44,7 +44,7 @@ mash search 'authentication' --local
 | `--node workstation` | The named machine |
 | `--local` | This client's configured machine identity |
 
-All three commands require the Mash service to be reachable.
+All three commands require the Ragabond service to be reachable.
 
 ## Open a result from another machine
 
@@ -56,7 +56,7 @@ mash view MESSAGE_ID --node NODE_ID --context 3
 
 The command includes up to three messages on each side of the match.
 The `lookup.view.shared` field carries the source machine identity for
-clients that read Mash's JSON. [Read the original messages](search.md#read-the-original-messages)
+clients that read Ragabond's JSON. [Read the original messages](search.md#read-the-original-messages)
 
 ## If a chat is missing
 

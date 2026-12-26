@@ -300,7 +300,7 @@ pub(super) async fn init(paths: Paths, request: InitRequest) -> Result<InitRespo
         Vec::new()
     };
     if agents.is_empty() && request.agents {
-        next.push("No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI and no Cursor was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://getmash.io/agents/".to_owned());
+        next.push("No Claude Code, Codex, GitHub Copilot, OpenCode or Antigravity CLI and no Cursor was found on this machine. CLI search and the dashboard still work; to connect an agent, see https://ragabond.ai/agents/".to_owned());
     }
     record_agents(&mut config, &agents, &mut next).await;
     let retention = crate::blocking(|| Ok(super::doctor::claude_cleanup_advice()))

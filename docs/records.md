@@ -1,11 +1,11 @@
-# Use Mash memory
+# Use Ragabond memory
 
-Mash can save a decision, a preference or a note with a quote from the chat
+Ragabond can save a decision, a preference or a note with a quote from the chat
 where it came up. Open the quote whenever you want to check the context.
 
 ## Inspect existing records
 
-[Open a saved decision in the demo](https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop)
+[Open a saved decision in the demo](https://ragabond.ai/demo/#/record/record-sign-in-tokens?node=laptop)
 and select **open the message** below its quote. The demo jumps to the
 message about keeping the refresh token in the device keychain.
 
@@ -17,7 +17,7 @@ For your own history, run `mash dash`, open the address it prints, and choose
 
 ## Save a conclusion
 
-With the [Mash plugin installed](plugin.md#start-with-the-plugin), ask an agent
+With the [Ragabond plugin installed](plugin.md#start-with-the-plugin), ask an agent
 in the conversation to save a decision for future sessions.
 
 > Remember that this project keeps its refresh tokens in the device keychain.
@@ -35,11 +35,11 @@ In Claude Code, use `/mash:save-memory` for any of these. Check the saved
 statement in the agent's reply, then open **memory** to see the quote in context.
 
 Before saving, the agent looks for memories that already say the same thing,
-on all your machines. After saving, Mash tells it about current memories in
+on all your machines. After saving, Ragabond tells it about current memories in
 the same project that are about the same subject but may say something
 different, such as "use tabs" against "use spaces", with when and on which
 machine each was saved. The agent then asks you whether the new one replaces
-the old one or both hold. Mash only suggests these; it never links them or
+the old one or both hold. Ragabond only suggests these; it never links them or
 picks one.
 
 The agent also picks a topic icon for what it saves, such as a rocket for a
@@ -53,7 +53,7 @@ model the record shows its kind's icon instead.
 
 ## Recall records
 
-In a later conversation about the same project, ask “What does Mash remember
+In a later conversation about the same project, ask “What does Ragabond remember
 about refresh tokens? Show me where we decided that.” In Claude Code, you
 can also use `/mash:show-memory refresh tokens`.
 
@@ -108,13 +108,13 @@ Memory for project (repository git@github.com:you/project.git): 48 in force · 2
 When records are left out, replace older ones that no longer hold (see
 [Correct or replace](#correct-or-replace)) so the useful ones stay in view. The
 index is shown once, when the session starts, never with each message. If
-Mash cannot answer, the session says so in one line and suggests
+Ragabond cannot answer, the session says so in one line and suggests
 `/mash:status` instead of staying silent. An agent can also search past chats
-for decisions Mash hasn't saved as memory. [Use Mash from an agent](agents.md#try-it)
+for decisions Ragabond hasn't saved as memory. [Use Ragabond from an agent](agents.md#try-it)
 
 ## How saving works
 
-Mash checks the quote against the original chat. That gives you a source to
+Ragabond checks the quote against the original chat. That gives you a source to
 read yourself. Agents can still miss or misread what you meant.
 
 ![A saved decision with its reason, the quoted message it came from, and its revision history](../assets/screenshots/record.webp)
@@ -124,7 +124,7 @@ read yourself. Agents can still miss or misread what you meant.
 - A note is saved only when you ask for one, so it never waits for review.
 - The agent can save its own choices as agent decisions. Your decisions take
   precedence over the agent's choices.
-- If an indexed chat changes and the quote no longer matches, Mash marks
+- If an indexed chat changes and the quote no longer matches, Ragabond marks
   the source as stale and leaves it out of ordinary recall.
 
 Saving uses the agent already running. The plugin can notice conclusions
@@ -153,7 +153,7 @@ page lists them under the reason each one waits:
   as saying different things. Choose the one that holds.
 - **May conflict:** two current, established memories in one project, on the
   same or different machines, are about the same subject but say different
-  things. Mash found them by their words; nobody linked them. Choose the one
+  things. Ragabond found them by their words; nobody linked them. Choose the one
   that holds, or say both hold.
 - **Unconfirmed:** an agent read this from your words but was not sure. Keep
   it, fix it or withdraw it.
@@ -161,7 +161,7 @@ page lists them under the reason each one waits:
   longer see it. Cite it again or withdraw it.
 - **Not asked for in 90 days:** an established memory that no agent has asked
   for in 90 days and you have not confirmed since. It still reaches agents;
-  say whether it still holds. Mash gives this reason only when its usage log
+  say whether it still holds. Ragabond gives this reason only when its usage log
   reaches back the 90 days: not while the log is off, newly started or
   cleared, or kept for less than 90 days. A memory an agent was only shown
   at the start of a session, or that you opened in the dashboard, was not
@@ -194,11 +194,11 @@ any, by quoting your answer.
 Changing a memory's words or the messages it cites happens with an agent, on
 the machine that saved it. **Review with my agent** copies a prompt such as
 `/mash:review-memory rec_a3 rec_b7 (conflict: keep one)` for an agent with
-the Mash plugin, and names that machine when it is another one. The agent
+the Ragabond plugin, and names that machine when it is another one. The agent
 shows you each memory and changes one only on your answer.
 
 You can also ask the agent to forget a record. That removes its revisions
-and quotes. If you [forget a cited chat](privacy.md#remove-a-chat), Mash also
+and quotes. If you [forget a cited chat](privacy.md#remove-a-chat), Ragabond also
 removes the dependent records.
 
 ## Backfill earlier memory
@@ -216,9 +216,9 @@ mash init --yes --no-index --no-agents --backfill-memory codex
 ```
 
 Use `claude-code` in place of `codex` if you prefer. Review the suggested
-memories before relying on them. Mash stops after 100 chats or an unfinished
+memories before relying on them. Ragabond stops after 100 chats or an unfinished
 review, with up to ten minutes per chat. Run the command again to continue.
-Mash skips completed reviews unless the chat changed.
+Ragabond skips completed reviews unless the chat changed.
 
 <span id="shared-records"></span>
 ### Records across machines
@@ -247,16 +247,16 @@ reads name its project beside it.
 - **A renamed or transferred repository** keeps its memory. When chats in one
   folder on one machine move to a new address that kept the repository's name
   or its owner (`you/atlas` becoming `team/atlas`, or `you/atlas` becoming
-  `you/globe`), Mash joins the old address to the new one by itself. The
+  `you/globe`), Ragabond joins the old address to the new one by itself. The
   first session after the rename already recalls what was saved before it.
   `mash status` names the project and the earlier addresses its memory is
   also saved under.
 - **A Git worktree** recalls its main checkout's memory: it has the same
-  `origin`, and Mash takes its folder for the main checkout's.
+  `origin`, and Ragabond takes its folder for the main checkout's.
 - **Anything else is joined by hand**: a fork, a repository whose name and
   owner both changed, a folder without a repository, or a folder that moved.
   `mash doctor` names the cases it sees, with the step to take. Ask your
-  agent, for example “Make kojah/atlas part of team/globe in Mash”; it uses
+  agent, for example “Make kojah/atlas part of team/globe in Ragabond”; it uses
   the `projects` tool, and the link is one entry that changes nothing saved,
   so detaching it undoes it.
 - **Records saved in the wrong place** move. Ask “Move the decisions saved
@@ -278,7 +278,7 @@ release.
 
 ## Back up records
 
-[Mash's portable backup](backup.md#make-a-portable-backup) includes your
+[Ragabond's portable backup](backup.md#make-a-portable-backup) includes your
 memories, their revisions and the quoted chat text. Treat it as privately as
 the original chats.
 

@@ -185,7 +185,7 @@ pub(super) async fn preflight(
     let checked = match server {
         Some(server) => crate::shared::freshness(&server).await.map(|_| ()),
         None => Err(AppError::configuration(
-            "No Mash service is set up, and --no-services keeps `mash init` from starting one. Run `mash init` without it, or `mash services start`, to run one on this computer. To use a server elsewhere, choose Connect to an existing server in Mash Setup. See https://getmash.io/installation/",
+            "No Mash service is set up, and --no-services keeps `mash init` from starting one. Run `mash init` without it, or `mash services start`, to run one on this computer. To use a server elsewhere, choose Connect to an existing server in Mash Setup. See https://ragabond.ai/installation/",
         )),
     };
     checked.map(|()| service).map_err(nothing)

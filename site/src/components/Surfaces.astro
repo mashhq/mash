@@ -1,5 +1,5 @@
 ---
-// Where Mash works, as one band: one of Mash's surfaces in its window over
+// Where Ragabond works, as one band: one of Ragabond's surfaces in its window over
 // butter light, a dock of buttons under it that choose the surface, and a
 // caption for the one shown. The dock is a tablist and each surface a tab
 // panel. As served the first surface shows and every dock button is a plain
@@ -45,7 +45,7 @@ const surfaces: Surface[] = [
     more: "See the dashboard",
     also: { href: "/dashboard/#save-a-transcript", label: "Export a chat" },
     shows:
-      "The Mash dashboard: a list of chats from Claude Code, Codex, Cursor and OpenCode beside one of them, where a decision about sign-in tokens was saved from the reader’s own message.",
+      "The Ragabond dashboard: a list of chats from Claude Code, Codex, Cursor and OpenCode beside one of them, where a decision about sign-in tokens was saved from the reader’s own message.",
     Picture: DashboardSurface,
   },
   {
@@ -53,11 +53,11 @@ const surfaces: Surface[] = [
     label: "Menu bar",
     icon: "search",
     claim: "Always within reach.",
-    says: "Mash sits in your menu bar or tray, with your recent chats one click away.",
+    says: "Ragabond sits in your menu bar or tray, with your recent chats one click away.",
     href: "/downloads/#desktop-app",
     more: "Get the desktop app",
     shows:
-      "The desktop app’s panel under Mash’s icon in the menu bar, before anything is typed: the five most recent chats, from Claude Code, Codex, Cursor and OpenCode.",
+      "The desktop app’s panel under Ragabond’s icon in the menu bar, before anything is typed: the five most recent chats, from Claude Code, Codex, Cursor and OpenCode.",
     Picture: MenuBarSurface,
   },
   {
@@ -69,7 +69,7 @@ const surfaces: Surface[] = [
     href: raycastLink,
     more: "Get the Raycast extension",
     shows:
-      "The Mash extension in Raycast: the search ‘customers’ lists three chats, from Claude Code, Codex and OpenCode, with their projects and when they were last active.",
+      "The Ragabond extension in Raycast: the search ‘customers’ lists three chats, from Claude Code, Codex and OpenCode, with their projects and when they were last active.",
     Picture: RaycastSurface,
   },
   {
@@ -82,7 +82,7 @@ const surfaces: Surface[] = [
     more: "Set up the plugin",
     also: { href: "/mcp/", label: "or any MCP client" },
     shows:
-      "A Codex session asked to add sign-out to the mobile app: it searches Mash, finds the sign-in decision saved from a Claude Code chat, and follows it.",
+      "A Codex session asked to add sign-out to the mobile app: it searches Ragabond, finds the sign-in decision saved from a Claude Code chat, and follows it.",
     Picture: AgentSurface,
   },
   {
@@ -128,7 +128,7 @@ const [first] = surfaces;
     </div>
     <div class="dock-area" style="--at: 0">
       <p class="dock-tag" aria-hidden="true"><span data-dock-tag>{first?.label}</span></p>
-      <div class="dock" role="tablist" aria-label="Where Mash works">
+      <div class="dock" role="tablist" aria-label="Where Ragabond works">
         {surfaces.map(({ id, label, icon, href }, index) => (
           <a role="tab" id={`surface-tab-${id}`} href={href} aria-controls={`surface-${id}`}
             aria-selected={index === 0 ? "true" : "false"} aria-label={label} title={label} data-surface={id}>

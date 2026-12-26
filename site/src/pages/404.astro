@@ -1,7 +1,7 @@
 ---
 // The page for a missing address. Starlight's own 404 is a splash page whose
 // hero would be the landing page's, so astro.config.mjs turns that route off
-// and this page says plainly what happened and where to go next: Mashy tipped
+// and this page says plainly what happened and where to go next: Bondito tipped
 // over, the title, a field that opens search, Home in ink and the docs
 // beside it, and three places to start.
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
@@ -10,7 +10,7 @@ import LineIcon from "../components/LineIcon.astro";
 import english from "../content/i18n/en.json";
 
 const t = (key: keyof typeof english) => english[key];
-const art = tipped.replace("<svg", '<svg class="art" role="img" aria-label="Mashy, tipped over"');
+const art = tipped.replace("<svg", '<svg class="art" role="img" aria-label="Bondito, tipped over"');
 const starts = [
   ["mash.missing.quickStart", "quick-start/"],
   ["mash.missing.downloads", "downloads/"],

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the latest Mash release binary:
+# Install the latest Ragabond release binary:
 #   curl -fsSL https://raw.githubusercontent.com/mashhq/mash/main/install.sh | sh
 # Add `-s -- --dashboard` after `sh` for browser setup, or `-s -- --setup` for terminal setup.
 set -eu
@@ -7,9 +7,9 @@ set -eu
 usage() {
   cat <<'EOF'
 Usage: sh install.sh [--dashboard | --setup]
-Installs the verified Mash release into ~/.local/bin by default.
+Installs the verified Ragabond release into ~/.local/bin by default.
 Set MASH_VERSION to pin a release or MASH_INSTALL_DIR to change the directory.
-Both options also start the Mash service so you can choose which chats to index.
+Both options also start the Ragabond service so you can choose which chats to index.
 Use --dashboard for setup in your browser or --setup for the terminal wizard.
 When piping this script to sh, pass an option with sh -s -- OPTION.
 EOF
@@ -47,7 +47,7 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
   Linux-aarch64 | Linux-arm64) target=aarch64-unknown-linux-gnu ;;
   Darwin-arm64) target=aarch64-apple-darwin ;;
-  Darwin-x86_64) echo "mash: Mash supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed." >&2; exit 1 ;;
+  Darwin-x86_64) echo "mash: Ragabond supports macOS on Apple silicon only, and this is an Intel Mac. Nothing was installed." >&2; exit 1 ;;
   *) echo "mash: no prebuilt binary for $(uname -s) $(uname -m); build from source with cargo" >&2; exit 1 ;;
 esac
 # The Linux binaries are built against glibc 2.34; say so before downloading
@@ -107,22 +107,22 @@ case ":$PATH:" in
   *) echo "Add $directory to your PATH." ;;
 esac
 quoted_mash=$(printf '%s' "$mash" | sed "s/'/'\\\\''/g")
-# `mash init` starts the Mash service itself in releases that have its
+# `mash init` starts the Ragabond service itself in releases that have its
 # `--no-services` option. Earlier 0.4 releases need `mash services start` first, and
 # releases before 0.4 have neither: they keep history on this computer and
 # need only the search service their own `mash qdrant install` sets up.
 one_command=false
 if "$mash" services start --help >/dev/null 2>&1; then
   service='services start'
-  preparing='Starting the Mash service. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
-  guide='https://getmash.io/installation/#start-the-mash-service'
+  preparing='Starting the Ragabond service. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
+  guide='https://ragabond.ai/installation/#start-the-ragabond-service'
   if "$mash" init --help 2>/dev/null | grep -q -- '--no-services'; then
     one_command=true
   fi
 else
   service='qdrant install'
   preparing='Preparing the local search service (Qdrant).'
-  guide='https://getmash.io/troubleshooting/#qdrant-connection-failed'
+  guide='https://ragabond.ai/troubleshooting/#qdrant-connection-failed'
 fi
 # The dashboard never starts the service, so the installer does before it.
 if [ "$mode" = dash ] || { [ "$mode" = init ] && [ "$one_command" = false ]; }; then
@@ -131,7 +131,7 @@ if [ "$mode" = dash ] || { [ "$mode" = init ] && [ "$one_command" = false ]; }; 
   "$mash" $service </dev/null >/dev/null || {
     status=$?
     {
-      echo 'Mash is installed.'
+      echo 'Ragabond is installed.'
       echo "See $guide to start the service."
       printf "Then resume setup with:\n  '%s' %s\n" "$quoted_mash" "$mode"
     } >&2
@@ -148,12 +148,12 @@ fi
 echo 'The setup wizard lets you choose which coding agents can search your chats.'
 if [ "$mode" = init ]; then
   if [ "$one_command" = true ]; then
-    echo 'It starts the Mash service first. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
+    echo 'It starts the Ragabond service first. The first start downloads what it runs. Mash 0.4 runs it in Docker or Podman; later releases need neither.'
   fi
   "$mash" init <&3 3<&-
   echo 'After setup, start the browser dashboard and open the address it prints.'
 elif [ "$one_command" = true ]; then
-  echo 'Set Mash up with one command. It starts the Mash service, then asks which chats to index.'
+  echo 'Set Ragabond up with one command. It starts the Ragabond service, then asks which chats to index.'
   printf "  '%s' init\n" "$quoted_mash"
   echo 'After setup, start the browser dashboard and open the address it prints.'
 else

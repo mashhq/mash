@@ -51,7 +51,7 @@ test("the hero's window shows one picture, the map of related chats, and none of
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   const shot = page.locator(".mash-hero .shot-window");
-  await expect(shot).toHaveAccessibleName(/^A map from Mash Insights of 140 chats grouped/);
+  await expect(shot).toHaveAccessibleName(/^A map from Ragabond Insights of 140 chats grouped/);
   await expect(shot.locator(".shot-title")).toHaveText(
     "Chats that belong together140 chats · 5 groups",
   );
@@ -90,7 +90,7 @@ test("the Insights band follows the prompts: a rail of seven pictures, each name
   await expect(cards.nth(0).getByRole("img")).toHaveAccessibleName(/^A map of 140 chats/);
   await expect(cards.nth(1).locator(".bands li")).toHaveCount(5);
   await expect(cards.nth(1).locator(".changes i")).toHaveCount(4);
-  // Insights comes with the Mash service, so the band names no extra step; its link is under the rail.
+  // Insights comes with the Ragabond service, so the band names no extra step; its link is under the rail.
   await expect(band.locator(".head")).not.toContainText("source checkout");
   await expect(band.locator(".rail-foot a")).toHaveAttribute("href", "/insights/");
 });
@@ -212,7 +212,7 @@ test("a repeated instruction leads to a memory or a skill, and three ways lead t
     "Said it nine times? Say it once.",
   );
   await expect(repeats.getByRole("img")).toHaveAccessibleName(
-    /^The Repeated instructions report in Mash Insights/,
+    /^The Repeated instructions report in Ragabond Insights/,
   );
   await expect(repeats.locator(".repeats li")).toHaveCount(4);
   await expect(repeats.locator(".repeats li.on .pill")).toHaveText([

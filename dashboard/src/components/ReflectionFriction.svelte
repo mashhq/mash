@@ -54,7 +54,7 @@ $effect(() => {
   {#if counted}
     <p class="count">You pushed back on the agent in {plural(counted.pushback.prompts, "prompt")} of {counted.prompts_scored}, across {plural(counted.pushback.chats, "chat")}.</p>
   {:else}
-    <p class="count">Bondito read these from your chats; nothing was counted. Counting friction needs a <a class="a" href="https://getmash.io/configuration/#friction-decisions" target="_blank" rel="noreferrer">decision service</a>.</p>
+    <p class="count">Bondito read these from your chats; nothing was counted. Counting friction needs a <a class="a" href="https://ragabond.ai/configuration/#friction-decisions" target="_blank" rel="noreferrer">decision service</a>.</p>
   {/if}
   {#each frictions as friction, index (index)}
     {@const on = open.includes(index)}

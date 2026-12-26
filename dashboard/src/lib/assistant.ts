@@ -153,7 +153,7 @@ function target(kind: string, rest: string): string {
       return searchHref({ q: name });
     case "docs":
       // One of Mash's guides, on the documentation site.
-      return `https://getmash.io/${encodeURIComponent(name)}/`;
+      return `https://ragabond.ai/${encodeURIComponent(name)}/`;
     default:
       return recordHref(name, node);
   }

@@ -1,4 +1,4 @@
-# Other ways to install Mash
+# Other ways to install Ragabond
 
 Choose a [package manager](#install-with-a-package-manager) or
 [build from source](#build-from-source). For the installer that starts the
@@ -8,12 +8,12 @@ If you're replacing a version you already use, follow the
 
 ## Install with a package manager
 
-The packages below use Mash's prebuilt releases. They include the browser
+The packages below use Ragabond's prebuilt releases. They include the browser
 dashboard, terminal search, and the tools a connected agent can use. After
 installing a package, run `mash init`: it
-[starts the Mash service and finishes setup](installation.md#start-the-mash-service).
+[starts the Ragabond service and finishes setup](installation.md#start-the-mash-service).
 Before installing, you can [check the published release downloads](downloads.md)
-and [see which installers passed for each release](https://github.com/mashhq/mash/actions/workflows/release-check.yml).
+and [see which installers passed for each release](https://github.com/ragabondhq/ragabond/actions/workflows/release-check.yml).
 
 ### Homebrew, macOS or Linux
 
@@ -30,13 +30,13 @@ brew install mashhq/tap/mash
 
 Use this on Debian 12+ or Ubuntu 22.04+ on x86-64 or ARM64.
 The MashHQ apt repository publishes signed package metadata. The
-`signed-by` setting uses [MashHQ's signing key](https://getmash.io/apt/mash-archive-keyring.gpg)
-for this repository. You can [inspect the signed metadata](https://getmash.io/apt/dists/stable/InRelease)
+`signed-by` setting uses [MashHQ's signing key](https://ragabond.ai/apt/mash-archive-keyring.gpg)
+for this repository. You can [inspect the signed metadata](https://ragabond.ai/apt/dists/stable/InRelease)
 before adding it.
 
 ```sh
-curl -fsSL https://getmash.io/apt/mash-archive-keyring.gpg | sudo tee /usr/share/keyrings/mash-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/mash-archive-keyring.gpg] https://getmash.io/apt stable main" | sudo tee /etc/apt/sources.list.d/mash.list
+curl -fsSL https://ragabond.ai/apt/mash-archive-keyring.gpg | sudo tee /usr/share/keyrings/mash-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/mash-archive-keyring.gpg] https://ragabond.ai/apt stable main" | sudo tee /etc/apt/sources.list.d/mash.list
 sudo apt update && sudo apt install mash-cli
 ```
 
@@ -44,7 +44,7 @@ The package is `mash-cli` because Debian and Ubuntu already have an unrelated
 package named `mash`; the command it installs is still `mash`. The two cannot
 be installed together, and apt offers to remove the other one.
 
-The [Mash service](installation.md#start-the-mash-service) runs without
+The [Ragabond service](installation.md#start-the-mash-service) runs without
 containers on Linux, so the package does not install Docker. It suggests
 Docker with Compose for a service you choose to run in containers, which apt
 leaves for you to install.
@@ -63,21 +63,21 @@ sudo apt install mash-desktop
 ### Scoop, Windows
 
 On Windows x64 or ARM64 with Scoop installed, open PowerShell, add MashHQ's bucket
-and install its [Mash package](https://github.com/mashhq/mash/blob/main/bucket/mash.json).
+and install its [Ragabond package](https://github.com/ragabondhq/ragabond/blob/main/bucket/mash.json).
 The manifest lists the Windows archive and its SHA-256 hash.
 
 ```powershell
-scoop bucket add mashhq https://github.com/mashhq/mash
-scoop install mashhq/mash
+scoop bucket add mashhq https://github.com/ragabondhq/ragabond
+scoop install ragabondhq/ragabond
 ```
 
 ### mise
 
 With mise installed, use its GitHub backend to install from the
-[MashHQ release archives](https://github.com/mashhq/mash/releases).
+[MashHQ release archives](https://github.com/ragabondhq/ragabond/releases).
 
 ```sh
-mise use -g github:mashhq/mash
+mise use -g github:ragabondhq/ragabond
 ```
 
 To try a revision that isn't released yet, see
@@ -86,21 +86,21 @@ To try a revision that isn't released yet, see
 ## Build from source
 
 Use these instructions to try an unreleased revision. Building works on the
-same systems as the releases, since Mash's search models need a prebuilt ONNX
+same systems as the releases, since Ragabond's search models need a prebuilt ONNX
 Runtime for the platform. Build the dashboard first if you want to search
 in a browser. Terminal search and agent tools need only the Rust build and
 its connector packages.
 
 ### Include the web dashboard
 
-To include the dashboard, build its web files before compiling Mash. With
+To include the dashboard, build its web files before compiling Ragabond. With
 Git, [Node.js 24+](https://nodejs.org/en/download), and Rust installed with
 [rustup](https://rustup.rs), run these commands in a terminal. The checkout
-names the Rust compiler that Mash's releases are built with, and rustup
+names the Rust compiler that Ragabond's releases are built with, and rustup
 downloads it the first time.
 
 ```sh
-git clone https://github.com/mashhq/mash.git
+git clone https://github.com/ragabondhq/ragabond.git
 cd mash
 npx --yes pnpm@11.28.5 --dir dashboard install --frozen-lockfile
 npx --yes pnpm@11.28.5 --dir dashboard run build
@@ -120,5 +120,5 @@ bash tools/stage-connector-readers.sh target/release
 ```
 
 Add the checkout’s `target/release` directory to your PATH, then run `mash init`, which
-[starts the Mash service](installation.md#start-the-mash-service), and follow
+[starts the Ragabond service](installation.md#start-the-mash-service), and follow
 the terminal setup steps.

@@ -1,9 +1,9 @@
 # Find a missing chat
 
 Open **chats** in the dashboard sidebar, or choose **recent chats** under it.
-This opens the unfiltered list of chats Mash has already read, most recently
+This opens the unfiltered list of chats Ragabond has already read, most recently
 active first. A conversation your agent saved may still need to be indexed
-by Mash. If you see **Browse chats** after an empty search, it keeps your
+by Ragabond. If you see **Browse chats** after an empty search, it keeps your
 applied filters. Use the sidebar to start from the unfiltered list.
 
 If you remember part of the title, type it in the search box and look under
@@ -37,7 +37,7 @@ Check the final result for errors. Return to the chat list or choose
 **Check for updates** to refresh an open search. If the button is missing, reload the search
 page. [Keep new chats searchable](synchronization.md#keep-refreshing-while-you-work).
 
-If Mash reports a search service problem,
+If Ragabond reports a search service problem,
 [check Qdrant](troubleshooting.md#qdrant-connection-failed).
 If search is still behind, [check what’s holding it up](troubleshooting.md#new-chats-are-missing-or-search-is-behind).
 
@@ -47,9 +47,9 @@ If the missing chat was last updated before the start of your history range, use
 [Add older history](indexing.md#add-older-history) to include saved conversations
 outside that range. The default on a new setup is 90 days.
 
-If one agent’s chats never appear, [check which histories Mash reads](dashboard-settings.md#choose-which-histories-mash-reads).
+If one agent’s chats never appear, [check which histories Ragabond reads](dashboard-settings.md#choose-which-histories-mash-reads).
 Run `mash status --installation` to
-check which history locations Mash found. See [supported histories and how
+check which history locations Ragabond found. See [supported histories and how
 to select them](supported-agents.md#if-a-chat-is-missing) for custom locations
 or histories saved outside the usual folders.
 
@@ -61,4 +61,4 @@ Run `mash status` on the source machine to check upload and search readiness.
 [Check for pending uploads](synchronization.md#across-machines).
 
 If the machines still need to connect to the same service group, see
-[Connect machines to one Mash service](shared-index.md).
+[Connect machines to one Ragabond service](shared-index.md).

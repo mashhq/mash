@@ -1,7 +1,7 @@
 ---
 // The first thing under the hero: what a person might ask, as a rail of
 // quoted messages. Each is to a different agent, whose logo is drawn large
-// and faint in the card's corner; its name is there for screen readers. It says in one glance that Mash is for all
+// and faint in the card's corner; its name is there for screen readers. It says in one glance that Ragabond is for all
 // of them and what it is for. The rail turns slowly by itself, like a
 // conveyor belt, pausing while the reader has it. Every prompt is made up.
 import { agents } from "../../../dashboard/src/lib/agents.ts";
@@ -24,8 +24,8 @@ const asks: readonly (readonly [Agent, string])[] = [
 
 <section class="band asks-band" id="welcome-asks" aria-labelledby="welcome-asks-title">
   <div class="wrapper asks" data-reveal>
-    <h2 class="asks-title" id="welcome-asks-title">See what Mash can do</h2>
-    <CardRail label="Things you can ask your agents once Mash remembers" href="/plugin/#workflow-skills" more="See how it works" auto>
+    <h2 class="asks-title" id="welcome-asks-title">See what Ragabond can do</h2>
+    <CardRail label="Things you can ask your agents once Ragabond remembers" href="/plugin/#workflow-skills" more="See how it works" auto>
       {asks.map(([agent, ask]) => (
         <li class="ask-card" data-lit>
           <span class="ask-mark" aria-hidden="true" style={`color: ${agents[agent].tint}`} set:html={agents[agent].logo} />

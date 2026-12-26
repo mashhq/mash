@@ -123,7 +123,7 @@ pub(super) fn refusal(directory: &Path, found: &Found) -> AppError {
     let place = directory.display();
     match found {
         Found::Kept { build } => AppError::configuration(format!(
-            "{place} holds the PostgreSQL {build} history database that an upgrade kept. It shares its files with the upgraded one, so it must never be started again, and Mash refuses to. Nothing was changed. Put the upgraded database back in its place, or restore the backup the upgrade made: https://getmash.io/upgrades/#restore-the-upgrades-backup"
+            "{place} holds the PostgreSQL {build} history database that an upgrade kept. It shares its files with the upgraded one, so it must never be started again, and Mash refuses to. Nothing was changed. Put the upgraded database back in its place, or restore the backup the upgrade made: https://ragabond.ai/upgrades/#restore-the-upgrades-backup"
         )),
         Found::Earlier { build, .. } | Found::Other { build } => AppError::configuration(format!(
             "The history database in {place} was created by PostgreSQL {build}, and this Mash runs PostgreSQL {POSTGRES_MAJOR}, which cannot read it in place. Nothing was changed. With the Mash release that created it, run `mash export DIRECTORY`; then move that directory aside, run `mash services start` with this release and `mash import DIRECTORY`."

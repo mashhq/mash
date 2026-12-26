@@ -3,21 +3,22 @@ import { defineConfig } from "astro/config";
 import { agentationReview } from "./src/agentation.ts";
 
 export default defineConfig({
-  site: "https://getmash.io",
+  site: "https://ragabond.ai",
   // GitHub Pages serves files only, so a retired page stays as a small HTML
-  // page that sends the reader on: "Why Mash" (/compare/) is now the landing
+  // page that sends the reader on: "Why Ragabond" (/compare/) is now the landing
   // page, and the translated guides are paused until the docs settle
   // (docs/internal/documentation-site.md), so each language's home leads to
   // the English one.
   redirects: {
     "/compare": "/",
+    "/mashy": "/bondito",
     ...Object.fromEntries(["es", "fr", "zh-cn", "ja"].map((language) => [`/${language}`, "/"])),
   },
   integrations: [
     // Adds the review toolbar in `astro dev` only (`just site-review`).
     agentationReview(),
     starlight({
-      title: "mash",
+      title: "Ragabond",
       favicon: "/favicon.svg",
       // Safari, iOS home screens and older browsers ignore SVG icons, so the
       // same logo also ships as PNG and ICO (rendered from favicon.svg).
@@ -36,7 +37,7 @@ export default defineConfig({
       // The header draws the logo itself (components/Header.astro): the blue
       // tile, then the lowercase name whose full stop is a pat of butter.
       logo: { src: "./public/mash-mark.svg" },
-      social: [{ icon: "github", label: "GitHub", href: "https://github.com/mashhq/mash" }],
+      social: [{ icon: "github", label: "GitHub", href: "https://github.com/ragabondhq/ragabond" }],
       // The fonts are bundled with the site, as they are with the dashboard.
       customCss: [
         "@fontsource/geist/latin-400.css",
@@ -70,7 +71,7 @@ export default defineConfig({
               // The directory of every guide, named as its page is. The English
               // index is the landing page, which leaves the docs, so the
               // sidebar points here instead.
-              label: "Mash documentation",
+              label: "Ragabond documentation",
               slug: "guides",
             },
             {
@@ -82,7 +83,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  label: "Install Mash",
+                  label: "Install Ragabond",
                   slug: "installation",
                 },
                 {
@@ -94,7 +95,7 @@ export default defineConfig({
                   slug: "install-methods",
                 },
                 {
-                  label: "Mash service",
+                  label: "Ragabond service",
                   slug: "local-search",
                 },
               ],
@@ -108,7 +109,7 @@ export default defineConfig({
               slug: "search",
             },
             {
-              label: "Use Mash with your agent",
+              label: "Use Ragabond with your agent",
               slug: "agents",
             },
             {
@@ -125,7 +126,7 @@ export default defineConfig({
           label: "Dashboard",
           items: [
             "dashboard-settings",
-            "mashy",
+            "bondito",
             { label: "Insights", items: ["insights", "themes"] },
             "dashboard-access",
             "services",
@@ -169,11 +170,11 @@ export default defineConfig({
               slug: "custom-agents",
             },
             {
-              label: "Mash plugin",
+              label: "Ragabond plugin",
               slug: "plugin",
             },
             {
-              label: "Use Mash memory",
+              label: "Use Ragabond memory",
               slug: "records",
             },
           ],
@@ -186,11 +187,11 @@ export default defineConfig({
               slug: "backup",
             },
             {
-              label: "Upgrade Mash",
+              label: "Upgrade Ragabond",
               slug: "upgrades",
             },
             {
-              label: "Uninstall Mash",
+              label: "Uninstall Ragabond",
               slug: "uninstall",
             },
           ],

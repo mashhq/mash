@@ -138,7 +138,7 @@ describe("documentation translation drafts", () => {
     expect(draft.passages).not.toContain("Set up and index without connecting agents");
     const output = draft.render({
       translations: draft.passages.map((passage) =>
-        passage === "Uninstall" ? "Desinstala Mash" : passage,
+        passage === "Uninstall" ? "Desinstala Ragabond" : passage,
       ),
     });
     expect(output).toContain("**Set up and index without connecting agents**");
@@ -206,7 +206,7 @@ describe("documentation translation drafts", () => {
       "Connect an agent",
       "go through setup",
       "Use existing settings",
-      "Which agents should get access to Mash search?",
+      "Which agents should get access to Ragabond search?",
       "Set up without indexing",
     ]) {
       expect(draft.passages).not.toContain(label);
@@ -225,7 +225,7 @@ describe("documentation translation drafts", () => {
     for (const label of [
       "Choose agents to connect",
       "Clear filters",
-      "connect Mash to",
+      "connect Ragabond to",
       "search: default",
       "memory from this chat",
       "no agents",
@@ -235,7 +235,7 @@ describe("documentation translation drafts", () => {
       expect(output).toContain(`**${label}**`);
     }
     expect(output).toContain("```sh\nmash dash\n```");
-    expect(output).toContain("../mashy.md");
+    expect(output).toContain("../bondito.md");
     expect(output).toContain("../dashboard-access.md#set-it-up-by-hand");
     expect(recordedTranslationRevision(output)).toBe(dashboard.revision);
   });
@@ -350,7 +350,7 @@ describe("documentation translation drafts", () => {
   it("uses the English documentation index as the source for translated directories", async () => {
     const guides = await readTranslationSource("guides");
     expect(guides.file).toBe("docs/README.md");
-    expect(guides.body).toContain("## Using Mash");
+    expect(guides.body).toContain("## Using Ragabond");
     expect(guides.body).toContain('<span id="find-past-work"></span>\n\n### Dashboard');
 
     const localeGuides = new Map([["guides.md", new Set(["#find-past-work"])]]);

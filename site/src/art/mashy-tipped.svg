@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 96 80" overflow="visible">
-  <title>Mashy, tipped over</title>
-  <!-- Mashy tipped over, his pat of butter slid off: the missing page. -->
+  <title>Bondito, tipped over</title>
+  <!-- Bondito tipped over, his pat of butter slid off: the missing page. -->
   <ellipse cx="44" cy="69" rx="34" ry="3.5" fill="#14130f" fill-opacity="0.07"/>
   <g transform="rotate(-72 32 40) translate(-6 2)">
     <path d="M12 31C11 26 15 22.5 20 23.5C21 18.5 27 16.5 31 19.5C35 15.5 42.5 17 43.5 22.5C48.5 21.5 53 25.5 52 31Z" fill="#fff1d0" stroke="#1a1915" stroke-width="2" stroke-linejoin="round"/>

@@ -1,6 +1,6 @@
 ---
 // Several machines, one history: each machine's agents and chats, joined
-// through a Mash server the reader runs, and one search that answers from all
+// through a Ragabond server the reader runs, and one search that answers from all
 // of them. Sharing is off until it is set up; the privacy band says so.
 import type { Agent } from "../../../dashboard/src/lib/types";
 import AgentTile from "./AgentTile.astro";
@@ -29,7 +29,7 @@ const found: { agent: Agent; title: string; machine: string; system: System }[] 
 <section class="band" id="welcome-machines" aria-labelledby="welcome-machines-title">
   <div class="wrapper split" data-reveal>
     <div class="fleet" role="img"
-      aria-label="Three machines, a laptop, a workstation and a build box, each with its own agents and chats, joined through your own Mash server. One search for ‘checkout’ finds chats from all three.">
+      aria-label="Three machines, a laptop, a workstation and a build box, each with its own agents and chats, joined through your own Ragabond server. One search for ‘checkout’ finds chats from all three.">
       <ul class="fleet-machines" aria-hidden="true">
         {machines.map(({ name, system, chats, agents }) => (
           <li>
@@ -39,7 +39,7 @@ const found: { agent: Agent; title: string; machine: string; system: System }[] 
           </li>
         ))}
       </ul>
-      <p class="fleet-hub" aria-hidden="true"><span><LineIcon name="server" size="1rem" />Your Mash server</span></p>
+      <p class="fleet-hub" aria-hidden="true"><span><LineIcon name="server" size="1rem" />Your Ragabond server</span></p>
       <div class="fleet-found" aria-hidden="true" data-lit>
         <p class="fleet-q"><LineIcon name="search" size="0.875rem" />checkout<span>All machines</span></p>
         <ul>
@@ -52,7 +52,7 @@ const found: { agent: Agent; title: string; machine: string; system: System }[] 
     <div class="words">
       <h2 id="welcome-machines-title">Every machine. <span class="quiet">One search.</span></h2>
       <p class="blurb">
-        Share an index through a Mash server you run, and the chat you had on the workstation
+        Share an index through a Ragabond server you run, and the chat you had on the workstation
         turns up on the laptop. Each machine keeps its own history and publishes a copy.
       </p>
       <a class="more" href="/search-across-machines/">Search across machines ›</a>

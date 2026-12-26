@@ -34,7 +34,7 @@ describe("website page layouts", () => {
 
   it("gives each group of guides a card and the last one the full width", () => {
     const result = render(
-      "Lead.\n\n## Start here\n\n- [A](a.md)\n\n## Using Mash\n\n### Search\n\n- [B](b.md)\n\n### Reference\n\n- [C](c.md)\n",
+      "Lead.\n\n## Start here\n\n- [A](a.md)\n\n## Using Ragabond\n\n### Search\n\n- [B](b.md)\n\n### Reference\n\n- [C](c.md)\n",
       "guides",
     );
     expect(result.match(/<section class="mash-guide/g)).toHaveLength(3);

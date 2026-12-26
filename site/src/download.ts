@@ -4,7 +4,7 @@
  * without an installer get none, and the button keeps pointing at the
  * downloads page.
  */
-const latest = "https://github.com/mashhq/mash/releases/latest/download/";
+const latest = "https://github.com/ragabondhq/ragabond/releases/latest/download/";
 
 export interface Download {
   readonly system: string;

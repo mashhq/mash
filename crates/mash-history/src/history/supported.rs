@@ -10,7 +10,7 @@ use super::{AppError, PgPool, database};
 /// The first schema this build's migrations contain: Mash 0.5's.
 const FIRST: i64 = 23;
 /// Where the upgrade guide explains the required stop.
-const GUIDE: &str = "https://getmash.io/upgrades/#upgrade-path";
+const GUIDE: &str = "https://ragabond.ai/upgrades/#upgrade-path";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// What to do with a database from Mash 0.4 or earlier, whose newest
