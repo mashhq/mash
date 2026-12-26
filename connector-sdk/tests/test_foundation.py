@@ -18,7 +18,9 @@ from mash.connector.foundation import (
 
 def test_source_identity_matches_rust_shape() -> None:
     path = Path("/tmp/history.db")
-    assert source_identity_key(path) == "file:/tmp/history.db"
+    # The key is the path rendered as the OS renders it, exactly what
+    # Rust's Path display produces on the same platform.
+    assert source_identity_key(path) == f"file:{path}"
     session = source_identity_key(path, "alpha")
     assert session.startswith("session:")
     assert session != source_identity_key(path, "beta")
