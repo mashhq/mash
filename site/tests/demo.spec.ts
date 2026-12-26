@@ -36,7 +36,7 @@ test("the guide index opens a sample search that fits a narrow screen", async ({
     name: "Try the demo",
     exact: true,
   });
-  await expect(link).toHaveAttribute("href", /^https:\/\/getmash\.io\/demo\/#\/search\?q=/);
+  await expect(link).toHaveAttribute("href", /^https:\/\/ragabond\.ai\/demo\/#\/search\?q=/);
   const target = new URL((await link.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);
   const demo = page.getByRole("complementary", { name: "About this demo" });
@@ -50,16 +50,12 @@ test("the guide index opens a sample search that fits a narrow screen", async ({
   const query = page.getByRole("textbox", { name: "Search your history" });
   await query.fill("invoice exports zebra");
   await query.press("Enter");
-  await expect(page.getByRole("heading", { name: "No results", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Browse chats", exact: true })).toBeVisible();
-  // On a phone the refresh lives in the navigation drawer.
-  await page.getByRole("button", { name: "Open navigation" }).click();
+  await expect(page.getByRole("heading", { name: "No chats match", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Clear search", exact: true })).toBeVisible();
+  // The rail stays on screen at phone width, refresh included.
   await expect(page.getByRole("button", { name: "Check for updates", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  const help = page.getByRole("link", { name: "Find a missing chat", exact: true });
-  await expect(help).toHaveAttribute("href", "https://ragabond.ai/find-missing-chat/");
-  await expect(page.getByRole("link", { name: "Troubleshoot search" })).toHaveCount(0);
-  await page.goto(new URL((await help.getAttribute("href")) ?? "").pathname);
+  // The redesigned search page no longer links the guide; it lives on the site.
+  await page.goto("/find-missing-chat/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Find a missing chat");
   await expect(page.locator("#the-chat-is-listed-but-search-finds-nothing")).toBeVisible();
   await expect(page.locator("#the-chat-is-on-another-machine")).toBeVisible();
@@ -212,7 +208,7 @@ test("the guides retain current dashboard help and a downloadable sample chat", 
     .getByRole("link", { name: /認証トークンの更新手順/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: "Chat actions", exact: true }).click();
   const downloaded = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Export to Markdown", exact: true }).click();
   const markdown = await downloaded;
@@ -243,7 +239,7 @@ test("the old shared search bookmark leads to remote access and a chat from anot
   await expect(page).toHaveURL("/dashboard-access/");
   await page.goBack();
   const demo = page.getByRole("link", { name: "Try the sample search", exact: true });
-  await expect(demo).toHaveAttribute("href", /^https:\/\/getmash\.io\/demo\/#\/search\?q=/);
+  await expect(demo).toHaveAttribute("href", /^https:\/\/ragabond\.ai\/demo\/#\/search\?q=/);
   const target = new URL((await demo.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);
   const result = page.getByRole("link", { name: /Choose a queue for invoice exports/ }).first();

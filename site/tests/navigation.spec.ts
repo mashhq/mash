@@ -248,7 +248,10 @@ test("the guides page groups guides in two parts, and the sidebar lists each sec
   const guide = page.locator(".sl-markdown-content");
   await expect(guide.locator(".mash-guide")).toHaveCount(8);
   await expect(guide.locator(".mash-guide").first().getByRole("heading")).toHaveText("Start here");
-  await expect(guide.getByRole("heading", { level: 2 })).toHaveText(["Start here", "Using Ragabond"]);
+  await expect(guide.getByRole("heading", { level: 2 })).toHaveText([
+    "Start here",
+    "Using Ragabond",
+  ]);
   await expect(guide.locator("#find-past-work")).toBeAttached();
   await expect(
     guide.getByRole("link", { name: "Search history across your machines" }),
@@ -325,7 +328,7 @@ test("dashboard task guides are in the Dashboard group and preserve old bookmark
   ).toBeVisible();
 
   for (const [anchor, destination] of [
-    ["ask-mashy", "/bondito/"],
+    ["ask-bondito", "/bondito/"],
     ["open-it-from-your-phone-or-another-computer", "/dashboard-access/"],
     ["set-it-up-by-hand", "/dashboard-access/#set-it-up-by-hand"],
     ["keep-access-private", "/dashboard-access/#keep-access-private"],

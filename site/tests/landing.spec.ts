@@ -126,7 +126,7 @@ test("the hero leads with the app download, then the other systems and ways in",
   await expect(download).toHaveText(/Download for (Linux|Mac|Windows)/);
   await expect(download).toHaveAttribute(
     "href",
-    /^https:\/\/github\.com\/mashhq\/mash\/releases\/latest\/download\/mash-desktop-/,
+    /^https:\/\/github\.com\/ragabondhq\/ragabond\/releases\/latest\/download\/mash-desktop-/,
   );
   // "Also on" names the two other systems and leads to every download.
   const note = page.locator(".hero .download-note");
@@ -347,7 +347,9 @@ test("visitors can inspect the installer and read about privacy before setup", a
   );
   await page.getByRole("link", { name: "See what uninstall removes", exact: true }).last().click();
   await expect(page).toHaveURL(/\/uninstall\/$/);
-  await expect(page.getByRole("heading", { name: "Uninstall Ragabond", exact: true })).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "Uninstall Ragabond", exact: true }),
+  ).toBeInViewport();
   await expect(page.getByRole("link", { name: "Preserve your service connection" })).toBeVisible();
   await expect(page.locator(".sl-markdown-content")).toContainText(
     "The history the Ragabond service retains is never removed by",
