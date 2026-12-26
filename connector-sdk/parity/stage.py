@@ -15,9 +15,12 @@ staging only places them under roots shaped like the real ones.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
+
+DEFAULT_STAGE_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "parity-stage"
 
 FILE_FIXTURES: tuple[dict, ...] = (
     {
@@ -71,10 +74,14 @@ FILE_FIXTURES: tuple[dict, ...] = (
 )
 
 
+def parity_stage_dir() -> Path:
+    """Locate the frozen Tier A stage or the caller's override."""
+    return Path(os.environ.get("MASH_PARITY_STAGE", str(DEFAULT_STAGE_DIR)))
+
+
 def stage_all(worktree: Path, stage_dir: Path) -> list[dict]:
     """(Re)build the whole Tier A stage and return the merged manifest."""
 
-    import os
     import tempfile
 
     # The Rust staging test was retired with the Rust readers. Preserve any

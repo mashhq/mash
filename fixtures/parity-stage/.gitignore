@@ -1,0 +1,2 @@
+# Keep the frozen database stores despite the repository-wide *.db rule.
+!*.db

@@ -9,6 +9,10 @@ roots in one scan, plus a second full run whose record must equal the
 first — the spec's idempotence requirement), builds the canonical parity
 records, diffs them under the registered adjudications, and emits a
 verdict per store with segmented timings.
+
+By default, read the checked-in stage or ``MASH_PARITY_STAGE`` as-is.
+Use ``--stage-dir`` to rebuild a custom stage, or add ``--skip-stage``
+to read it as-is.
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ from mash.connectors.registry import load as load_connectors
 
 from .driver import run_reader
 from .record import build_record
-from .stage import stage_all
+from .stage import DEFAULT_STAGE_DIR, parity_stage_dir, stage_all
 from .verdict import judge
 
 
@@ -95,18 +99,19 @@ def main() -> int:
     specs = load_connectors()
     parser.add_argument("--connector", required=True, choices=sorted(specs))
     parser.add_argument("--tier", default="A", choices=["A"])
-    parser.add_argument("--stage-dir", type=Path, default=Path("/tmp/parity-stage"))
+    parser.add_argument("--stage-dir", type=Path)
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--skip-stage", action="store_true")
     args = parser.parse_args()
 
     worktree = _worktree()
+    stage_dir = args.stage_dir or parity_stage_dir()
     started = time.monotonic()
-    entries = (
-        json.loads((args.stage_dir / "manifest.json").read_text())
-        if args.skip_stage
-        else stage_all(worktree, args.stage_dir)
-    )
+    rebuild_stage = args.stage_dir is not None and not args.skip_stage
+    if rebuild_stage and stage_dir.resolve() != DEFAULT_STAGE_DIR:
+        entries = stage_all(worktree, stage_dir)
+    else:
+        entries = json.loads((stage_dir / "manifest.json").read_text())
     stage_seconds = time.monotonic() - started
     selected = [entry for entry in entries if entry["connector"] == args.connector]
     if not selected:
@@ -116,7 +121,7 @@ def main() -> int:
         )
         return 2
     stores = [
-        _run_store(worktree, args.stage_dir, specs[args.connector], entry)
+        _run_store(worktree, stage_dir, specs[args.connector], entry)
         for entry in selected
     ]
     verdicts = [store["verdict"]["verdict"] for store in stores]
