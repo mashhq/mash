@@ -593,7 +593,7 @@ seams:
       - "crates/mash-history/proptest-regressions/**"
       - "crates/mash-storage/**"
       - "crates/mash-integration/**"
-    verify: ["just test mash-history"]
+    verify: ["just test mash-history", "just test mash-storage", "just test mash-integration"]
 
   # --- S7: index & search ---------------------------------------------------------
   - id: index-search
