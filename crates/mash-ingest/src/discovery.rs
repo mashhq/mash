@@ -248,7 +248,6 @@ pub fn discover_history_files(
     let mut sources = Vec::new();
     for path in paths {
         let accepted = match provider {
-            Provider::ClaudeCode => is_jsonl_path(&path),
             Provider::Codex => {
                 is_jsonl_path(&path)
                     || path
