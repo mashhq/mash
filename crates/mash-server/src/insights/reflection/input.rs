@@ -161,6 +161,9 @@ fn decoded(body: &[u8], tag: &str, work: &Work<'_>) -> Result<Input> {
         .transpose()?;
     if let Some(scope) = &mut scope {
         scope.canonical(work).map_err(|error| store_error(&error))?;
+        if scope.subjects.is_some() || scope.topics.is_some() {
+            return Err(invalid());
+        }
     }
     let mut nodes: Option<Vec<String>> = optional(&fields, "nodes")?;
     selection::nodes(&mut nodes, scope.as_ref(), work)?;

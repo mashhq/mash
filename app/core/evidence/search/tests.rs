@@ -69,7 +69,7 @@ async fn search_releases_only_canonical_message_tuples_within_every_filter() {
         "chats":[{"source_id":"source-a","chat_id":"chat-a"}],
         "projects":["project-a"],"start":1000,"end":2000,
         "agents":["codex"],"exporters":["fixture"],"sources":["source-a"],
-        "topics":["topic-a"],"subjects":["subject-a"],"exclude_subagents":true
+        "exclude_subagents":true
     }))
     .unwrap();
     let mut context = Context::new(

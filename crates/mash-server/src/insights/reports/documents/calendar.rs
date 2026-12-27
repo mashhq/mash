@@ -110,13 +110,18 @@ fn midnight(date: Date, zone: &TimeZone) -> String {
 
 #[derive(Serialize)]
 pub(super) struct Identity<'a> {
-    // Alphabetical order matches orjson OPT_SORT_KEYS.
+    // Alphabetical order matches orjson OPT_SORT_KEYS. Include absent topics
+    // and subjects: the canonical key bytes are frozen, so the retired
+    // annotation filters stay in the identity as nulls (the wire Scope no
+    // longer carries them, so they are always empty here).
     agents: &'a Option<Vec<mash_model::provider::Provider>>,
     exclude_subagents: bool,
     exporters: &'a Option<Vec<String>>,
     nodes: &'a Option<Vec<String>>,
     projects: &'a Option<Vec<String>>,
     sources: &'a Option<Vec<String>>,
+    subjects: &'a Option<Vec<String>>,
+    topics: &'a Option<Vec<String>>,
 }
 impl<'a> From<&'a Scope> for Identity<'a> {
     fn from(value: &'a Scope) -> Self {
@@ -127,6 +132,8 @@ impl<'a> From<&'a Scope> for Identity<'a> {
             nodes: &value.nodes,
             projects: &value.projects,
             sources: &value.sources,
+            subjects: &None,
+            topics: &None,
         }
     }
 }

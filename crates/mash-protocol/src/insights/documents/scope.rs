@@ -18,6 +18,15 @@ pub struct Scope {
     pub sources: Option<Vec<String>>,
     #[serde(default = "enabled")]
     pub exclude_subagents: bool,
+    /// Retired annotation filters: accepted so selections saved before
+    /// the annotation removal still decode. They select nothing now and
+    /// are never written back.
+    #[serde(default, rename = "topics", skip_serializing)]
+    #[schemars(skip)]
+    pub removed_topics: Option<serde::de::IgnoredAny>,
+    #[serde(default, rename = "subjects", skip_serializing)]
+    #[schemars(skip)]
+    pub removed_subjects: Option<serde::de::IgnoredAny>,
 }
 
 impl Default for Scope {
@@ -29,6 +38,8 @@ impl Default for Scope {
             exporters: None,
             sources: None,
             exclude_subagents: true,
+            removed_topics: None,
+            removed_subjects: None,
         }
     }
 }

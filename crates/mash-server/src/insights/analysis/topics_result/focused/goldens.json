@@ -276,9 +276,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -413,7 +411,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -514,15 +512,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               }
             ],
             "weighted_units": 4.463661219622061,
@@ -559,7 +557,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -660,15 +658,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               }
             ],
             "weighted_units": 4.536338780377939,
@@ -982,9 +980,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -1076,12 +1072,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -1125,9 +1121,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -1202,8 +1196,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -1241,13 +1235,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -1291,9 +1285,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -1368,8 +1360,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -1514,17 +1506,17 @@
               ],
               [
                 "database",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "query",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "table",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ]
             ],
@@ -1568,9 +1560,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -1648,7 +1638,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -1791,17 +1781,17 @@
               ],
               [
                 "database",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "query",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "table",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ]
             ],
@@ -1845,9 +1835,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -1925,7 +1913,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -1988,7 +1976,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -2089,15 +2077,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               }
             ],
             "weighted_units": 4.463661219622061,
@@ -2134,7 +2122,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -2235,15 +2223,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               }
             ],
             "weighted_units": 4.536338780377939,
@@ -2557,9 +2545,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -2651,12 +2637,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -2700,9 +2686,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -2777,8 +2761,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -2816,13 +2800,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -2866,9 +2850,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -2943,8 +2925,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -3089,17 +3071,17 @@
               ],
               [
                 "database",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "query",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "table",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ]
             ],
@@ -3143,9 +3125,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -3223,7 +3203,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -3366,17 +3346,17 @@
               ],
               [
                 "database",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "query",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "table",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ]
             ],
@@ -3420,9 +3400,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -3500,7 +3478,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -3855,9 +3833,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -3992,7 +3968,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -4126,7 +4102,7 @@
           },
           {
             "id": "topic-2",
-            "label": "database · query · table",
+            "label": "database \u00b7 query \u00b7 table",
             "label_method": "keywords",
             "keywords": [
               "database",
@@ -4476,9 +4452,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -4570,12 +4544,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0
               ],
               [
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 3.0
               ]
             ],
@@ -4619,9 +4593,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -4696,8 +4668,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes",
               "facet": null,
@@ -4735,13 +4707,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 3.0
               ]
             ],
@@ -4785,9 +4757,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -4862,8 +4832,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -5047,9 +5017,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -5127,7 +5095,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -5319,9 +5287,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -5399,7 +5365,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database · query · table",
+              "title": "database \u00b7 query \u00b7 table",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -5535,7 +5501,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -5669,7 +5635,7 @@
           },
           {
             "id": "topic-2",
-            "label": "database · query · table",
+            "label": "database \u00b7 query \u00b7 table",
             "label_method": "keywords",
             "keywords": [
               "database",
@@ -6019,9 +5985,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -6113,12 +6077,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0
               ],
               [
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 3.0
               ]
             ],
@@ -6162,9 +6126,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -6239,8 +6201,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes",
               "facet": null,
@@ -6278,13 +6240,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 3.0
               ]
             ],
@@ -6328,9 +6290,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -6405,8 +6365,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -6590,9 +6550,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -6670,7 +6628,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -6862,9 +6820,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -6942,7 +6898,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database · query · table",
+              "title": "database \u00b7 query \u00b7 table",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -7358,9 +7314,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -7552,9 +7506,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -7683,9 +7635,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -7833,9 +7783,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -8253,9 +8201,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -8383,9 +8329,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -8532,9 +8476,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -9147,9 +9089,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -9284,7 +9224,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -9385,15 +9325,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               }
             ],
             "weighted_units": 4.463661219622061,
@@ -9430,7 +9370,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -9531,15 +9471,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               }
             ],
             "weighted_units": 4.536338780377939,
@@ -9853,9 +9793,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -9947,12 +9885,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -9996,9 +9934,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -10073,8 +10009,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -10112,13 +10048,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -10162,9 +10098,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -10239,8 +10173,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -10385,17 +10319,17 @@
               ],
               [
                 "database",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "query",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "table",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ]
             ],
@@ -10439,9 +10373,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -10519,7 +10451,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -10662,17 +10594,17 @@
               ],
               [
                 "database",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "query",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "table",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ]
             ],
@@ -10716,9 +10648,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -10796,7 +10726,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -10859,7 +10789,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -10960,15 +10890,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003052972277160746
+                "weight": 3.052972277160746e-05
               }
             ],
             "weighted_units": 4.463661219622061,
@@ -11005,7 +10935,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -11106,15 +11036,15 @@
               },
               {
                 "term": "database",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "query",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               },
               {
                 "term": "table",
-                "weight": 0.00003126226860750601
+                "weight": 3.126226860750601e-05
               }
             ],
             "weighted_units": 4.536338780377939,
@@ -11428,9 +11358,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -11522,12 +11450,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -11571,9 +11499,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -11648,8 +11574,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -11687,13 +11613,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.463661219622061
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.536338780377939
               ]
             ],
@@ -11737,9 +11663,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -11814,8 +11738,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -11960,17 +11884,17 @@
               ],
               [
                 "database",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "query",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ],
               [
                 "table",
-                0.00003052972277160746,
+                3.052972277160746e-05,
                 "topic-1"
               ]
             ],
@@ -12014,9 +11938,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -12094,7 +12016,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -12237,17 +12159,17 @@
               ],
               [
                 "database",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "query",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ],
               [
                 "table",
-                0.00003126226860750601,
+                3.126226860750601e-05,
                 "topic-2"
               ]
             ],
@@ -12291,9 +12213,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -12371,7 +12291,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -12726,9 +12646,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -12863,7 +12781,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -12964,15 +12882,15 @@
               },
               {
                 "term": "concert",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               },
               {
                 "term": "jazz",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               },
               {
                 "term": "music",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               }
             ],
             "weighted_units": 3.0415329956789585,
@@ -13009,7 +12927,7 @@
           },
           {
             "id": "topic-2",
-            "label": "database · query · table",
+            "label": "database \u00b7 query \u00b7 table",
             "label_method": "keywords",
             "keywords": [
               "database",
@@ -13118,7 +13036,7 @@
               },
               {
                 "term": "concert",
-                "weight": 0.000054165435357189325
+                "weight": 5.4165435357189325e-05
               }
             ],
             "weighted_units": 4.958467004321041,
@@ -13409,9 +13327,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -13503,12 +13419,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0415329956789585
               ],
               [
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 4.958467004321041
               ]
             ],
@@ -13552,9 +13468,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -13629,8 +13543,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes",
               "facet": null,
@@ -13668,13 +13582,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.041532995678959
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 4.958467004321041
               ]
             ],
@@ -13718,9 +13632,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -13795,8 +13707,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -13941,17 +13853,17 @@
               ],
               [
                 "concert",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ],
               [
                 "jazz",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ],
               [
                 "music",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ]
             ],
@@ -13995,9 +13907,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -14075,7 +13985,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -14228,7 +14138,7 @@
               ],
               [
                 "concert",
-                0.000054165435357189325,
+                5.4165435357189325e-05,
                 "topic-2"
               ]
             ],
@@ -14272,9 +14182,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -14352,7 +14260,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database · query · table",
+              "title": "database \u00b7 query \u00b7 table",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -14415,7 +14323,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -14516,15 +14424,15 @@
               },
               {
                 "term": "concert",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               },
               {
                 "term": "jazz",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               },
               {
                 "term": "music",
-                "weight": 1.1593159254785805e-6
+                "weight": 1.1593159254785805e-06
               }
             ],
             "weighted_units": 3.0415329956789585,
@@ -14561,7 +14469,7 @@
           },
           {
             "id": "topic-2",
-            "label": "database · query · table",
+            "label": "database \u00b7 query \u00b7 table",
             "label_method": "keywords",
             "keywords": [
               "database",
@@ -14670,7 +14578,7 @@
               },
               {
                 "term": "concert",
-                "weight": 0.000054165435357189325
+                "weight": 5.4165435357189325e-05
               }
             ],
             "weighted_units": 4.958467004321041,
@@ -14961,9 +14869,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -15055,12 +14961,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.0415329956789585
               ],
               [
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 4.958467004321041
               ]
             ],
@@ -15104,9 +15010,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -15181,8 +15085,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes",
               "facet": null,
@@ -15220,13 +15124,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 3.041532995678959
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "database · query · table",
+                "database \u00b7 query \u00b7 table",
                 4.958467004321041
               ]
             ],
@@ -15270,9 +15174,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -15347,8 +15249,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "database · query · table"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "database \u00b7 query \u00b7 table"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -15493,17 +15395,17 @@
               ],
               [
                 "concert",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ],
               [
                 "jazz",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ],
               [
                 "music",
-                1.1593159254785805e-6,
+                1.1593159254785805e-06,
                 "topic-1"
               ]
             ],
@@ -15547,9 +15449,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -15627,7 +15527,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -15780,7 +15680,7 @@
               ],
               [
                 "concert",
-                0.000054165435357189325,
+                5.4165435357189325e-05,
                 "topic-2"
               ]
             ],
@@ -15824,9 +15724,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -15904,7 +15802,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database · query · table",
+              "title": "database \u00b7 query \u00b7 table",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -15985,11 +15883,11 @@
             0.6273824002818926
           ],
           [
-            0.000012838552213708611,
+            1.2838552213708611e-05,
             0.0006264915344883234
           ],
           [
-            0.000012838552213708611,
+            1.2838552213708611e-05,
             0.0006264915344883234
           ]
         ]
@@ -16095,9 +15993,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -16412,9 +16308,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -16729,9 +16623,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -17123,9 +17015,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -17517,9 +17407,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -17654,7 +17542,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -17800,7 +17688,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -18223,9 +18111,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -18317,12 +18203,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.963828583635441
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -18366,9 +18252,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -18443,8 +18327,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -18482,13 +18366,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.96382858363544
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -18532,9 +18416,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -18609,8 +18491,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -18809,9 +18691,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -18889,7 +18769,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -19086,9 +18966,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -19166,7 +19044,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -19229,7 +19107,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -19375,7 +19253,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -19798,9 +19676,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -19891,12 +19767,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.963828583635441
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -19940,9 +19816,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -20016,8 +19890,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -20055,13 +19929,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.96382858363544
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -20105,9 +19979,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -20181,8 +20053,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -20381,9 +20253,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -20460,7 +20330,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -20657,9 +20527,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -20736,7 +20604,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -21091,9 +20959,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -21228,7 +21094,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "database sql · query rows · rows",
+            "label": "database sql \u00b7 query rows \u00b7 rows",
             "label_method": "keywords",
             "keywords": [
               "transaction",
@@ -21374,7 +21240,7 @@
           },
           {
             "id": "topic-2",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -21728,9 +21594,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -21822,12 +21686,12 @@
             "rows": [
               [
                 "topic-1",
-                "database sql · query rows · rows",
+                "database sql \u00b7 query rows \u00b7 rows",
                 1.2028203440152632
               ],
               [
                 "topic-2",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.797179655984737
               ]
             ],
@@ -21871,9 +21735,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -21948,8 +21810,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "database sql · query rows · rows",
-                "fruit · harvest · orchard"
+                "database sql \u00b7 query rows \u00b7 rows",
+                "fruit \u00b7 harvest \u00b7 orchard"
               ],
               "title": "Themes",
               "facet": null,
@@ -21987,13 +21849,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "database sql · query rows · rows",
+                "database sql \u00b7 query rows \u00b7 rows",
                 1.2028203440152632
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.797179655984737
               ]
             ],
@@ -22037,9 +21899,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -22114,8 +21974,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "database sql · query rows · rows",
-                "fruit · harvest · orchard"
+                "database sql \u00b7 query rows \u00b7 rows",
+                "fruit \u00b7 harvest \u00b7 orchard"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -22314,9 +22174,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -22394,7 +22252,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database sql · query rows · rows",
+              "title": "database sql \u00b7 query rows \u00b7 rows",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -22591,9 +22449,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -22671,7 +22527,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -22807,7 +22663,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "database sql · query rows · rows",
+            "label": "database sql \u00b7 query rows \u00b7 rows",
             "label_method": "keywords",
             "keywords": [
               "transaction",
@@ -22953,7 +22809,7 @@
           },
           {
             "id": "topic-2",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -23307,9 +23163,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -23400,12 +23254,12 @@
             "rows": [
               [
                 "topic-1",
-                "database sql · query rows · rows",
+                "database sql \u00b7 query rows \u00b7 rows",
                 1.2028203440152632
               ],
               [
                 "topic-2",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.797179655984737
               ]
             ],
@@ -23449,9 +23303,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -23525,8 +23377,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "database sql · query rows · rows",
-                "fruit · harvest · orchard"
+                "database sql \u00b7 query rows \u00b7 rows",
+                "fruit \u00b7 harvest \u00b7 orchard"
               ],
               "title": "Themes",
               "facet": null,
@@ -23564,13 +23416,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "database sql · query rows · rows",
+                "database sql \u00b7 query rows \u00b7 rows",
                 1.2028203440152632
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.797179655984737
               ]
             ],
@@ -23614,9 +23466,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -23690,8 +23540,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "database sql · query rows · rows",
-                "fruit · harvest · orchard"
+                "database sql \u00b7 query rows \u00b7 rows",
+                "fruit \u00b7 harvest \u00b7 orchard"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -23890,9 +23740,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -23969,7 +23817,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "database sql · query rows · rows",
+              "title": "database sql \u00b7 query rows \u00b7 rows",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -24166,9 +24014,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -24245,7 +24091,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -24661,9 +24507,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -24855,9 +24699,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -24986,9 +24828,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -25136,9 +24976,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -25556,9 +25394,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -25686,9 +25522,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -25835,9 +25669,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -26450,9 +26282,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -26587,7 +26417,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -26733,7 +26563,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -27156,9 +26986,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -27250,12 +27078,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.963828583635441
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -27299,9 +27127,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -27376,8 +27202,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -27415,13 +27241,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.96382858363544
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -27465,9 +27291,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -27542,8 +27366,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -27742,9 +27566,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -27822,7 +27644,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -28019,9 +27841,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -28099,7 +27919,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -28162,7 +27982,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -28308,7 +28128,7 @@
           },
           {
             "id": "topic-2",
-            "label": "jazz · music · piano",
+            "label": "jazz \u00b7 music \u00b7 piano",
             "label_method": "keywords",
             "keywords": [
               "jazz",
@@ -28731,9 +28551,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -28824,12 +28642,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.963828583635441
               ],
               [
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -28873,9 +28691,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -28949,8 +28765,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes",
               "facet": null,
@@ -28988,13 +28804,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.96382858363544
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "jazz · music · piano",
+                "jazz \u00b7 music \u00b7 piano",
                 4.036171416364559
               ]
             ],
@@ -29038,9 +28854,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -29114,8 +28928,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "jazz · music · piano"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "jazz \u00b7 music \u00b7 piano"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -29314,9 +29128,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -29393,7 +29205,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -29590,9 +29402,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -29669,7 +29479,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "jazz · music · piano",
+              "title": "jazz \u00b7 music \u00b7 piano",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -30024,9 +29834,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -30161,7 +29969,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -30307,7 +30115,7 @@
           },
           {
             "id": "topic-2",
-            "label": "concert · jazz · music",
+            "label": "concert \u00b7 jazz \u00b7 music",
             "label_method": "keywords",
             "keywords": [
               "concert",
@@ -30707,9 +30515,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -30801,12 +30607,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.912551981424596
               ],
               [
                 "topic-2",
-                "concert · jazz · music",
+                "concert \u00b7 jazz \u00b7 music",
                 3.087448018575404
               ]
             ],
@@ -30850,9 +30656,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -30927,8 +30731,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "concert · jazz · music"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "concert \u00b7 jazz \u00b7 music"
               ],
               "title": "Themes",
               "facet": null,
@@ -30966,13 +30770,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.912551981424596
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "concert · jazz · music",
+                "concert \u00b7 jazz \u00b7 music",
                 3.087448018575404
               ]
             ],
@@ -31016,9 +30820,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -31093,8 +30895,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "concert · jazz · music"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "concert \u00b7 jazz \u00b7 music"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -31293,9 +31095,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -31373,7 +31173,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -31570,9 +31370,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -31650,7 +31448,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "concert · jazz · music",
+              "title": "concert \u00b7 jazz \u00b7 music",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -31713,7 +31511,7 @@
         "topics": [
           {
             "id": "topic-1",
-            "label": "fruit · harvest · orchard",
+            "label": "fruit \u00b7 harvest \u00b7 orchard",
             "label_method": "keywords",
             "keywords": [
               "fruit",
@@ -31859,7 +31657,7 @@
           },
           {
             "id": "topic-2",
-            "label": "concert · jazz · music",
+            "label": "concert \u00b7 jazz \u00b7 music",
             "label_method": "keywords",
             "keywords": [
               "concert",
@@ -32259,9 +32057,7 @@
               "agents": null,
               "exporters": null,
               "sources": null,
-              "exclude_subagents": false,
-              "topics": null,
-              "subjects": null
+              "exclude_subagents": false
             },
             "sample_size": null,
             "seed": 42,
@@ -32352,12 +32148,12 @@
             "rows": [
               [
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.912551981424596
               ],
               [
                 "topic-2",
-                "concert · jazz · music",
+                "concert \u00b7 jazz \u00b7 music",
                 3.087448018575404
               ]
             ],
@@ -32401,9 +32197,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -32477,8 +32271,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "concert · jazz · music"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "concert \u00b7 jazz \u00b7 music"
               ],
               "title": "Themes",
               "facet": null,
@@ -32516,13 +32310,13 @@
               [
                 "2024-12-30",
                 "topic-1",
-                "fruit · harvest · orchard",
+                "fruit \u00b7 harvest \u00b7 orchard",
                 4.912551981424596
               ],
               [
                 "2024-12-30",
                 "topic-2",
-                "concert · jazz · music",
+                "concert \u00b7 jazz \u00b7 music",
                 3.087448018575404
               ]
             ],
@@ -32566,9 +32360,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -32642,8 +32434,8 @@
               "x_end": null,
               "color": "label",
               "color_domain": [
-                "fruit · harvest · orchard",
-                "concert · jazz · music"
+                "fruit \u00b7 harvest \u00b7 orchard",
+                "concert \u00b7 jazz \u00b7 music"
               ],
               "title": "Themes over time",
               "facet": null,
@@ -32842,9 +32634,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -32921,7 +32711,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "fruit · harvest · orchard",
+              "title": "fruit \u00b7 harvest \u00b7 orchard",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -33118,9 +32908,7 @@
                   "agents": null,
                   "exporters": null,
                   "sources": null,
-                  "exclude_subagents": false,
-                  "topics": null,
-                  "subjects": null
+                  "exclude_subagents": false
                 },
                 "sample_size": null,
                 "seed": 42,
@@ -33197,7 +32985,7 @@
                 "topic-1",
                 "topic-2"
               ],
-              "title": "concert · jazz · music",
+              "title": "concert \u00b7 jazz \u00b7 music",
               "facet": null,
               "layout": null,
               "orientation": "vertical",
@@ -33388,9 +33176,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -33705,9 +33491,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -34022,9 +33806,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,
@@ -34416,9 +34198,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 42,

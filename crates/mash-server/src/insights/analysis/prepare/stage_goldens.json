@@ -270,9 +270,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -684,9 +682,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -1188,9 +1184,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -1692,9 +1686,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -2197,9 +2189,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -2725,9 +2715,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": 1,
         "seed": 0,
@@ -3117,9 +3105,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": 3,
         "seed": 42,
@@ -3541,9 +3527,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": 7,
         "seed": 4294967295,
@@ -4029,9 +4013,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -4344,9 +4326,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -4664,9 +4644,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -4981,9 +4959,7 @@
           "sources": [
             "absent"
           ],
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -5302,9 +5278,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -5617,9 +5591,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -5998,9 +5970,7 @@
           "sources": [
             "laptop"
           ],
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -6393,9 +6363,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -6768,9 +6736,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": true,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": true
         },
         "sample_size": null,
         "seed": 0,
@@ -7208,9 +7174,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -7648,9 +7612,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -8088,9 +8050,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -8502,9 +8462,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -8916,9 +8874,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -9330,9 +9286,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -9744,9 +9698,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -10200,9 +10152,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -10672,9 +10622,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -11088,9 +11036,7 @@
             "exporter"
           ],
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -11246,7 +11192,7 @@
         "chats": [
           {
             "source_id": "laptop",
-            "id": "é\\\"\n",
+            "id": "\u00e9\\\"\n",
             "agent": "codex",
             "title": "",
             "project": "mash",
@@ -11335,7 +11281,7 @@
           {
             "source_id": "laptop",
             "id": "m3",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "turn_id": "t3",
             "ordinal": 3,
             "role": "user",
@@ -11349,7 +11295,7 @@
           {
             "source_id": "laptop",
             "id": "m2",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "turn_id": "t2",
             "ordinal": 2,
             "role": "user",
@@ -11363,7 +11309,7 @@
           {
             "source_id": "laptop",
             "id": "m1",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "turn_id": "t1",
             "ordinal": 1,
             "role": "user",
@@ -11377,7 +11323,7 @@
           {
             "source_id": "laptop",
             "id": "m0",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "turn_id": "t0",
             "ordinal": 0,
             "role": "user",
@@ -11394,7 +11340,7 @@
           {
             "source_id": "laptop",
             "id": "t0",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "boundary": "user_reply",
             "closed": true,
             "created_at": null,
@@ -11403,7 +11349,7 @@
           {
             "source_id": "laptop",
             "id": "t1",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "boundary": "user_reply",
             "closed": true,
             "created_at": null,
@@ -11412,7 +11358,7 @@
           {
             "source_id": "laptop",
             "id": "t2",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "boundary": "user_reply",
             "closed": true,
             "created_at": null,
@@ -11421,7 +11367,7 @@
           {
             "source_id": "laptop",
             "id": "t3",
-            "chat_id": "é\\\"\n",
+            "chat_id": "\u00e9\\\"\n",
             "boundary": "user_reply",
             "closed": true,
             "created_at": null,
@@ -11483,9 +11429,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": 3,
         "seed": 11,
@@ -11591,10 +11535,10 @@
           {
             "ref": {
               "source_id": "laptop",
-              "chat_id": "é\\\"\n",
+              "chat_id": "\u00e9\\\"\n",
               "turn_id": "t0"
             },
-            "title": "é\\\"\n",
+            "title": "\u00e9\\\"\n",
             "content": "Design the search index",
             "fingerprint": "fe8c8fac218a3937346f9ec8fbc8dda35ae00268d8edcb69584f61065d1735cc",
             "timestamps": [
@@ -11707,7 +11651,7 @@
             "turn_id": "t3",
             "ordinal": 3,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c0",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c0",
             "dialogue_text": null,
             "created_at": 1735948800000,
             "model_id": null,
@@ -11721,7 +11665,7 @@
             "turn_id": "t2",
             "ordinal": 2,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c1",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c1",
             "dialogue_text": null,
             "created_at": 1735862400000,
             "model_id": null,
@@ -11735,7 +11679,7 @@
             "turn_id": "t1",
             "ordinal": 1,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c2",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c2",
             "dialogue_text": null,
             "created_at": 1735776000000,
             "model_id": null,
@@ -11749,7 +11693,7 @@
             "turn_id": "t0",
             "ordinal": 0,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c3",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c3",
             "dialogue_text": null,
             "created_at": 1735689600000,
             "model_id": null,
@@ -11763,7 +11707,7 @@
             "turn_id": "t3",
             "ordinal": 3,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c4",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c4",
             "dialogue_text": null,
             "created_at": 1735948800000,
             "model_id": null,
@@ -11777,7 +11721,7 @@
             "turn_id": "t2",
             "ordinal": 2,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c5",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c5",
             "dialogue_text": null,
             "created_at": 1735862400000,
             "model_id": null,
@@ -11791,7 +11735,7 @@
             "turn_id": "t1",
             "ordinal": 1,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c6",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c6",
             "dialogue_text": null,
             "created_at": 1735776000000,
             "model_id": null,
@@ -11805,7 +11749,7 @@
             "turn_id": "t0",
             "ordinal": 0,
             "role": "user",
-            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx naïve/été.rs Σ σ ς İ ı I i ſ s K k \u001c7",
+            "content": "./src/main.rs https://host/file.rs /tmp/key.txt C:\\models\\x.onnx na\u00efve/\u00e9t\u00e9.rs \u03a3 \u03c3 \u03c2 \u0130 \u0131 I i \u017f s \u212a k \u001c7",
             "dialogue_text": null,
             "created_at": 1735689600000,
             "model_id": null,
@@ -11907,9 +11851,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -11936,7 +11878,7 @@
           "exclude_runtime_notices": false,
           "acknowledgement_mode": "keep",
           "exclude_terms": [
-            "σ",
+            "\u03c3",
             "i",
             "s",
             "k"
@@ -12326,9 +12268,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -12859,9 +12799,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -13287,9 +13225,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -13701,9 +13637,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -13744,7 +13678,7 @@
               "name": "Search",
               "description": "Index work",
               "examples": [
-                "Unicode é",
+                "Unicode \u00e9",
                 "line\nquote\""
               ]
             }
@@ -13871,7 +13805,7 @@
           },
           {
             "key": "category:search:example:0",
-            "content": "Unicode é",
+            "content": "Unicode \u00e9",
             "fingerprint": "guidance:cf9e64e858507720df6f8eb8494c053cd2c5d7ac14268c9e1019ad7fc3c19fcd"
           },
           {
@@ -14149,9 +14083,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -14651,9 +14583,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,
@@ -14966,9 +14896,7 @@
           "agents": null,
           "exporters": null,
           "sources": null,
-          "exclude_subagents": false,
-          "topics": null,
-          "subjects": null
+          "exclude_subagents": false
         },
         "sample_size": null,
         "seed": 0,

@@ -54,8 +54,6 @@ def main() -> None:
             ("exporters", None, Scope(exporters=["custom"]), PERIOD),
             ("agents", None, Scope(agents=["codex"]), PERIOD),
             ("sources", None, Scope(sources=["s-laptop"]), PERIOD),
-            ("topics", None, Scope(topics=["topic"]), PERIOD),
-            ("subjects", None, Scope(subjects=["subject"]), PERIOD),
             ("subagents", None, Scope(exclude_subagents=False), PERIOD),
             ("equivalent-instants", None, None, equivalent),
             ("unicode", None, Scope(projects=["🍵", "café", "a"]), PERIOD),

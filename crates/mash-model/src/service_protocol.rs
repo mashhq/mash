@@ -27,7 +27,16 @@ use serde::{Deserialize, Serialize};
 /// history from the agents they know.
 /// 9: ingestion accepts a bounded group of commands in one transaction;
 /// older clients keep sending the original single-command requests.
-pub const PROTOCOL: u32 = 9;
+/// 10: no release shipped at this protocol; the annotation removal passes
+/// through it so the served window clears the last contract (protocol 9)
+/// that contained the annotation API.
+/// 11: the annotation API is removed: the /v1/annotations routes, the
+/// stored-topics and chapters-names routes, the selection's topics and
+/// subjects filters, chapter titles and summaries, and the graph's
+/// chapter, topic and subject kinds and their relations. Clients at
+/// protocol 9 or older are outside the window and receive upgrade
+/// guidance rather than answers from a surface that is gone.
+pub const PROTOCOL: u32 = 11;
 pub const INGESTION_BATCH_PROTOCOL: u32 = 9;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;

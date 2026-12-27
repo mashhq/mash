@@ -23,9 +23,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -245,9 +243,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -467,9 +463,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -687,9 +681,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -898,9 +890,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -1061,7 +1051,7 @@
               "turn_id": null,
               "ordinal": 0,
               "role": "user",
-              "content": "ﬃ",
+              "content": "\ufb03",
               "dialogue_text": null,
               "created_at": 1793491260000,
               "model_id": null,
@@ -1109,9 +1099,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -1320,9 +1308,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -1504,7 +1490,7 @@
         "operation": "document_lookup",
         "lookup": {
           "kind": "search",
-          "query": " needle "
+          "query": "\u00a0needle\u202f"
         },
         "expected_source_revision": "revision-1",
         "expected_history_fingerprint": "fbf0b840a8572c45f23d083c7cfb8a720a13864593c5f3a7b03064059492237d"

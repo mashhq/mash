@@ -64,9 +64,7 @@
         "agents": null,
         "exporters": null,
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -90,9 +88,7 @@
         "agents": null,
         "exporters": null,
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -113,9 +109,7 @@
         "agents": null,
         "exporters": null,
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -135,9 +129,7 @@
           "custom"
         ],
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -157,9 +149,7 @@
         ],
         "exporters": null,
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -179,9 +169,7 @@
         "sources": [
           "s-laptop"
         ],
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -189,50 +177,6 @@
         "time_zone": "America/New_York"
       },
       "key": "11e0bfd8d86ac7e1fd978cf5f7ed873c2b62361192fd4c7231deb1fb94df7531"
-    },
-    {
-      "name": "topics",
-      "nodes": null,
-      "scope": {
-        "nodes": null,
-        "projects": null,
-        "agents": null,
-        "exporters": null,
-        "sources": null,
-        "exclude_subagents": true,
-        "topics": [
-          "topic"
-        ],
-        "subjects": null
-      },
-      "period": {
-        "start": "2026-11-01T00:00:00-04:00",
-        "end": "2026-12-01T00:00:00-05:00",
-        "time_zone": "America/New_York"
-      },
-      "key": "942cfddcb2bfb1f32746e8ea2dc6a0ef19a1c2bf48c847c0ac57a555ba6f0ee5"
-    },
-    {
-      "name": "subjects",
-      "nodes": null,
-      "scope": {
-        "nodes": null,
-        "projects": null,
-        "agents": null,
-        "exporters": null,
-        "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": [
-          "subject"
-        ]
-      },
-      "period": {
-        "start": "2026-11-01T00:00:00-04:00",
-        "end": "2026-12-01T00:00:00-05:00",
-        "time_zone": "America/New_York"
-      },
-      "key": "3136d7f61e0f9c701421ace3ca33fbc2e46836d76d093034ec8c7cc546c899a6"
     },
     {
       "name": "subagents",
@@ -243,9 +187,7 @@
         "agents": null,
         "exporters": null,
         "sources": null,
-        "exclude_subagents": false,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": false
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",
@@ -272,15 +214,13 @@
         "nodes": null,
         "projects": [
           "a",
-          "café",
-          "🍵"
+          "caf\u00e9",
+          "\ud83c\udf75"
         ],
         "agents": null,
         "exporters": null,
         "sources": null,
-        "exclude_subagents": true,
-        "topics": null,
-        "subjects": null
+        "exclude_subagents": true
       },
       "period": {
         "start": "2026-11-01T00:00:00-04:00",

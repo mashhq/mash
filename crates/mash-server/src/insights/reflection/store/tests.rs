@@ -69,7 +69,7 @@ fn every_original_scoped_key_matches_without_losing_paid_monthly_identity() {
     let work = work(&signal);
     let temporary = tempfile::tempdir().unwrap();
     let cases = goldens().keys;
-    assert_eq!(cases.len(), 14);
+    assert_eq!(cases.len(), 12);
     for case in cases {
         let period = super::super::period::resolve(&case.period, &work).unwrap();
         let store = Store::open(temporary.path(), case.scope, &work).unwrap();

@@ -12,9 +12,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -397,9 +395,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -830,9 +826,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -1499,9 +1493,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -2043,9 +2035,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -3178,9 +3168,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -4313,9 +4301,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -4627,9 +4613,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -5315,9 +5299,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -5988,9 +5970,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -6659,9 +6639,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -7365,9 +7343,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -7756,9 +7732,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -8152,9 +8126,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -8548,9 +8520,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -8945,9 +8915,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",
@@ -9339,9 +9307,7 @@
             "agents": null,
             "exporters": null,
             "sources": null,
-            "exclude_subagents": true,
-            "topics": null,
-            "subjects": null
+            "exclude_subagents": true
           },
           "period": {
             "mode": "month",

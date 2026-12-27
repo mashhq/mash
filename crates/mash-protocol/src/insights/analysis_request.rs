@@ -46,6 +46,15 @@ pub struct Selection {
     pub sources: Option<Vec<String>>,
     #[serde(default)]
     pub exclude_subagents: bool,
+    /// Retired annotation filters: accepted so selections saved before
+    /// the annotation removal still decode. They select nothing now and
+    /// are never written back.
+    #[serde(default, rename = "topics", skip_serializing)]
+    #[schemars(skip)]
+    pub removed_topics: Option<serde::de::IgnoredAny>,
+    #[serde(default, rename = "subjects", skip_serializing)]
+    #[schemars(skip)]
+    pub removed_subjects: Option<serde::de::IgnoredAny>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

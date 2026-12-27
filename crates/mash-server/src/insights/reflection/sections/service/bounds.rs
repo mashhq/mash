@@ -180,6 +180,8 @@ pub(in crate::insights::reflection) fn scope(
         nodes: value.nodes.clone(),
         projects: value.projects.clone(),
         sources: value.sources.clone(),
+        subjects: None,
+        topics: None,
     };
     scope.canonical(work)?;
     Ok(scope)

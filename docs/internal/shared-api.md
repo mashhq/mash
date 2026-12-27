@@ -131,6 +131,16 @@ protocol 0, a Mash from before protocol versions.
   Protocol 9 adds grouped ingestion and accepts up to 4,096 messages per
   append. Protocol 8 clients can still send the original single-command
   requests to the upgraded service. Protocol 9 retains protocol 8's contract.
+  No release shipped at protocol 10. Protocol 11 removes the annotation
+  API outright: the `/v1/annotations` routes, the stored-topics and
+  chapter-names routes, the analytics selection's `topics` and `subjects`
+  filters, chapter titles and summaries, and the graph's chapter, topic
+  and subject kinds and their relations. A removal cannot grow the API,
+  so the window moves past every contract that contained the surface:
+  services at protocol 11 serve only protocol 10 and 11 clients, whose
+  contracts are the post-removal one, and older clients receive the
+  window's upgrade guidance. Selections and report definitions saved
+  with the retired filters still decode; the filters select nothing.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
