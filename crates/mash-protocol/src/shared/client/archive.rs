@@ -44,10 +44,7 @@ async fn download_inner(config: &SharedConfig, path: &Path) -> Result<archive::M
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(super::unauthorized_answer(response).await);
         }
-        return Err(AppError::shared(format!(
-            "archive download rejected (HTTP {})",
-            response.status().as_u16()
-        )));
+        return Err(rejection(response).await);
     }
     let manifest: archive::Manifest = response
         .headers()
@@ -104,6 +101,35 @@ async fn download_inner(config: &SharedConfig, path: &Path) -> Result<archive::M
     Ok(manifest)
 }
 
+
+/// What the service said when it rejected the download, when it said
+/// anything readable. The archive endpoints answer failures with the
+/// error body; the reason (a full archive, a busy exporter) is the
+/// difference between a retry and a report, so it travels with the
+/// status instead of being dropped.
+async fn rejection(mut response: reqwest::Response) -> AppError {
+    let status = response.status().as_u16();
+    let mut body = Vec::new();
+    while let Ok(Some(chunk)) = response.chunk().await {
+        body.extend_from_slice(&chunk);
+        if body.len() > 4096 {
+            break;
+        }
+    }
+    match server_message(&body) {
+        Some(message) => AppError::shared(format!(
+            "archive download rejected (HTTP {status}): {message}"
+        )),
+        None => AppError::shared(format!("archive download rejected (HTTP {status})")),
+    }
+}
+
+fn server_message(body: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let message = value.get("error")?.get("message")?.as_str()?;
+    (!message.is_empty() && message.len() <= 512).then(|| message.to_owned())
+}
+
 pub async fn upload(
     config: &SharedConfig,
     path: &Path,
@@ -145,4 +171,25 @@ pub async fn upload(
     }
     crate::shared::validation::valid_id(&receipt.instance)?;
     Ok(receipt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::server_message;
+
+    #[test]
+    fn server_message_reads_the_error_body() {
+        let body = br#"{"error":{"kind":"usage","message":"invalid history archive: archive exceeds the total archive size limit","retryable":false}}"#;
+        assert_eq!(
+            server_message(body).as_deref(),
+            Some("invalid history archive: archive exceeds the total archive size limit")
+        );
+    }
+
+    #[test]
+    fn server_message_ignores_anything_else() {
+        assert_eq!(server_message(b"not json"), None);
+        assert_eq!(server_message(br#"{"error":{}}"#), None);
+        assert_eq!(server_message(br#"{"error":{"message":""}}"#), None);
+    }
 }

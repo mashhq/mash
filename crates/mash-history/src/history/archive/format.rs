@@ -144,10 +144,11 @@ impl Writer {
         }
         let mut bytes = serde_json::to_vec(frame).map_err(|_| invalid("row cannot be encoded"))?;
         bytes.push(b'\n');
-        if bytes.len() as u64 > MAX_LINE_BYTES
-            || self.bytes + bytes.len() as u64 > protocol::MAX_ARCHIVE_BYTES
-        {
-            return Err(invalid("row exceeds the archive size limit"));
+        if bytes.len() as u64 > MAX_LINE_BYTES {
+            return Err(invalid("row exceeds the per-row archive size limit"));
+        }
+        if self.bytes + bytes.len() as u64 > protocol::MAX_ARCHIVE_BYTES {
+            return Err(invalid("archive exceeds the total archive size limit"));
         }
         self.file.write_all(&bytes).await.map_err(io_error)?;
         self.hash.update(&bytes);

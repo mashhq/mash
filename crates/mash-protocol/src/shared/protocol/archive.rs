@@ -5,7 +5,12 @@ use serde::{Deserialize, Serialize};
 /// projects and project aliases that name its addresses and its folders.
 /// 3: optional agent-chat delivery and per-message source facts.
 pub const FORMAT_VERSION: u32 = 3;
-pub const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
+/// The total archive size every participant in the transfer accepts: the
+/// exporting writer, the importing reader, and both transports. It is a
+/// guard against unbounded archives, sized for the canonical corpus, whose
+/// archive measured about 11.6 GB in December 2026 and grows with it. The
+/// per-row limit (64 MiB in the history archive format) is separate.
+pub const MAX_ARCHIVE_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 pub const DEADLINE_SECONDS: u64 = 30 * 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
