@@ -1,5 +1,5 @@
 //! Execute pinned saved charts within a report's scope, never widening it.
-use super::{Query, Scalar, analysis, documents, reports, stored_topics};
+use super::{Query, Scalar, analysis, documents, reports};
 use crate::{AppError, analytics::QueryScope, config::ResolvedConfig};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -24,7 +24,6 @@ pub struct ActivityHour {
 enum Plan {
     Sql(Query),
     Analysis(analysis::Query),
-    StoredTopics(stored_topics::Query),
 }
 
 #[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
@@ -32,7 +31,6 @@ enum Plan {
 #[schemars(rename = "DocumentChartResult")]
 pub enum ResultSet {
     Chart(reports::ReportResult),
-    StoredTopics(Box<stored_topics::Result>),
 }
 
 pub(super) async fn run(
@@ -85,9 +83,6 @@ pub(super) async fn run(
         Plan::Analysis(query) => ResultSet::Chart(reports::ReportResult::Analysis(Box::new(
             analysis::run(configuration, models, query).await?,
         ))),
-        Plan::StoredTopics(query) => {
-            ResultSet::StoredTopics(Box::new(stored_topics::run(configuration, query).await?))
-        }
     };
     super::current(configuration, nodes, &request.expected_source_revision).await?;
     Ok(result)

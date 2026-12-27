@@ -159,12 +159,9 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     }
 }
 
-mod annotations_upgrade;
-mod background_upgrade;
 mod call_upgrade;
 mod chapter_names_upgrade;
 mod chat_parent_index;
-mod corrections_upgrade;
 mod custom_upgrade;
 mod exporter_provenance;
 mod fingerprint_upgrade;

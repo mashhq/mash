@@ -12,8 +12,6 @@ pub(in super::super) struct Scope {
     pub nodes: Option<Vec<String>>,
     pub projects: Option<Vec<String>>,
     pub sources: Option<Vec<String>>,
-    pub subjects: Option<Vec<String>>,
-    pub topics: Option<Vec<String>>,
 }
 impl Default for Scope {
     fn default() -> Self {
@@ -24,8 +22,6 @@ impl Default for Scope {
             nodes: None,
             projects: None,
             sources: None,
-            subjects: None,
-            topics: None,
         }
     }
 }
@@ -38,8 +34,6 @@ impl Scope {
             &mut self.nodes,
             &mut self.projects,
             &mut self.sources,
-            &mut self.subjects,
-            &mut self.topics,
         ] {
             work.check()?;
             if let Some(values) = values {
@@ -81,8 +75,6 @@ pub(super) fn key(
         && scope.exporters.is_none()
         && scope.projects.is_none()
         && scope.sources.is_none()
-        && scope.subjects.is_none()
-        && scope.topics.is_none()
         && scope.nodes.as_deref() == nodes
     {
         return Ok(base);

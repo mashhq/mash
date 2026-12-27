@@ -1,7 +1,7 @@
 //! What each program of a service without containers is given: the same
 //! settings the Compose file passes its containers, with loopback addresses
 //! in place of container names. Credentials go through the environment.
-use super::super::annotation::NodeAssistant;
+use super::super::assistant::NodeAssistant;
 use super::super::files::{NATIVE_PORTS, setting};
 use super::super::{GROUP, NODE, TOKEN};
 use super::layout::Layout;
@@ -43,16 +43,15 @@ pub(super) fn ports(settings: &str) -> Result<Ports, AppError> {
 }
 
 /// The server's configuration: `deployment/compose/server.toml` with the
-/// service's own address and fixed saved-report directory. With `annotation`,
+/// service's own address and fixed saved-report directory. With `assistant`,
 /// the node's `[assistant]`, the service's gateway sends every model request
-/// to that same service, model and key, and with its `annotate = true` the
-/// service annotates this computer's chats with them, as the Compose stack's
-/// does (`super::super::annotation`).
+/// to that same service, model and key, as the Compose stack's does
+/// (`super::super::assistant`).
 pub(super) fn server_config(
     layout: &Layout,
     settings: &str,
     search: &Search,
-    annotation: Option<&NodeAssistant>,
+    assistant: Option<&NodeAssistant>,
 ) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
@@ -75,7 +74,7 @@ pub(super) fn server_config(
             reports.display()
         ))
     })?;
-    let annotation = annotation
+    let assistant = assistant
         .map(NodeAssistant::native_table)
         .transpose()?
         .unwrap_or_default();
@@ -94,7 +93,7 @@ pub(super) fn server_config(
          group_id = \"{GROUP}\"\n\
          node_id = \"{NODE}\"\n\
          token_env = \"{TOKEN}\"\n\n\
-         {}{annotation}",
+         {}{assistant}",
         toml::Value::String(data.to_owned()),
         toml::Value::String(reports.to_owned()),
         search.toml(),

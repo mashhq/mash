@@ -28,19 +28,9 @@ pub(super) async fn read(
 /// Every text the chapters carry, masked for this machine.
 fn masked(configuration: &ResolvedConfig, mut found: ChatChapters) -> ChatChapters {
     let output = configuration.redaction.output();
-    if let Some(summary) = &mut found.summary {
-        *summary = output.text(summary);
-    }
     for chapter in &mut found.chapters {
-        for text in [
-            &mut chapter.opening,
-            &mut chapter.title,
-            &mut chapter.description,
-        ]
-        .into_iter()
-        .flatten()
-        {
-            *text = output.text(text);
+        if let Some(opening) = &mut chapter.opening {
+            *opening = output.text(opening);
         }
     }
     found

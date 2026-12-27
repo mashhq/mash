@@ -16,7 +16,7 @@ pub use lookups::Found as Evidence;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-pub use types::{Aggregate, AggregateOp, Facet, FieldFilter, Figure, Item, Measure, NoteKind};
+pub use types::{Aggregate, AggregateOp, FieldFilter, Figure, Item, Measure};
 
 pub const MAX_WORDS: usize = 12;
 
@@ -26,26 +26,6 @@ mod tests;
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Lookup {
-    Facts {
-        facet: Facet,
-        value: Option<String>,
-        words: Vec<String>,
-    },
-    Tally {
-        facet: Facet,
-        value: Option<String>,
-        words: Vec<String>,
-    },
-    Notes {
-        note: Option<NoteKind>,
-        words: Vec<String>,
-    },
-    Summaries {
-        words: Vec<String>,
-    },
-    Topics {
-        words: Vec<String>,
-    },
     References {
         reference: Option<String>,
         words: Vec<String>,
@@ -84,12 +64,7 @@ impl Request {
 impl Lookup {
     pub fn validate(&self) -> Result<(), AppError> {
         let words = match self {
-            Self::Facts { words, .. }
-            | Self::Tally { words, .. }
-            | Self::Notes { words, .. }
-            | Self::Summaries { words }
-            | Self::Topics { words }
-            | Self::References { words, .. } => words,
+            Self::References { words, .. } => words,
             Self::Measure(measure) => {
                 if measure.limit == 0
                     || measure.limit > 50
@@ -123,7 +98,6 @@ impl Lookup {
             ));
         }
         let value = match self {
-            Self::Facts { value, .. } | Self::Tally { value, .. } => value,
             Self::References { reference, .. } => reference,
             _ => return Ok(()),
         };
@@ -146,19 +120,6 @@ pub async fn lookup(
     let zone = request.time_zone.unwrap_or_else(|| "UTC".into());
     let mut context = Context::new(configuration, request.nodes, request.scope, zone);
     match request.lookup {
-        Lookup::Facts {
-            facet,
-            value,
-            words,
-        } => lookups::facts(&mut context, facet, value.as_deref(), &words, None).await,
-        Lookup::Tally {
-            facet,
-            value,
-            words,
-        } => tallies::facts(&mut context, facet, value.as_deref(), &words).await,
-        Lookup::Notes { note, words } => lookups::notes(&mut context, note, &words, None).await,
-        Lookup::Summaries { words } => lookups::summaries(&mut context, &words, None).await,
-        Lookup::Topics { words } => lookups::topics(&mut context, &words).await,
         Lookup::References { reference, words } => {
             tallies::references(&mut context, reference.as_deref(), &words).await
         }

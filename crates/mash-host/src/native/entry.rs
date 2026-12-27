@@ -97,9 +97,9 @@ async fn own(directory: &Path) -> Result<(), AppError> {
     super::database::existing(&layout)?;
     let search = super::search::Search::from_settings(&settings)?;
     // The node's assistant, which this service sends model requests to.
-    let annotation = super::super::annotation::NodeAssistant::configured();
+    let assistant = super::super::assistant::NodeAssistant::configured();
     let configuration =
-        super::children::server_config(&layout, &settings, &search, annotation.as_ref())?;
+        super::children::server_config(&layout, &settings, &search, assistant.as_ref())?;
     let once = super::search::activation(&layout, &search).map_err(AppError::io)?;
     let plan = super::children::plan(
         &layout,

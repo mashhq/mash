@@ -272,8 +272,6 @@ struct Status<'a> {
     memory: Option<&'a super::inspection::ProjectMemory>,
     #[serde(skip_serializing_if = "Option::is_none")]
     memory_error: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    background_annotation: Option<&'a super::inspection::BackgroundAnnotation>,
 }
 
 impl<'a> From<&'a StatusResponse> for Status<'a> {
@@ -294,7 +292,6 @@ impl<'a> From<&'a StatusResponse> for Status<'a> {
             rereads: &value.rereads,
             memory: value.memory.as_ref(),
             memory_error: value.memory_error.as_deref(),
-            background_annotation: value.background_annotation.as_ref(),
         }
     }
 }

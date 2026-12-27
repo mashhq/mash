@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-pub mod annotations;
 pub mod archive;
 pub mod assistant;
 pub mod chapters;
@@ -7,7 +6,6 @@ pub mod coverage;
 pub mod graph;
 pub mod questions;
 pub mod references;
-pub mod topics;
 pub mod wording;
 
 pub use crate::views::retrieval::Candidates;

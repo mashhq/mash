@@ -51,8 +51,6 @@ impl Reading {
             agents,
             exporters: scope.and_then(|scope| scope.exporters.clone()),
             sources: scope.and_then(|scope| scope.sources.clone()),
-            topics: scope.and_then(|scope| scope.topics.clone()),
-            subjects: scope.and_then(|scope| scope.subjects.clone()),
             // Unscoped source/fingerprint reads historically keep subagents.
             // PeriodHistory then excludes them from facts independently.
             exclude_subagents: scope.is_some_and(|scope| scope.exclude_subagents),
@@ -65,8 +63,6 @@ impl Reading {
             || period.agents.is_some()
             || period.exporters.is_some()
             || period.sources.is_some()
-            || period.topics.is_some()
-            || period.subjects.is_some()
         {
             let mut memory = period.clone();
             // Memory's own saved/changed dates decide the month. Its saving

@@ -63,11 +63,6 @@ impl Store {
         if held.is_empty() {
             return Ok(HashMap::new());
         }
-        let chats = held
-            .keys()
-            .map(|chat| (*chat).to_owned())
-            .collect::<Vec<_>>();
-        let names = self.history.chapter_names_of(&scope, &chats).await?;
         let mut placed = HashMap::new();
         for hit in hits {
             let Some(found) = held.get(hit.chat.as_str()) else {
@@ -79,10 +74,6 @@ impl Store {
                 continue;
             };
             let chapter = &found.chapters[index];
-            let title = names
-                .get(&hit.chat)
-                .and_then(|names| names.iter().find(|name| name.names(chapter)))
-                .map(|name| self.responses.text(&name.title));
             placed.insert(
                 hit.message.clone(),
                 MatchChapter {
@@ -90,7 +81,6 @@ impl Store {
                     count: u64::try_from(found.chapters.len()).unwrap_or(u64::MAX),
                     message_id: chapter.message_id.clone(),
                     started_at: chapter.started_at,
-                    title,
                 },
             );
         }

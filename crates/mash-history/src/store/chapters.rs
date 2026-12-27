@@ -79,15 +79,13 @@ impl Cache {
 }
 
 impl Store {
-    /// One chat's chapters, with the summary and names kept for them.
+    /// One chat's chapters, by boundary and first message.
     pub async fn chapters(
         &self,
         identity: &Identity,
         input: Chapters,
     ) -> Result<ChatChapters, AppError> {
-        let (scope, _, mut found) = self.found_chapters(identity, &input).await?;
-        let stored = self.history.chapter_names(&scope, &input.chat_id).await?;
-        super::chapter_names::attach(&mut found, stored, self.responses);
+        let (_, _, found) = self.found_chapters(identity, &input).await?;
         Ok(found)
     }
 
@@ -221,8 +219,6 @@ fn outline(
                 opening: span.opening.and_then(|index| {
                     rules::quote(&messages[index].text, |text| responses.text(text))
                 }),
-                title: None,
-                description: None,
             }
         })
         .collect();
@@ -234,7 +230,6 @@ fn outline(
         },
         basis,
         notice: (found.eligible && !vectors).then(|| PAUSES_ONLY.to_owned()),
-        summary: None,
         chapters,
     }
 }

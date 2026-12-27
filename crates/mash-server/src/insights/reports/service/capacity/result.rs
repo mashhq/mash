@@ -31,8 +31,6 @@ fn scope(value: &mash_protocol::analytics::QueryScope) -> usize {
         &value.projects,
         &value.exporters,
         &value.sources,
-        &value.topics,
-        &value.subjects,
     ]
     .into_iter()
     .flatten()

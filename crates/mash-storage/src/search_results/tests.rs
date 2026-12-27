@@ -702,9 +702,9 @@ fn a_disabled_policy_passes_metadata_through() {
 }
 
 /// The chapter the service placed a hit in stays with it through ranking,
-/// in either unit, with a credential in Mashy's title masked.
+/// in either unit.
 #[test]
-fn a_hits_chapter_reaches_its_result_with_its_title_masked() {
+fn a_hits_chapter_reaches_its_result() {
     let placed = |id: &str| {
         let mut value = hit("chat", id);
         value.chapter = Some(MatchChapter {
@@ -712,7 +712,6 @@ fn a_hits_chapter_reaches_its_result_with_its_title_masked() {
             count: 5,
             message_id: "first".into(),
             started_at: Some(9),
-            title: Some("Rotating password=hunter2abc out".into()),
         });
         value
     };
@@ -726,7 +725,5 @@ fn a_hits_chapter_reaches_its_result_with_its_title_masked() {
     for chapter in [&chats[0].matches[0].chapter, &messages[0].chapter] {
         let chapter = chapter.as_ref().unwrap();
         assert_eq!((chapter.number, chapter.count), (2, 5));
-        let title = chapter.title.as_deref().unwrap();
-        assert!(!title.contains("hunter2"), "{title}");
     }
 }

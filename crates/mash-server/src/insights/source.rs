@@ -45,8 +45,6 @@ impl Claim {
                 &selection.projects,
                 &selection.exporters,
                 &selection.sources,
-                &selection.topics,
-                &selection.subjects,
             ]
             .into_iter()
             .flatten()

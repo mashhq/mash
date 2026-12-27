@@ -1,12 +1,6 @@
 //! A chat's chapters as the service reports them: the places it moved on.
 use serde::{Deserialize, Serialize};
 
-mod names;
-pub use names::{
-    ChapterName, ChapterNames, DESCRIPTION, SUMMARY, TITLE, check_names, check_text, check_wording,
-    outline_digest,
-};
-
 /// Ask for one chat's chapters.
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -29,11 +23,6 @@ pub struct ChatChapters {
     /// being available for this chat yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice: Option<String>,
-    /// A one-paragraph summary of the chat that a model wrote when the
-    /// person pressed Summarize, while every chapter is still the one it was
-    /// written for.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub summary: Option<String>,
     #[serde(default)]
     pub chapters: Vec<Chapter>,
 }
@@ -91,11 +80,4 @@ pub struct Chapter {
     /// short: a quote of what they asked, not a name for the chapter.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opening: Option<String>,
-    /// A short name a model wrote for it when the person pressed Summarize,
-    /// kept while the chapter has the same boundaries.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    /// One line on what happened in it, written with its title.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
 }

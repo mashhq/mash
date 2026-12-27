@@ -17,7 +17,7 @@ pub(super) fn fit(
     if options.controls.categories.is_empty() {
         return Err(dispatch::failure(
             Code::InvalidOptions,
-            "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy through /v1/analytics/topics.",
+            "Ad-hoc topic and cluster fitting has retired.",
         ));
     }
     if prepared.units.is_empty() {

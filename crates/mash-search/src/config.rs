@@ -28,7 +28,7 @@ mod usage;
 
 pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
-pub use assistant::{Assistant, Background, ReasoningEffort};
+pub use assistant::{Assistant, ReasoningEffort};
 pub use connection::{ConnectionState, ServerConnection};
 pub use connectors::{ConfiguredConnector, SignedConnector};
 pub use decisions::{DecisionService, Decisions};

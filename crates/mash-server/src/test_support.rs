@@ -44,25 +44,6 @@ impl Service {
         Self::configured(directory, None, policy).await
     }
 
-    /// A service that annotates for its group with the OpenAI-compatible
-    /// service at `base_url` (made up by the test) and a made-up key.
-    pub async fn start_annotating(directory: &Path, base_url: &str) -> Self {
-        let annotation: configuration::Annotation = toml::from_str(&format!(
-            "base_url={base_url:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\n\
-             [groups.\"mcp-{}\"]\nconcurrency=2\n",
-            directory.file_name().unwrap().to_string_lossy()
-        ))
-        .unwrap();
-        Self::built(
-            directory,
-            None,
-            mash_model::redaction::Policy::ON,
-            crate::annotations::Annotations::with_token(annotation, "fixture-key"),
-            crate::assistant::Gateway::default(),
-        )
-        .await
-    }
-
     #[cfg(test)]
     pub(crate) async fn start_analytics_with_assistant(directory: &Path, base_url: &str) -> Self {
         let identity = Identity {
@@ -89,7 +70,6 @@ impl Service {
             store,
             identities,
             identity,
-            crate::annotations::Annotations::default(),
             assistant,
         )
         .await
@@ -118,7 +98,6 @@ impl Service {
             directory,
             models,
             policy,
-            crate::annotations::Annotations::default(),
             crate::assistant::Gateway::default(),
         )
         .await
@@ -128,7 +107,6 @@ impl Service {
         directory: &Path,
         models: Option<&Path>,
         policy: mash_model::redaction::Policy,
-        annotations: crate::annotations::Annotations,
         assistant: crate::assistant::Gateway,
     ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
@@ -161,7 +139,6 @@ impl Service {
             store,
             configuration::identities(&configuration).unwrap(),
             members[0].clone(),
-            annotations,
             assistant,
         )
         .await
@@ -176,7 +153,6 @@ impl Service {
             store,
             identities,
             identity,
-            crate::annotations::Annotations::default(),
             crate::assistant::Gateway::default(),
         )
         .await
@@ -186,7 +162,6 @@ impl Service {
         store: store::Store,
         identities: std::collections::HashMap<blake3::Hash, Identity>,
         identity: Identity,
-        annotations: crate::annotations::Annotations,
         assistant: crate::assistant::Gateway,
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -215,7 +190,6 @@ impl Service {
                 configuration::Usage::default(),
                 crate::deployment::Gate::default(),
             ),
-            annotations,
             assistant,
         };
         let embedding_cache = store.embedding_cache();

@@ -10,7 +10,6 @@ use serde::Serialize;
 use std::fmt::Write;
 use std::path::Path;
 
-mod annotation;
 mod connectors;
 mod copies;
 mod legacy;
@@ -42,8 +41,6 @@ pub enum Check {
     Insights,
     /// Folders seen under repository addresses that are not one project.
     Projects,
-    /// The service's background annotation, when it is on.
-    Annotation,
     /// Which history features each agent's chats carry (#332).
     ParityMatrix,
     /// History connectors: their control state and last observed scan.
@@ -212,7 +209,6 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             findings.push(integrations(&status));
             findings.extend(uploads(&status));
             findings.extend(rereads(&status.rereads));
-            findings.extend(annotation::findings(&status));
             if status.history.is_some() {
                 findings.extend(projects::cases(configuration).await);
             }

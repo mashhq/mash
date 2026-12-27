@@ -26,7 +26,7 @@ use mash_search::{blocking, config, views};
 use serde::Serialize;
 use std::{ffi::OsString, path::PathBuf};
 
-mod annotation;
+mod assistant;
 mod containers;
 mod files;
 #[cfg(unix)]
@@ -42,7 +42,7 @@ pub mod test_support;
 mod tests;
 #[cfg(windows)]
 mod wsl;
-pub use annotation::NodeAssistant;
+pub use assistant::NodeAssistant;
 #[cfg(all(test, unix))]
 use containers::NEW_DATABASE;
 #[cfg(all(test, unix))]
@@ -87,9 +87,8 @@ pub struct Host {
     /// The `mash-server` such a service runs.
     pub server_program: PathBuf,
     /// The node's assistant, which the service here sends every model
-    /// request to and, with `annotate = true`, annotates with; read when the
-    /// service's files are written.
-    pub annotation: fn() -> Option<NodeAssistant>,
+    /// request to; read when the service's files are written.
+    pub assistant: fn() -> Option<NodeAssistant>,
 }
 
 const PORT: u16 = 8787;
@@ -123,7 +122,7 @@ impl Host {
             )
             .unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
-            annotation: NodeAssistant::configured,
+            assistant: NodeAssistant::configured,
         })
     }
 

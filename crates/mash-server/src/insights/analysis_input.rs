@@ -73,7 +73,7 @@ pub(super) fn decode(
             envelope(body)?;
             return Err(dispatch::failure(
                 Code::InvalidOptions,
-                "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy through /v1/analytics/topics. Existing saved results keep their original methods and labels.",
+                "Ad-hoc topic and cluster fitting has retired. Existing saved results keep their original methods and labels.",
             ));
         }
         // Explicit categories remain named analyses, outside the stored catalog.

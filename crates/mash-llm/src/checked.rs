@@ -188,7 +188,7 @@ async fn exchange_inner<D: DeserializeOwned, T>(
     written.input_tokens = sum(written.input_tokens, corrected.input_tokens);
     written.output_tokens = sum(written.output_tokens, corrected.output_tokens);
     written.outcome = read(&corrected.text).and_then(check).map_err(|problems| {
-        crate::shared::protocol::annotations::clip(
+        clip(
             &format!("The reply did not pass Mash's checks after one correction: {problems}"),
             900,
         )
@@ -241,5 +241,15 @@ mod tests {
         assert_eq!(line.statement, "The build passed.");
         assert!(read::<Line>("{\"statement\": 1}").is_err());
         assert!(read::<Line>("{\"statement\": \"a\"} trailing").is_err());
+    }
+}
+
+/// Clip  to at most  characters, marking the cut with an
+/// ellipsis. (Moved here from the removed annotation protocol module,
+/// whose writer used it for the same purpose.)
+fn clip(text: &str, limit: usize) -> String {
+    match text.char_indices().nth(limit) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_owned(),
     }
 }

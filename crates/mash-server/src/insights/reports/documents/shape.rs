@@ -147,8 +147,6 @@ fn scope(value: &Scope, work: &Work<'_>) -> Result<()> {
         &value.projects,
         &value.exporters,
         &value.sources,
-        &value.topics,
-        &value.subjects,
     ]
     .into_iter()
     .flatten()
@@ -184,8 +182,6 @@ pub(super) fn canonical_scope(scope: &mut Scope, work: &Work<'_>) -> Result<()> 
         &mut scope.projects,
         &mut scope.exporters,
         &mut scope.sources,
-        &mut scope.topics,
-        &mut scope.subjects,
     ]
     .into_iter()
     .flatten()

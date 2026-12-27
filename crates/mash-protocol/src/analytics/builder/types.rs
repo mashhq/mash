@@ -11,14 +11,6 @@ pub enum Grain {
     Turns,
     ToolCalls,
     Sessions,
-    /// Each chat's annotations, one row per annotator, version and content.
-    Annotations,
-    /// The claims annotations make, one row each, citing a message.
-    AnnotationFacts,
-    /// Each chat's topics, one row per chat and topic at every level.
-    ChatTopics,
-    /// The subjects each chat's choices name, one row per chat and subject.
-    ChatSubjects,
 }
 
 impl Grain {
@@ -30,10 +22,6 @@ impl Grain {
             Self::Turns => "turns",
             Self::ToolCalls => "tool_calls",
             Self::Sessions => "sessions",
-            Self::Annotations => "annotations",
-            Self::AnnotationFacts => "annotation_facts",
-            Self::ChatTopics => "chat_topics",
-            Self::ChatSubjects => "chat_subjects",
         }
     }
 }

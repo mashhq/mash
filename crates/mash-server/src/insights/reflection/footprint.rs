@@ -158,8 +158,6 @@ fn auxiliary(data: &Dataset, count: &mut Count<'_, '_>) -> Result<()> {
             &scope.projects,
             &scope.exporters,
             &scope.sources,
-            &scope.topics,
-            &scope.subjects,
         ]
         .into_iter()
         .flatten()

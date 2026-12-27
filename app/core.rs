@@ -4,7 +4,6 @@ use crate::config::{self, ResolvedConfig};
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::Path;
 
-pub mod annotations;
 pub mod archive;
 pub mod assistant;
 mod chats;
@@ -380,9 +379,6 @@ async fn dispatch(
         Operation::Chapters { chat_id, node } => inspection::chapters(configuration, chat_id, node)
             .await
             .map(Response::Chapters),
-        Operation::Annotations(request) => annotations::execute(configuration, request)
-            .await
-            .map(Response::Annotations),
         Operation::Graph(request) => graph::execute(configuration, request)
             .await
             .map(Response::Graph),

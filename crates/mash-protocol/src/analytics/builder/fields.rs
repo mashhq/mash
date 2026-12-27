@@ -8,10 +8,6 @@ const ALL: &[Grain] = &[
     Grain::Turns,
     Grain::ToolCalls,
     Grain::Sessions,
-    Grain::Annotations,
-    Grain::AnnotationFacts,
-    Grain::ChatTopics,
-    Grain::ChatSubjects,
 ];
 
 #[expect(
@@ -321,8 +317,6 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
     ];
     fields
         .iter()
-        .chain(super::annotation_fields::FIELDS)
-        .chain(super::topic_fields::FIELDS)
         .map(|(name, kind, grains, unit, description)| FieldDefinition {
             name: (*name).into(),
             kind: *kind,
@@ -358,16 +352,6 @@ pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
             Expr::col(("c", name.to_owned()))
         }
         "machine" => Expr::col(("c", "node")),
-        "topic" => Func::coalesce([Expr::col(("r", "title")), Expr::val("Unnamed topic")]).into(),
-        "topic_level" => Expr::col(("r", "level")),
-        "topic_top" => Expr::col(("r", "top")),
-        "parent_topic_id" => Expr::col(("r", "parent_id")),
-        "topic_phrases" => Expr::col(("r", "phrases")),
-        "subject" if grain == Grain::ChatSubjects => {
-            Func::coalesce([Expr::col(("r", "subject")), Expr::val("Unnamed subject")]).into()
-        }
-        "subject_mentions" => Expr::col(("r", "mentions")),
-        "subject_variants" => Expr::col(("r", "variants")),
         "chat_id" if grain == Grain::Chats => Expr::col(("r", "id")),
         "message_id" | "tool_id" => Expr::col(("r", "id")),
         "turn_id" if grain == Grain::Turns => Expr::col(("r", "id")),

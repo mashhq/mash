@@ -1,4 +1,4 @@
-//! Which derived or annotated fields a query read, and how many of its selected chats
+//! Which derived fields a query read, and how many of its selected chats
 //! have each from the current rule, read in the query's own snapshot.
 use super::{FieldCoverage, SCOPE, sql::CheckedQuery};
 use crate::{AppError, history::database};
@@ -17,36 +17,9 @@ pub(super) fn used(checked: &CheckedQuery) -> Vec<&'static str> {
             fields.push(field);
         }
     }
-    if checked.tables.contains("annotations") || checked.tables.contains("annotation_facts") {
-        fields.push("annotations");
-    }
-    if checked.tables.contains("chapter_notes") || checked.tables.contains("chat_summaries") {
-        fields.push("chapter_notes");
-    }
-    if checked.tables.contains("annotation_facts")
-        && checked.sql.to_ascii_lowercase().contains("topic")
-    {
-        fields.push("topics");
-    }
-    if ["topics", "chat_topics", "topic_phrases"]
-        .iter()
-        .any(|table| checked.tables.contains(*table))
-    {
-        fields.push("topic_hierarchy");
-    }
-    if ["subjects", "subject_mentions", "chat_subjects"]
-        .iter()
-        .any(|table| checked.tables.contains(*table))
-    {
-        fields.push("subjects");
-    }
-    if checked.tables.contains("graph_edges") {
-        // Its links come from references, chapter notes, topics and subjects.
-        for field in ["references", "chapter_notes", "topic_hierarchy", "subjects"] {
-            if !fields.contains(&field) {
-                fields.push(field);
-            }
-        }
+    if checked.tables.contains("graph_edges") && !fields.contains(&"references") {
+        // Its links come from references.
+        fields.push("references");
     }
     let lower = checked.sql.to_ascii_lowercase();
     if checked.tables.contains("tool_calls")

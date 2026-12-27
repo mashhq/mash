@@ -6,15 +6,8 @@ use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
 use std::{str::FromStr, time::Duration};
 
 mod activity;
-mod annotations;
-pub use annotations::{
-    Boundaries, Decided, DialogueRow, Kept as KeptAnnotation, KeptNote, PlanRow, RunRow, RunTotals,
-    StoredNote, Wanted,
-};
 mod archive;
 mod catalog;
-mod chapter_names;
-pub use chapter_names::{KeptNames, StoredNames};
 mod chapters;
 pub use chapters::ChapterSource;
 mod coverage;
@@ -30,7 +23,7 @@ pub(crate) use ingestion::ReceiptOrigin;
 mod interpretation;
 mod locks;
 mod model_requests;
-pub use model_requests::{ModelRequest, ModelSpend};
+pub use model_requests::{ModelRequest, ModelSpend, RunTotals};
 mod preflight;
 mod projects;
 pub use preflight::{DatabasePreflight, preflight_database};
@@ -46,12 +39,6 @@ mod starting;
 mod statements;
 pub use statements::{Statement, TopStatements, top_statements};
 mod tool_activity;
-mod topics;
-pub use topics::{
-    DIALOGUE_GROUPING, DIALOGUE_KEYWORDS, DIALOGUE_PREPARATION, DialogueCertificate, DialogueInput,
-    DialogueMember, DialogueSnapshot, DialogueSource, HierarchyRow, MappingDisposition, NewPhrase,
-    PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicMapping, TopicName, TopicRow, chat_key,
-};
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;
 mod transcript;

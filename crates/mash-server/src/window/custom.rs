@@ -33,34 +33,6 @@ pub(crate) fn fit_builder_catalog(
     client: Option<&Client>,
     catalog: &mut mash_history::history::analytics::builder::Catalog,
 ) {
-    // Protocols before 5 cannot decode the annotation and topic grains, nor
-    // a selection by topics.
-    if client.is_some_and(|client| client.protocol < 5) {
-        use mash_history::history::analytics::builder::Grain;
-        let old = |grain: &Grain| {
-            !matches!(
-                grain,
-                Grain::Annotations
-                    | Grain::AnnotationFacts
-                    | Grain::ChatTopics
-                    | Grain::ChatSubjects
-            )
-        };
-        catalog.examples.retain(|example| {
-            example
-                .request
-                .selection
-                .as_ref()
-                .is_none_or(|selection| selection.topics.is_none() && selection.subjects.is_none())
-                && example.request.grain.as_ref().is_none_or(old)
-        });
-        catalog.grains.retain(old);
-        catalog.measures.retain(|measure| old(&measure.grain));
-        for field in &mut catalog.fields {
-            field.grains.retain(old);
-        }
-        catalog.fields.retain(|field| !field.grains.is_empty());
-    }
     if !reads_custom(client) {
         catalog.examples.retain(|example| {
             example.request.selection.as_ref().is_none_or(|selection| {
@@ -111,28 +83,11 @@ mod tests {
             ..mash_history::history::analytics::QueryScope::default()
         });
         catalog.examples.push(example);
-        // The examples counting chats by topic and subject are for protocol 5 too.
-        let topical = catalog
-            .examples
-            .iter()
-            .filter(|example| {
-                matches!(
-                    example.request.grain,
-                    Some(
-                        mash_history::history::analytics::builder::Grain::ChatTopics
-                            | mash_history::history::analytics::builder::Grain::ChatSubjects
-                    )
-                )
-            })
-            .count();
-        assert_eq!(topical, 2);
         let count = catalog.examples.len();
         fit_builder_catalog(Some(&old), &mut catalog);
-        assert_eq!(catalog.examples.len(), count - 1 - topical);
+        assert_eq!(catalog.examples.len(), count - 1);
         let sent = serde_json::to_string(&catalog).unwrap();
         assert!(!sent.contains("\"exporters\""));
         assert!(!sent.contains("\"custom\""));
-        assert!(!sent.contains("chat_topics"));
-        assert!(!sent.contains("chat_subjects"));
     }
 }

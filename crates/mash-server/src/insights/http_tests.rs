@@ -67,7 +67,6 @@ pub(in crate::insights) fn app() -> App {
         presence: crate::presence::Presence::default(),
         insights_capacity: capacity(),
         usage: crate::usage::Recorder::default(),
-        annotations: crate::annotations::Annotations::default(),
         assistant: crate::assistant::Gateway::default(),
     }
 }

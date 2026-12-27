@@ -2,7 +2,7 @@
 //! machine that sent it, the model, and the tokens and cost the model
 //! service reported; never the request's text. A group's monthly spend is
 //! their sum since the start of the calendar month (UTC).
-use super::{HistoryStore, RunTotals, database};
+use super::{HistoryStore, database};
 use crate::AppError;
 use crate::shared::server::Identity;
 
@@ -20,6 +20,19 @@ pub struct ModelRequest<'a> {
     /// The charge, else the tokens at listed prices.
     pub cost_usd: Option<f64>,
     /// Whether `cost_usd` is an estimate, or unknown.
+    pub cost_estimated: bool,
+}
+
+/// What a set of model runs spent: tokens in and out, and the cost where
+/// the service reported it, else estimated from its listed prices.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct RunTotals {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Dollars: charged where the service reported it, else estimated from
+    /// its listed prices.
+    pub cost_usd: Option<f64>,
+    /// Whether any of it is an estimate.
     pub cost_estimated: bool,
 }
 

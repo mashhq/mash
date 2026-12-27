@@ -6,7 +6,6 @@ use crate::views::qdrant::*;
 use crate::views::scope::Scope;
 use mash_ingest::ingestion::{Command, Upload};
 use serde::{Deserialize, Serialize};
-mod annotation_chapters;
 mod certification;
 mod chapters;
 mod exact;

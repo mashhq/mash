@@ -134,7 +134,7 @@ fn report_error(error: &service::Error) -> Vec<u8> {
         ),
         service::Error::Retired => (
             Code::InvalidOptions,
-            "NMF, LDA and ad-hoc catalog fitting have retired. Read the stored hierarchy through /v1/analytics/topics; existing saved results remain readable.",
+            "NMF, LDA and ad-hoc catalog fitting have retired; existing saved results remain readable.",
         ),
         service::Error::UnknownSelection => (
             Code::UnknownSelection,

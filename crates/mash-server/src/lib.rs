@@ -14,7 +14,6 @@ use axum::response::{IntoResponse, Response};
 mod admin;
 mod admission;
 mod analytics;
-mod annotations;
 mod archive;
 mod assistant;
 mod attachments;
@@ -42,8 +41,6 @@ mod reads;
 mod references;
 mod roster;
 mod routes;
-mod stored_topics;
-mod topics;
 mod usage;
 pub mod window;
 #[cfg(test)]
@@ -89,8 +86,6 @@ struct App {
     prepare_pause: Option<Arc<insights::PreparePause>>,
     /// Where answered history reads are recorded.
     usage: usage::Recorder,
-    /// The annotation service and the runs in progress.
-    annotations: annotations::Annotations,
     /// The model gateway: the service, its key and requests in flight.
     assistant: assistant::Gateway,
 }

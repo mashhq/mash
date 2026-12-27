@@ -62,13 +62,7 @@ pub(in crate::core) async fn status(
         }
         _ => (None, None),
     };
-    // Background annotation, from a service that answered, when it is on.
-    let background_annotation = match &configuration.shared {
-        Some(server) if history.is_some() => super::background::background(server).await,
-        _ => None,
-    };
     Ok(StatusResponse {
-        background_annotation,
         connectors,
         exporters,
         exporter_error,

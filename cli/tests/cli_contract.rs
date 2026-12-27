@@ -9,7 +9,6 @@ use mash_model::test_support;
 use support::*;
 
 mod analytics;
-mod annotations;
 mod chats;
 mod commands;
 mod configuration;

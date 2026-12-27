@@ -15,7 +15,9 @@ pub use meter::{Limit, Meter, Refusal, Ticket, Worst};
 /// Characters a token stands for in every estimate.
 pub const CHARACTERS_PER_TOKEN: u64 = 4;
 
-pub use crate::shared::server::configuration::DEFAULT_ESTIMATE_MARGIN_PERCENT as DEFAULT_MARGIN_PERCENT;
+/// The margin over a service's listed prices that an estimate carries
+/// until the service reports its charge, in percent.
+pub const DEFAULT_MARGIN_PERCENT: u32 = 20;
 
 /// A size as a count of tokens or characters.
 pub fn count(value: usize) -> u64 {

@@ -151,11 +151,6 @@ pub(super) async fn forget(
         .execute(&mut *connection)
         .await
         .map_err(database)?;
-    // After the chat's row: a keep of what is derived from the chat locks
-    // that row (`annotations::lock_chat`), so one that waited for this
-    // forget finds the chat gone, and none written before it survives.
-    super::chapter_names::forget_chapter_names(connection, identity, id).await?;
-    super::annotations::forget_annotations(connection, identity, id).await?;
     discard_attempts(connection, identity, id).await?;
     collect_attachments(connection, identity).await?;
     // A rename only this chat showed goes with it.

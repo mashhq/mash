@@ -4,14 +4,13 @@ use rmcp::schemars;
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
 use serde::Deserialize;
 
-mod annotate;
 mod graph;
 mod project_tools;
-mod stored_topics;
+mod analyze;
 
 #[cfg(test)]
 pub(super) fn validate_analysis_example(text: &str) -> Result<(), String> {
-    let input: stored_topics::Analyze =
+    let input: analyze::Analyze =
         serde_json::from_str(text).map_err(|error| error.to_string())?;
     if let Operation::HistoryEvidence(core::history_evidence::Request::Project(request)) =
         input.operation()
@@ -48,6 +47,11 @@ impl Mash {
     /// Direct tools for querying and analysing history.
     pub(super) fn analytics_tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
         Self::analytics_router() + Self::graph_router() + Self::project_router()
+    }
+
+    /// The tools that act on the person's behalf beyond records: projects.
+    pub(crate) fn acting_routers() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
+        Self::projects_router()
     }
 }
 
@@ -185,11 +189,11 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "For 'What have I been working on?' or a project timeline, use request.action=project_timeline with project and optional days (default 30). Returns dated chat spans, saved topic and outcome evidence when available, citations and coverage. For the stored dialogue topic hierarchy use request.action=stored_topics with an optional selection. It returns topic IDs, terms, member evidence and coverage without fitting a model. Explicit supplied categories remain named analyses. For a reflection use request.action=reflection with RFC3339 selection.start/end and time_zone to read facts and the saved writeup."
+        description = "For 'What have I been working on?' or a project timeline, use request.action=project_timeline with project and optional days (default 30). Returns dated chat spans, saved topic and outcome evidence when available, citations and coverage. Explicit supplied categories remain named analyses. For a reflection use request.action=reflection with RFC3339 selection.start/end and time_zone to read facts and the saved writeup."
     )]
     async fn analyze_history(
         &self,
-        Parameters(input): Parameters<stored_topics::Analyze>,
+        Parameters(input): Parameters<analyze::Analyze>,
     ) -> CallToolResult {
         self.execute(input.operation()).await
     }

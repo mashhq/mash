@@ -62,8 +62,6 @@ pub(super) fn input(data: &Dataset, options: &Options, work: &Work<'_>) -> Resul
                     &scope.projects,
                     &scope.exporters,
                     &scope.sources,
-                    &scope.topics,
-                    &scope.subjects,
                 ]
                 .into_iter()
                 .flatten()

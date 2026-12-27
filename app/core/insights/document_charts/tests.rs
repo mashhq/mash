@@ -108,12 +108,14 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
         )
         .await;
         task.abort();
-        assert_eq!(result.is_err(), changed, "{result:?}");
-        if !changed && map {
-            assert!(matches!(result, Ok(super::ResultSet::StoredTopics(_))));
+        // The chat map's stored-topics read is removed, so its sections
+        // refuse before any service call, changed or not.
+        assert_eq!(result.is_err(), changed || map, "{result:?}");
+        if map {
+            return;
         }
         let seen = seen.lock().unwrap();
-        let endpoint = if map { "/topics" } else { "/query" };
+        let endpoint = "/query";
         let (_, query) = seen
             .iter()
             .find(|(path, _)| path.ends_with(endpoint))

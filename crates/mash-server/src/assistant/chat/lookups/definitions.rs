@@ -118,32 +118,9 @@ pub(in crate::assistant) fn tools() -> Vec<Tool> {
     .collect()
 }
 
-/// The lookups over what Mash derived and stored: notes, time, coverage.
+/// The lookups over what Mash derived and stored: time, coverage.
 fn derived(day: &str) -> Vec<Tool> {
     vec![
-        tool(
-            "notes",
-            "Notes a model already wrote of the reader's chats, each citing a message: goals, outcomes, friction (where the work got stuck), the reader's choices (kind design, technology or process) and topics. Read these first for questions about habits, tendencies, where work got stuck or what the reader chose; they cover only annotated chats, and the answer says how many.",
-            &json!({
-                "kind": {"type": "string", "enum": ["goal", "outcome", "friction", "choice", "topic"]},
-                "choice_kind": {"type": "string", "enum": ["design", "technology", "process"], "description": "For choices, which kind."},
-                "about": {"type": "string", "description": "A few words a note must contain one of, separated by spaces."},
-                "from": {"type": "string", "description": format!("Only chats active from this day. {day}")},
-                "to": {"type": "string", "description": format!("Only chats active up to and including this day. {day}")}
-            }),
-            &["kind"],
-        ),
-        tool(
-            "chapter_notes",
-            "The notes of chats' chapters: a few summary sentences, friction and choices per chapter, in the order each chat went, each citing a message.",
-            &json!({
-                "about": {"type": "string", "description": "A few words a note must contain one of, separated by spaces."},
-                "chat_id": {"type": "string", "description": "Only this chat's chapters."},
-                "from": {"type": "string", "description": format!("Only chats active from this day. {day}")},
-                "to": {"type": "string", "description": format!("Only chats active up to and including this day. {day}")}
-            }),
-            &[],
-        ),
         tool(
             "time",
             "Measured time in a period: sessions and active minutes by agent, project or day, or the time tool calls ran by program (such as cargo or pytest). Numbers come from stored sessions and tool calls; time running a program stands in for time spent on what it does.",
@@ -156,7 +133,7 @@ fn derived(day: &str) -> Vec<Tool> {
         ),
         tool(
             "coverage",
-            "How many of a period's chats have notes (annotations, chapter notes and topics) and how many have none or old ones. Use it to say what notes leave out.",
+            "How many of a period's chats have each derived field (sessions, activity spans, programs and references) and how many have none or old ones. Use it to say what the derived fields leave out.",
             &json!({
                 "from": {"type": "string", "description": format!("The first day. {day}")},
                 "to": {"type": "string", "description": format!("The last day, included. {day}")}

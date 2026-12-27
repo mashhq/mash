@@ -117,8 +117,6 @@ pub enum Operation {
         chat_id: String,
         node: Option<String>,
     },
-    /// Annotation through the service: estimate, run, progress, a chat's.
-    Annotations(super::annotations::Request),
     /// The graph explorer's reads: a node's links, or nodes by label.
     Graph(super::graph::Request),
     HistoryEvidence(super::history_evidence::Request),
@@ -216,7 +214,6 @@ pub enum Response {
     Search(SearchResponse),
     View(ViewResponse),
     Chapters(crate::shared::protocol::chapters::ChatChapters),
-    Annotations(super::annotations::Response),
     Graph(super::graph::Response),
     HistoryEvidence(super::history_evidence::Response),
     Status(Box<StatusResponse>),

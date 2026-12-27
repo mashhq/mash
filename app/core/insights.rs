@@ -29,7 +29,6 @@ pub mod reports;
 mod runtime;
 #[cfg(test)]
 mod service_tests;
-pub mod stored_topics;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -173,9 +172,6 @@ async fn execute(
         Request::Analysis(query) => analysis::run(configuration, models, *query)
             .await
             .map(|result| Response::Analysis(Box::new(result))),
-        Request::StoredTopics(query) => stored_topics::run(configuration, *query)
-            .await
-            .map(|result| Response::StoredTopics(Box::new(result))),
         Request::Status => {
             let status = match revision(configuration, None).await {
                 Ok(_) => Status {
@@ -230,7 +226,6 @@ fn needs_capacity(request: &Request) -> bool {
     match request {
         Request::Query(query) => query.chart.is_some(),
         Request::BuilderQuery(query) => query.chart.is_some(),
-        Request::StoredTopics(_) => false,
         _ => true,
     }
 }

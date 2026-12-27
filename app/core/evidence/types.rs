@@ -2,50 +2,6 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "QuestionFacet")]
-pub enum Facet {
-    Goal,
-    Outcome,
-    Friction,
-    Choice,
-    Topic,
-}
-
-impl Facet {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Goal => "goal",
-            Self::Outcome => "outcome",
-            Self::Friction => "friction",
-            Self::Choice => "choice",
-            Self::Topic => "topic",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "QuestionNoteKind")]
-pub enum NoteKind {
-    Sentence,
-    Friction,
-    Choice,
-}
-
-impl NoteKind {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Sentence => "sentence",
-            Self::Friction => "friction",
-            Self::Choice => "choice",
-        }
-    }
-}
-
 /// A builder request in a small typed shape: catalogue measures or
 /// aggregates of a grain's fields, grouped and filtered by its fields.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]

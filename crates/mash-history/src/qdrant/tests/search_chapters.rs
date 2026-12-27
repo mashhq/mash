@@ -1,10 +1,8 @@
 //! A search hit carries its chapter only from chapters the service already
-//! holds for the chat as it is now, never by finding them, and names it with
-//! the title Mashy wrote when there is one.
-use super::chapters::{MINUTE, chapters, conversation, named, record};
+//! holds for the chat as it is now, never by finding them.
+use super::chapters::{MINUTE, chapters, conversation, record};
 use super::*;
 use crate::search_results::MatchChapter;
-use crate::shared::protocol::chapters::ChapterNames;
 
 /// The word-search hits for "zebrafish", by message ID, with their chapters.
 async fn found(fixture: &Fixture) -> Vec<(String, Option<MatchChapter>)> {
@@ -55,47 +53,18 @@ async fn qdrant_search_hits_carry_chapters_only_from_the_cache() {
     // Once the chat page has read them, each hit is placed by position.
     let read = chapters(&fixture.server, &fixture.identity, "paused").await;
     assert_eq!(read.chapters.len(), 2);
-    let place = |number: u64, title: Option<&str>| {
+    let place = |number: u64| {
         let chapter = &read.chapters[usize::try_from(number).unwrap() - 1];
         Some(MatchChapter {
             number,
             count: 2,
             message_id: chapter.message_id.clone(),
             started_at: chapter.started_at,
-            title: title.map(str::to_owned),
         })
     };
     assert_eq!(
         found(&fixture).await,
-        [
-            (ids[0].clone(), place(2, None)),
-            (ids[1].clone(), place(1, None)),
-        ]
-    );
-
-    // With the names Mashy wrote, each hit is named by its chapter's title.
-    fixture
-        .server
-        .keep_chapter_names(
-            &fixture.identity,
-            ChapterNames {
-                node_id: fixture.identity.node_id.clone(),
-                chat_id: "paused".into(),
-                summary: "Looked over the zebrafish, took a break and came back to finish.".into(),
-                chapters: vec![
-                    named(&read.chapters[0], "First look"),
-                    named(&read.chapters[1], "Second look"),
-                ],
-            },
-        )
-        .await
-        .unwrap();
-    assert_eq!(
-        found(&fixture).await,
-        [
-            (ids[0].clone(), place(2, Some("Second look"))),
-            (ids[1].clone(), place(1, Some("First look"))),
-        ]
+        [(ids[0].clone(), place(2)), (ids[1].clone(), place(1)),]
     );
 
     // The chat grows: the held chapters describe an earlier revision, so the
@@ -111,8 +80,8 @@ async fn qdrant_search_hits_carry_chapters_only_from_the_cache() {
     assert_eq!(found(&fixture).await, missed);
     chapters(&fixture.server, &fixture.identity, "paused").await;
     let placed = found(&fixture).await;
-    assert_eq!(placed[1], (ids[1].clone(), place(1, Some("First look"))));
+    assert_eq!(placed[1], (ids[1].clone(), place(1)));
     let second = placed[0].1.as_ref().unwrap();
-    assert_eq!((second.number, second.title.as_deref()), (2, None));
+    assert_eq!(second.number, 2);
     fixture.cleanup().await;
 }

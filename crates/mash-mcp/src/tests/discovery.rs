@@ -111,7 +111,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .get("anyOf")
         .and_then(serde_json::Value::as_array)
         .unwrap();
-    assert_eq!(alternatives.len(), 3);
+    assert_eq!(alternatives.len(), 2);
     let analysis_schema = serde_json::to_string(&analysis.input_schema).unwrap();
     for field in [
         "request",
@@ -122,7 +122,6 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         "exclude_subagents",
         "timeline",
         "min_share",
-        "stored_topics",
         "project_timeline",
     ] {
         assert!(analysis_schema.contains(&format!("\"{field}\"")));
@@ -141,7 +140,6 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         names,
         [
             "analyze_history",
-            "annotate",
             "ask_mashy",
             "compare_periods",
             "decision_follow_through",

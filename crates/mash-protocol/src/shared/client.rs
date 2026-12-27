@@ -5,7 +5,6 @@ use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
-pub mod annotations;
 pub mod archive;
 pub mod assistant;
 mod body;
@@ -353,29 +352,6 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                 return Err(crate::records::conflict(
                     "the records this move selects changed since its preview; preview it again",
                 ));
-            }
-            // An annotation run starts only against its estimate, and a
-            // correction only against the notes the page read; either
-            // refused stays refused until they are read again.
-            if status == reqwest::StatusCode::CONFLICT
-                && matches!(endpoint, Endpoint::AnnotationStart)
-            {
-                return Err(AppError::conflict(
-                    "Another run is annotating this group's chats, or the selection changed since its estimate. Estimate again before starting.",
-                ));
-            }
-            if matches!(endpoint, Endpoint::AnnotationCorrect)
-                && matches!(status.as_u16(), 400 | 409)
-            {
-                return Err(if status == reqwest::StatusCode::CONFLICT {
-                    AppError::conflict(
-                        "The notes changed since this page read them; nothing was changed. Read them again.",
-                    )
-                } else {
-                    AppError::usage(
-                        "That correction does not apply to the notes as they stand; nothing was changed.",
-                    )
-                });
             }
             let message = match status.as_u16() {
                 409 if search => "Mash service changed while searching; retry the search",

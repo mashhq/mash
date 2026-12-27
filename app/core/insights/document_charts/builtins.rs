@@ -1,5 +1,5 @@
 //! Built-in report charts use the same prepared scope and revision gate as saved charts.
-use super::{Plan, Query, Scalar, documents, stored_topics};
+use super::{Plan, Query, Scalar, documents};
 use crate::AppError;
 
 pub(super) fn hour(
@@ -39,10 +39,9 @@ pub(super) fn plan(
             limits: super::super::Limits::default(),
             chart: None,
         })),
-        documents::ReportSectionKind::ChatMap => Ok(Plan::StoredTopics(stored_topics::Query {
-            nodes,
-            selection: definition.scope.query_scope(&prepared.period)?,
-        })),
+        documents::ReportSectionKind::ChatMap => Err(AppError::usage(
+            "The chat map read the stored topic hierarchy, which has been removed.",
+        )),
         _ => Err(AppError::usage("This report section is not a chart.")),
     }
 }
@@ -122,13 +121,9 @@ mod tests {
             Scalar::Text(prepared.period.time_zone.clone())
         );
         assert!(activity.sql.contains("m.origin = 'person'"));
-        let Plan::StoredTopics(map) =
-            plan(&prepared, documents::ReportSectionKind::ChatMap).unwrap()
-        else {
-            panic!("expected chat map");
-        };
-        assert_eq!(map.nodes, scope.nodes);
-        assert_eq!(map.selection, scope.query_scope(&prepared.period).unwrap());
+        // The chat map read the stored topic hierarchy, which is removed:
+        // the section now refuses rather than planning a read.
+        assert!(plan(&prepared, documents::ReportSectionKind::ChatMap).is_err());
         assert!(plan(&prepared, documents::ReportSectionKind::Summary).is_err());
     }
 }

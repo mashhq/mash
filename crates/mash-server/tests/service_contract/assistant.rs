@@ -251,9 +251,6 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
         reasoning_effort: Some(ReasoningEffort::High),
         max_reasoning_tokens: None,
         enabled: true,
-        annotate: false,
-        annotation_reasoning_effort: None,
-        background: None,
         tool_sets: mash_model::assistant_tools::ToolSets::new(),
     };
     let tools = [Tool {

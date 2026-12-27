@@ -259,26 +259,21 @@ fn qdrant_and_postgresql_get_what_their_containers_get() {
     assert_eq!(native, &compose | &native_only);
 }
 
-fn annotating() -> NodeAssistant {
+fn assisting() -> NodeAssistant {
     let assistant: crate::config::Assistant = toml::from_str(
-        "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n",
+        "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\n",
     )
     .unwrap();
     NodeAssistant::from_assistant(assistant)
 }
 
 #[test]
-fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
+fn a_node_names_its_own_assistant_for_the_service() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
-    let annotating = annotating();
-    let written = server_config(&layout, SETTINGS, &Search::Words, Some(&annotating)).unwrap();
+    let assisting = assisting();
+    let written = server_config(&layout, SETTINGS, &Search::Words, Some(&assisting)).unwrap();
     let parsed: crate::shared::server::configuration::Configuration =
         toml::from_str(&written).unwrap();
-    let annotation = parsed.annotation.unwrap();
-    assert_eq!(annotation.base_url, "https://openrouter.ai/api/v1");
-    assert_eq!(annotation.token_env, "MASH_ASSISTANT_KEY");
-    assert_eq!(annotation.model, "example/model");
-    assert!(annotation.group(GROUP).is_some());
     // Its model requests go through the service's gateway with the same key.
     let gateway = parsed.assistant.unwrap();
     assert_eq!(gateway.base_url, "https://openrouter.ai/api/v1");
@@ -288,43 +283,43 @@ fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
         Some(crate::config::ReasoningEffort::Low)
     );
     assert!(gateway.group(GROUP).is_some());
-    // Without an assistant the service annotates nothing and has no gateway.
+    // Without an assistant the service has no gateway.
     let plain: crate::shared::server::configuration::Configuration =
         toml::from_str(&server_config(&layout, SETTINGS, &Search::Words, None).unwrap()).unwrap();
-    assert!(plain.annotation.is_none() && plain.assistant.is_none());
+    assert!(plain.assistant.is_none());
 }
 
 #[test]
-fn the_server_annotates_alike_in_containers_and_natively() {
+fn the_server_uses_the_assistant_alike_in_containers_and_natively() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
-    let annotating = annotating();
-    let native: toml::Table = server_config(&layout, SETTINGS, &Search::Words, Some(&annotating))
+    let assisting = assisting();
+    let native: toml::Table = server_config(&layout, SETTINGS, &Search::Words, Some(&assisting))
         .unwrap()
         .parse()
         .unwrap();
     let (compose, settings) =
-        super::super::super::annotation::compose_files(SERVER_TOML, Some(&annotating)).unwrap();
+        super::super::super::assistant::compose_files(SERVER_TOML, Some(&assisting)).unwrap();
     let compose: toml::Table = compose.parse().unwrap();
     // The same table, but for the variable the key is read from: the
     // container is given it under its own name.
-    for table in ["annotation", "assistant"] {
+    for table in ["assistant"] {
         let mut expected = native[table].clone();
-        expected["token_env"] = toml::Value::String("MASH_ANNOTATION_KEY".into());
+        expected["token_env"] = toml::Value::String("MASH_ASSISTANT_KEY".into());
         assert_eq!(compose[table], expected, "{table}");
     }
     let checked: crate::shared::server::configuration::Configuration =
         toml::from_str(&toml::to_string(&compose).unwrap()).unwrap();
-    assert!(checked.annotation.unwrap().group(GROUP).is_some());
+    assert!(checked.assistant.unwrap().group(GROUP).is_some());
     // The variable it names is one the server's container is given, and the
     // settings name the file's revision, which changes with it.
-    assert!(environment("mash").contains_key("MASH_ANNOTATION_KEY"));
+    assert!(environment("mash").contains_key("MASH_ASSISTANT_KEY"));
     let (plain, plain_settings) =
-        super::super::super::annotation::compose_files(SERVER_TOML, None).unwrap();
+        super::super::super::assistant::compose_files(SERVER_TOML, None).unwrap();
     assert_eq!(plain, SERVER_TOML);
     assert_ne!(settings.lines().next(), plain_settings.lines().next());
     assert!(plain_settings.starts_with("MASH_SERVER_REVISION="));
     // A service without containers keeps its owner only while the file it
-    // wrote annotates as the node asks.
+    // wrote uses the assistant the node asks for.
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("server.toml");
     std::fs::write(
@@ -332,30 +327,30 @@ fn the_server_annotates_alike_in_containers_and_natively() {
         server_config(&layout, SETTINGS, &Search::Words, None).unwrap(),
     )
     .unwrap();
-    assert!(super::super::super::annotation::kept(&path, None));
-    assert!(!super::super::super::annotation::kept(
+    assert!(super::super::super::assistant::kept(&path, None));
+    assert!(!super::super::super::assistant::kept(
         &path,
-        Some(&annotating)
+        Some(&assisting)
     ));
     std::fs::write(
         &path,
-        server_config(&layout, SETTINGS, &Search::Words, Some(&annotating)).unwrap(),
+        server_config(&layout, SETTINGS, &Search::Words, Some(&assisting)).unwrap(),
     )
     .unwrap();
-    assert!(super::super::super::annotation::kept(
+    assert!(super::super::super::assistant::kept(
         &path,
-        Some(&annotating)
+        Some(&assisting)
     ));
-    assert!(!super::super::super::annotation::kept(&path, None));
-    // Turning annotation off, or choosing another model, changes the file
-    // the owner was started with, so it is started again.
-    let mut unannotated = annotating.assistant.clone();
-    unannotated.annotate = false;
-    let mut other = annotating.assistant.clone();
+    assert!(!super::super::super::assistant::kept(&path, None));
+    // Choosing another model, or another variable for the key, changes the
+    // file the owner was started with, so it is started again.
+    let mut other_variable = assisting.assistant.clone();
+    other_variable.token_env = "MASH_OTHER_KEY".into();
+    let mut other = assisting.assistant.clone();
     other.model = "example/other".into();
-    for changed in [unannotated, other] {
+    for changed in [other_variable, other] {
         let changed = NodeAssistant::from_assistant(changed);
-        assert!(!super::super::super::annotation::kept(
+        assert!(!super::super::super::assistant::kept(
             &path,
             Some(&changed)
         ));

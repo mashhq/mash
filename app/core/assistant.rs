@@ -65,9 +65,6 @@ fn offered(
         // The service's gateway sets the reasoning it is configured with.
         max_reasoning_tokens: None,
         enabled: status.enabled && node.is_none_or(|node| node.enabled),
-        annotate: false,
-        annotation_reasoning_effort: None,
-        background: None,
         tool_sets: mash_model::assistant_tools::ToolSets::new(),
     })
 }
@@ -108,7 +105,7 @@ mod tests {
         assert_eq!(assistant.model, "fixture/chat");
         assert_eq!(assistant.reflection_model(), "fixture/writer");
         assert_eq!(assistant.reflection_max_tokens(), 30_000);
-        assert!(assistant.enabled && !assistant.annotate);
+        assert!(assistant.enabled);
         assistant.validate().unwrap();
         // The node's own switch still turns it off here, and a service that
         // makes no requests for this group offers none.

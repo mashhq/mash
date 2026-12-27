@@ -74,8 +74,6 @@ pub(in crate::insights::reflection) fn matches(
                 || scope.agents.is_some()
                 || scope.exporters.is_some()
                 || scope.sources.is_some()
-                || scope.topics.is_some()
-                || scope.subjects.is_some()
         }) {
             return Err(invalid());
         }
@@ -101,14 +99,6 @@ pub(in crate::insights::reflection) fn matches(
         (
             &actual.sources,
             scope.and_then(|scope| scope.sources.as_ref()),
-        ),
-        (
-            &actual.topics,
-            scope.and_then(|scope| scope.topics.as_ref()),
-        ),
-        (
-            &actual.subjects,
-            scope.and_then(|scope| scope.subjects.as_ref()),
         ),
     ] {
         if canonical(actual.as_ref(), work)? != canonical(expected, work)? {
@@ -183,8 +173,6 @@ pub(super) fn retained(value: &Input, work: &Work<'_>) -> Result<usize> {
             &scope.agents,
             &scope.exporters,
             &scope.sources,
-            &scope.topics,
-            &scope.subjects,
         ]
         .into_iter()
         .flatten()

@@ -75,19 +75,6 @@ pub async fn query(
     .await
 }
 
-/// A bounded read of selected stored topics; never starts model work.
-pub async fn stored_topics(
-    config: &SharedConfig,
-    input: &crate::insights::stored_topics::Query,
-) -> Result<crate::insights::stored_topics::Result, AppError> {
-    receive(
-        request(config, reqwest::Method::POST, Endpoint::StoredTopics)?.json(input),
-        16 * 1024 * 1024,
-        &DATASETS,
-    )
-    .await
-}
-
 /// What a client is told when its Mash server has no Mash Insights runtime
 /// to pass the request to, or that runtime does not answer.
 const UPGRADE_INSIGHTS: &str = "This server could not run Insights. Upgrade the Mash server to a version with built-in Insights.";

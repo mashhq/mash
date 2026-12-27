@@ -98,7 +98,7 @@ pub(super) async fn start(
     } = prepare(host, version, Some(Runtime::Native)).await?;
     let ports = children::ports(&settings)?;
     // An owner from this release with these ports and all its programs, and
-    // the annotation the node now asks for, is left running; any other is
+    // the assistant the node now asks for, is left running; any other is
     // stopped first, and a new one started in its place, which also tries
     // again a program the old one gave up on.
     // An upgrade of the history database a stopped start left unfinished
@@ -106,7 +106,7 @@ pub(super) async fn start(
     let current = !upgrade::pending(&layout)
         && launch::running(&layout)
         && State::read(&layout).is_some_and(|state| state.reusable(version, ports))
-        && super::annotation::kept(&layout.server_config(), (host.annotation)().as_ref());
+        && super::assistant::kept(&layout.server_config(), (host.assistant)().as_ref());
     if !current {
         launch::stop(host, &layout).await?;
     }

@@ -12,8 +12,6 @@ pub(super) fn definition(value: &Definition, work: &Work<'_>) -> Result<usize> {
         &scope.projects,
         &scope.exporters,
         &scope.sources,
-        &scope.topics,
-        &scope.subjects,
     ]
     .into_iter()
     .flatten()

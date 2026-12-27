@@ -7,15 +7,10 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::path::Path;
 
-mod annotation;
 mod assistant;
 mod diagnostics;
 mod insights;
 mod usage;
-pub use annotation::{
-    Annotation, DEFAULT_EFFORT, DEFAULT_ESTIMATE_MARGIN_PERCENT, DEFAULT_REASONING_HEADROOM,
-    GroupAnnotation,
-};
 pub use assistant::{Assistant, GroupAssistant};
 pub use diagnostics::Diagnostics;
 pub use usage::Usage;
@@ -126,9 +121,6 @@ pub struct Configuration {
     pub usage: Usage,
     #[serde(default)]
     pub diagnostics: Diagnostics,
-    /// The model service chats are annotated with, for the groups that opted in.
-    #[serde(default)]
-    pub annotation: Option<Annotation>,
     /// The model service the gateway sends the dashboard's requests to.
     #[serde(default)]
     pub assistant: Option<Assistant>,
@@ -269,9 +261,6 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.insights_reports_dir()?;
     config.usage.validate()?;
     config.diagnostics.validate()?;
-    if let Some(annotation) = &config.annotation {
-        annotation.validate()?;
-    }
     if let Some(assistant) = &config.assistant {
         assistant.validate()?;
     }

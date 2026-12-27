@@ -2,18 +2,10 @@
 //! over the analytical views, run through the service's validated SQL path
 //! with its restricted login, within the question's scope. Words become
 //! bound `LIKE` patterns; lookup arguments never become SQL text.
-use super::context::Context as Run;
-use super::statements;
-use super::types::{Facet, NoteKind};
 use super::types::{Figure, Item};
-use crate::AppError;
-use crate::analytics::{ChatRef, FieldCoverage, Limits, Query, QueryScope, ResultSet, Scalar};
+use crate::analytics::{FieldCoverage, Limits, Query, QueryScope, ResultSet, Scalar};
 use std::collections::BTreeMap;
 
-/// Rows of text one lookup returns.
-pub(crate) const MAX_ROWS: u32 = 200;
-/// Topics one lookup counts.
-const MAX_TOPICS: u32 = 40;
 /// How long one lookup may take, in milliseconds.
 const TIMEOUT_MS: u32 = 30_000;
 
@@ -25,136 +17,6 @@ pub struct Found {
     pub truncated: bool,
     pub coverage: Vec<FieldCoverage>,
     pub revision: Option<String>,
-}
-
-pub(crate) async fn facts(
-    run: &mut Run<'_>,
-    facet: Facet,
-    value: Option<&str>,
-    words: &[String],
-    chats: Option<Vec<ChatRef>>,
-) -> Result<Found, AppError> {
-    let (sql, parameters) = statements::facts(facet, value, words);
-    let scope = run.narrowed(chats);
-    let result = run.query(sql, parameters, Some(scope), MAX_ROWS).await?;
-    let mut found = found(&result);
-    for row in &result.rows {
-        let field = |name: &str| text(&result, row, name);
-        let subject = field("subject");
-        let statement = field("statement").unwrap_or_default();
-        let item = run.item(Item {
-            kind: field("facet").unwrap_or_default(),
-            value: field("value"),
-            text: subject.map_or(statement.clone(), |subject| {
-                format!("{subject}: {statement}")
-            }),
-            quote: field("quote"),
-            source_id: field("source_id").unwrap_or_default(),
-            node: field("node"),
-            chat_id: field("chat_id"),
-            message_id: field("message_id"),
-            at: field("written_at"),
-            state: field("state"),
-            ..blank()
-        });
-        found.items.push(item);
-    }
-    Ok(found)
-}
-
-pub(crate) async fn notes(
-    run: &mut Run<'_>,
-    note: Option<NoteKind>,
-    words: &[String],
-    chats: Option<Vec<ChatRef>>,
-) -> Result<Found, AppError> {
-    let (sql, parameters) = statements::notes(note, words);
-    let scope = run.narrowed(chats);
-    let result = run.query(sql, parameters, Some(scope), MAX_ROWS).await?;
-    let mut found = found(&result);
-    for row in &result.rows {
-        let field = |name: &str| text(&result, row, name);
-        let statement = field("statement").unwrap_or_default();
-        let item = run.item(Item {
-            kind: field("kind").unwrap_or_default(),
-            value: field("value"),
-            text: field("subject").map_or(statement.clone(), |s| format!("{s}: {statement}")),
-            quote: field("quote"),
-            source_id: field("source_id").unwrap_or_default(),
-            node: field("node"),
-            chat_id: field("chat_id"),
-            message_id: field("message_id"),
-            at: field("written_at"),
-            ..blank()
-        });
-        found.items.push(item);
-    }
-    Ok(found)
-}
-
-pub(crate) async fn summaries(
-    run: &mut Run<'_>,
-    words: &[String],
-    chats: Option<Vec<ChatRef>>,
-) -> Result<Found, AppError> {
-    let (sql, parameters) = statements::summaries(words);
-    let scope = run.narrowed(chats);
-    let result = run.query(sql, parameters, Some(scope), MAX_ROWS).await?;
-    let mut found = found(&result);
-    for row in &result.rows {
-        let field = |name: &str| text(&result, row, name);
-        let item = run.item(Item {
-            kind: "summary".into(),
-            text: field("statement").unwrap_or_default(),
-            source_id: field("source_id").unwrap_or_default(),
-            node: field("node"),
-            chat_id: field("chat_id"),
-            at: field("written_at"),
-            ..blank()
-        });
-        found.items.push(item);
-    }
-    Ok(found)
-}
-
-/// The topics of the history's topic hierarchy the words match and how
-/// many chats each covers; and the topic phrases of their chats, each
-/// citing its message, with the topic counted.
-pub(crate) async fn topics(run: &mut Run<'_>, words: &[String]) -> Result<Found, AppError> {
-    let ((counts, parameters), (rows, _)) = statements::topics(words);
-    let scope = run.scope.clone();
-    let counted = run
-        .query(counts, parameters.clone(), Some(scope.clone()), MAX_TOPICS)
-        .await?;
-    let mut found = found(&counted);
-    for row in &counted.rows {
-        let (Some(topic), Some(chats)) =
-            (text(&counted, row, "topic"), number(&counted, row, "chats"))
-        else {
-            continue;
-        };
-        let figure = run.figure(&format!("chats about {topic}"), chats, "chats");
-        found.figures.push(figure);
-    }
-    let listed = run.query(rows, parameters, Some(scope), MAX_ROWS).await?;
-    found.truncated |= listed.truncated;
-    for row in &listed.rows {
-        let field = |name: &str| text(&listed, row, name);
-        let item = run.item(Item {
-            kind: "topic".into(),
-            value: field("topic"),
-            text: field("subject").unwrap_or_default(),
-            quote: field("quote"),
-            source_id: field("source_id").unwrap_or_default(),
-            node: field("node"),
-            chat_id: field("chat_id"),
-            message_id: field("message_id"),
-            at: field("written_at"),
-            ..blank()
-        });
-        found.items.push(item);
-    }
-    Ok(found)
 }
 
 pub(crate) fn query_of(

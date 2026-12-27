@@ -129,7 +129,6 @@ async fn serve(
         #[cfg(test)]
         prepare_pause: None,
         usage,
-        annotations: crate::annotations::Annotations::configured(config.annotation.clone()),
         assistant: crate::assistant::Gateway::configured(config.assistant.clone()),
     };
     // The first status says the server runs; a file that does not apply
@@ -140,9 +139,6 @@ async fn serve(
         tracing::warn!(message = %error.error.message, "could not apply the added-machines file");
     }
     let watch = roster::spawn_watch(app.clone(), live);
-    // Background annotation, for the groups whose configuration opted in.
-    let background = crate::annotations::background::spawn(app.clone());
-    let topic_maintenance = crate::topics::maintenance::spawn(app.clone());
     let stopping = app.store.clone();
     let embedding_cache = app.store.embedding_cache();
     let served = axum::serve(listener, router(app)).with_graceful_shutdown(async move {
@@ -158,10 +154,6 @@ async fn serve(
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
     watch.abort();
-    topic_maintenance.abort();
-    if let Some(background) = background {
-        background.abort();
-    }
     served
 }
 

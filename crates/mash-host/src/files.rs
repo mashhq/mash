@@ -186,7 +186,7 @@ pub(super) async fn prepare(
 ) -> Result<Prepared, AppError> {
     let directory = host.directory.clone();
     let first_port = host.first_port;
-    let annotating = host.annotation;
+    let assisting = host.assistant;
     crate::blocking(move || {
         #[cfg(windows)]
         let _lock = lock_settings(&directory)?;
@@ -220,13 +220,13 @@ pub(super) async fn prepare(
                 format_args!("MASH_MODELS_DIR={}\n", models.display()),
             );
         }
-        // The server in containers uses the node's assistant when it has one
-        // and annotates when the node opted in; its configuration and
-        // settings say so, and change when that does.
-        let (server, annotation) =
-            super::annotation::compose_files(SERVER_TOML, annotating().as_ref())?;
+        // The server in containers uses the node's assistant when it has
+        // one; its configuration and settings say so, and change when that
+        // does.
+        let (server, assistant_settings) =
+            super::assistant::compose_files(SERVER_TOML, assisting().as_ref())?;
         if !native {
-            settings.push_str(&annotation);
+            settings.push_str(&assistant_settings);
         }
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);

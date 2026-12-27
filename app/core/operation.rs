@@ -27,7 +27,6 @@ impl Operation {
             Self::LiveSearch { .. } => "live_search",
             Self::View { .. } | Self::ChatMessages { .. } | Self::ChatContext { .. } => "view",
             Self::Chapters { .. } => "chapters",
-            Self::Annotations(_) => "annotations",
             Self::Graph(_) => "graph",
             Self::HistoryEvidence(_) => "history_evidence",
             Self::Status { .. } | Self::Installation { .. } => "status",
@@ -67,7 +66,6 @@ impl Operation {
             Self::Analytics(super::insights::Request::Document(request)) => request.writes(),
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
-            Self::Annotations(request) => request.writes(),
             Self::Analytics(
                 super::insights::Request::ReflectionSave(_)
                 | super::insights::Request::DocumentSection(_),

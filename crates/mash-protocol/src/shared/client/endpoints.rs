@@ -24,16 +24,6 @@ pub enum Endpoint {
     Catalog,
     ChatPage,
     Chapters,
-    AnnotationEstimate,
-    AnnotationStart,
-    AnnotationStatus,
-    AnnotationCancel,
-    AnnotationChat,
-    AnnotationCorrect,
-    AnnotationBackground,
-    AnnotationBackgroundEstimate,
-    AnnotationBackgroundChange,
-    Topics,
     GraphNeighbourhood,
     GraphFind,
     Assistant,
@@ -51,7 +41,6 @@ pub enum Endpoint {
     AnalyticsSchema,
     AnalyticsQuery,
     AnalyticsInterpret,
-    StoredTopics,
     AnalyticsRuntime,
     AnalyticsBuilderCatalog,
     AnalyticsBuilderInspect,
@@ -116,16 +105,6 @@ impl Endpoint {
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::Chapters => "chapters",
-            Self::AnnotationEstimate => "annotations/estimate",
-            Self::AnnotationStart => "annotations/runs",
-            Self::AnnotationStatus => "annotations/runs/status",
-            Self::AnnotationCancel => "annotations/runs/cancel",
-            Self::AnnotationChat => "annotations/chat",
-            Self::AnnotationCorrect => "annotations/correct",
-            Self::AnnotationBackground => "annotations/background",
-            Self::AnnotationBackgroundEstimate => "annotations/background/estimate",
-            Self::AnnotationBackgroundChange => "annotations/background/change",
-            Self::Topics => "topics",
             Self::GraphNeighbourhood => "graph/neighbourhood",
             Self::GraphFind => "graph/find",
             Self::Assistant => "assistant",
@@ -143,7 +122,6 @@ impl Endpoint {
             Self::AnalyticsSchema => "analytics/schema",
             Self::AnalyticsQuery => "analytics/query",
             Self::AnalyticsInterpret => "analytics/interpret",
-            Self::StoredTopics => "analytics/topics",
             Self::AnalyticsRuntime => "analytics/runtime",
             Self::AnalyticsBuilderCatalog => "analytics/builder/catalog",
             Self::AnalyticsBuilderInspect => "analytics/builder/inspect",
@@ -191,13 +169,6 @@ impl Endpoint {
         } else if matches!(self, Self::AnalyticsInterpret) {
             // The canonical selection and final revision fence surround one model call.
             Duration::from_secs(150)
-        } else if matches!(
-            self,
-            Self::AnnotationEstimate | Self::AnnotationStart | Self::AnnotationBackgroundEstimate
-        ) {
-            // A selection's chats are listed and its model service's prices
-            // read before the answer.
-            Duration::from_secs(60)
         } else if matches!(self, Self::AnalyticsRuntime | Self::ReportWriting) {
             // The longest analysis the runtime accepts, and room to answer.
             Duration::from_secs(185)
@@ -216,14 +187,6 @@ impl Endpoint {
                 | Self::Coverage
                 | Self::RecordMutate
                 | Self::RecordReview
-                | Self::AnnotationStatus
-                | Self::AnnotationCancel
-                | Self::AnnotationChat
-                | Self::AnnotationCorrect
-                | Self::AnnotationBackground
-                | Self::AnnotationBackgroundChange
-                | Self::Topics
-                | Self::StoredTopics
                 | Self::GraphNeighbourhood
                 | Self::GraphFind
                 | Self::RecordExtract

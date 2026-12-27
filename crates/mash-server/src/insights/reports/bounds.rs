@@ -133,8 +133,6 @@ fn scope_heap(value: &QueryScope, count: &mut Count<'_, '_>) -> Result<()> {
         &value.projects,
         &value.exporters,
         &value.sources,
-        &value.topics,
-        &value.subjects,
     ] {
         count.list(values.as_ref())?;
     }
@@ -165,8 +163,6 @@ fn options_heap(value: &analysis::Options, count: &mut Count<'_, '_>) -> Result<
         &scope.projects,
         &scope.exporters,
         &scope.sources,
-        &scope.topics,
-        &scope.subjects,
     ] {
         count.list(values.as_ref())?;
     }

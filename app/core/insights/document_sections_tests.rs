@@ -12,9 +12,7 @@ type Seen = Arc<Mutex<Vec<(String, Value)>>>;
 
 #[test]
 fn all_history_questions_remove_only_dates_and_leave_report_scope_bounded() {
-    let mut page = prepared();
-    page.report.definition.scope.topics = Some(vec!["a".repeat(16)]);
-    page.report.definition.scope.subjects = Some(vec!["b".repeat(16)]);
+    let page = prepared();
     let scope = &page.report.definition.scope;
     let bounded = scope.query_scope(&page.period).unwrap();
     let all = scope

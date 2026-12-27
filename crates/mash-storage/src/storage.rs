@@ -54,9 +54,6 @@ impl SearchHit {
     /// Masks credentials in what the hit says about its chat.
     pub fn redact_facts(&mut self, policy: crate::redaction::Policy) {
         self.metadata.redact(policy);
-        if let Some(chapter) = &mut self.chapter {
-            chapter.redact(policy);
-        }
     }
 }
 

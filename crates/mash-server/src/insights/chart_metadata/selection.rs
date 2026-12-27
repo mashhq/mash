@@ -38,8 +38,6 @@ pub(in crate::insights) struct Scope {
     sources: Option<Vec<String>>,
     #[serde(default)]
     exclude_subagents: bool,
-    topics: Option<Vec<String>>,
-    subjects: Option<Vec<String>>,
 }
 
 impl Scope {
@@ -69,8 +67,6 @@ pub(super) struct AnalysisScope {
     sources: Option<Vec<String>>,
     #[serde(default)]
     exclude_subagents: bool,
-    topics: Option<Vec<String>>,
-    subjects: Option<Vec<String>>,
 }
 
 impl AnalysisScope {

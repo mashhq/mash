@@ -11,16 +11,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 mod analytics;
-mod annotations;
-pub use annotations::{
-    Found as FoundChat, Keep as KeepAnnotation, KeepNote, PreparedChapter, check_chain, check_note,
-    check_summary, current as current_notes, summary_text,
-};
 mod archive;
 mod assistant_search;
 pub use assistant_search::{AssistantSearch, AssistantSearchOptions};
 mod catalog;
-mod chapter_names;
 mod chapters;
 mod coverage;
 mod fingerprints;
@@ -32,7 +26,6 @@ mod records;
 mod replay;
 mod retire;
 mod search;
-mod topics;
 pub use catalog::without_subagents;
 pub use retire::Retired;
 #[cfg(any(test, feature = "test-support"))]

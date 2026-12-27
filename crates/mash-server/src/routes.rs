@@ -92,8 +92,6 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/chat", post(chat_page))
         // What is read beside a chat: its chapters and its typed references.
         .merge(super::chapters::routes().merge(super::references::routes()))
-        .merge(super::annotations::routes())
-        .merge(super::topics::routes())
         .merge(super::graph::routes())
         // The model gateway: what it offers this machine's group, and the
         // model service's listing and completions, sent on with its key.
@@ -134,7 +132,6 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
                 operation.input::<Json<mash_protocol::insights::interpret::Request>>()
             }),
         )
-        .api_route("/v1/analytics/topics", post(super::stored_topics::read))
         .api_route("/v1/analytics/runtime", post(super::insights::run))
         .api_route(
             "/v1/analytics/builder/catalog",

@@ -6,8 +6,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
 /// Where a match sits among its chat's chapters: the places the chat moved
-/// on. A chapter has no name unless a model wrote one when the person pressed
-/// Summarize; otherwise it is known by its position and start.
+/// on, known by position and start.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct MatchChapter {
     /// Its position among the chat's chapters, counting from 1.
@@ -19,17 +18,4 @@ pub struct MatchChapter {
     /// When its first message was written, in milliseconds since the epoch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_at: Option<i64>,
-    /// The short name a model wrote for it when the person pressed
-    /// Summarize, kept while the chapter has the same boundaries.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-}
-
-impl MatchChapter {
-    /// Masks credentials in its title.
-    pub fn redact(&mut self, policy: crate::redaction::Policy) {
-        if let Some(title) = &mut self.title {
-            *title = policy.text(title);
-        }
-    }
 }

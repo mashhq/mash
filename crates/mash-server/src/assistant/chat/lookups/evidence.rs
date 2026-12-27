@@ -1,35 +1,16 @@
-//! Notes and measures use the existing scoped analytical reader.
-use super::{Context, MAX_RESULT, Reader, clip, line, parse, read_error};
+//! Measures use the existing scoped analytical reader.
+use super::{Context, Reader, line, parse, read_error};
 use axum::{
     Json,
     extract::{Extension, State},
 };
 use mash_model::redaction::Policy;
 use mash_protocol::analytics::{
-    ChatRef, Limits, Query, QueryScope, ResultSet, Scalar,
+    Limits, Query, QueryScope, ResultSet, Scalar,
     builder::{self, Dimension, Grain},
     evidence,
 };
 use std::{collections::BTreeMap, fmt::Write as _};
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Note {
-    kind: Facet,
-    choice_kind: Option<Choice>,
-    about: Option<String>,
-    from: Option<String>,
-    to: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Chapter {
-    about: Option<String>,
-    chat_id: Option<String>,
-    from: Option<String>,
-    to: Option<String>,
-}
 
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,46 +25,6 @@ struct Time {
 struct Coverage {
     from: Option<String>,
     to: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Facet {
-    Goal,
-    Outcome,
-    Friction,
-    Choice,
-    Topic,
-}
-
-impl Facet {
-    const fn name(&self) -> &'static str {
-        match self {
-            Self::Goal => "goal",
-            Self::Outcome => "outcome",
-            Self::Friction => "friction",
-            Self::Choice => "choice",
-            Self::Topic => "topic",
-        }
-    }
-}
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum Choice {
-    Design,
-    Technology,
-    Process,
-}
-
-impl Choice {
-    const fn name(&self) -> &'static str {
-        match self {
-            Self::Design => "design",
-            Self::Technology => "technology",
-            Self::Process => "process",
-        }
-    }
 }
 
 #[derive(Clone, Copy, serde::Deserialize)]
@@ -102,41 +43,6 @@ pub(super) async fn run(
     arguments: &str,
 ) -> Result<String, String> {
     match name {
-        "notes" => {
-            let input: Note = parse(arguments)?;
-            let scope = scope(reader, input.from.as_deref(), input.to.as_deref())?;
-            let value = match input.kind {
-                Facet::Choice => input.choice_kind.as_ref().map(Choice::name),
-                _ => None,
-            };
-            notes(
-                context,
-                reader,
-                scope,
-                evidence::facts(input.kind.name(), value, &words(input.about.as_deref())),
-            )
-            .await
-        }
-        "chapter_notes" => {
-            let input: Chapter = parse(arguments)?;
-            let mut scope = scope(reader, input.from.as_deref(), input.to.as_deref())?;
-            if let Some(chat) = super::given(input.chat_id) {
-                let source = source_of(context).await?.ok_or_else(|| {
-                    "This machine's chats are not in the history database.".to_owned()
-                })?;
-                scope.chats = Some(vec![ChatRef {
-                    source_id: source,
-                    chat_id: chat,
-                }]);
-            }
-            notes(
-                context,
-                reader,
-                scope,
-                evidence::notes(None, &words(input.about.as_deref())),
-            )
-            .await
-        }
         "time" => time(context, reader, parse(arguments)?).await,
         "coverage" => {
             let input: Coverage = parse(arguments)?;
@@ -152,15 +58,6 @@ pub(super) async fn run(
         }
         _ => Err("There is no such lookup.".to_owned()),
     }
-}
-
-fn words(text: Option<&str>) -> Vec<String> {
-    text.unwrap_or_default()
-        .split_whitespace()
-        .filter(|word| word.chars().count() >= 2)
-        .take(12)
-        .map(|word| clip(word, 40).trim_end_matches('…').to_owned())
-        .collect()
 }
 
 fn scope(reader: &Reader, from: Option<&str>, to: Option<&str>) -> Result<QueryScope, String> {
@@ -197,82 +94,6 @@ async fn query(
     )
     .await
     .map_err(read_error)
-}
-
-async fn source_of(context: &Context) -> Result<Option<String>, String> {
-    let result = query(
-        context,
-        None,
-        (evidence::SOURCES.into(), BTreeMap::new()),
-        1_024,
-    )
-    .await?;
-    Ok(result.rows.iter().find_map(|row| {
-        (text(&result, row, "node") == Some(context.identity.node_id.as_str()))
-            .then(|| text(&result, row, "id"))
-            .flatten()
-            .map(str::to_owned)
-    }))
-}
-
-async fn notes(
-    context: &Context,
-    reader: &mut Reader,
-    scope: QueryScope,
-    query_sql: evidence::Statement,
-) -> Result<String, String> {
-    let result = query(context, Some(scope), query_sql, 60).await?;
-    let mut shown = String::new();
-    for field in &result.provenance.coverage {
-        let _ = writeln!(
-            shown,
-            "{}: {} of {} selected chats have current notes ({} old, {} none, {} excluded, {} failed).",
-            field.field,
-            field.current,
-            field.chats,
-            field.stale,
-            field.missing,
-            field.excluded,
-            field.failed
-        );
-    }
-    for row in &result.rows {
-        let get = |name| text(&result, row, name);
-        let facet = get("facet").or_else(|| get("kind")).unwrap_or("note");
-        let mut entry = format!("- {facet}");
-        if let Some(value) = get("value") {
-            let _ = write!(entry, " ({})", line(&Policy::ON.text(value), 80));
-        }
-        let chat = get("chat_id");
-        let node = get("node");
-        let message = get("message_id");
-        if let (Some(chat), Some(node)) = (chat, node) {
-            let _ = write!(entry, " | chat_id={chat} | machine {node}");
-        }
-        if let Some(message) = message {
-            let _ = write!(entry, " | message_id={message}");
-        }
-        for (field, limit) in [("subject", 140), ("statement", 400), ("quote", 200)] {
-            if let Some(value) = get(field) {
-                let _ = write!(entry, " | {}", line(&Policy::ON.text(value), limit));
-            }
-        }
-        if shown.chars().count() + entry.chars().count() > MAX_RESULT - 200 {
-            shown.push_str("More notes match than are shown; narrow the period or the words.\n");
-            return Ok(shown);
-        }
-        if let (Some(node), Some(chat), Some(message)) = (node, chat, message) {
-            reader.saw(node, chat, None, message);
-        }
-        let _ = writeln!(shown, "{entry}");
-    }
-    if result.truncated {
-        shown.push_str("More notes match than are shown; narrow the period or the words.\n");
-    }
-    if result.rows.is_empty() {
-        shown.push_str("No notes match in that period.\n");
-    }
-    Ok(shown)
 }
 
 pub(super) fn text<'a>(result: &ResultSet, row: &'a [Scalar], name: &str) -> Option<&'a str> {

@@ -54,8 +54,6 @@ impl Scope {
             &self.nodes,
             &self.projects,
             &self.sources,
-            &self.subjects,
-            &self.topics,
         ] {
             nodes(values.as_ref(), &mut size)?;
         }
