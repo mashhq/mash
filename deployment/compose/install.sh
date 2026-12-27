@@ -97,8 +97,8 @@ case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_data
     keep MASH_PORT 8787
     # Keep configured model and decision service keys. An environment
     # variable takes precedence over the stored value.
-    annotation_key=${MASH_ANNOTATION_KEY:-$(setting MASH_ANNOTATION_KEY)}
-    [[ -z $annotation_key ]] || say "MASH_ANNOTATION_KEY=$annotation_key"
+    assistant_key=${MASH_ASSISTANT_KEY:-$(setting MASH_ASSISTANT_KEY)}
+    [[ -z $assistant_key ]] || say "MASH_ASSISTANT_KEY=$assistant_key"
     decisions_key=${MASH_DECISIONS_KEY:-$(setting MASH_DECISIONS_KEY)}
     [[ -z $decisions_key ]] || say "MASH_DECISIONS_KEY=$decisions_key"
     # Changes with server.toml, so Compose recreates the server to read it.

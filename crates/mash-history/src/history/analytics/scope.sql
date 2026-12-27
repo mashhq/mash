@@ -232,8 +232,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     -- The links Mash already stores between what the graph explorer draws,
     -- one row per pair and kind of link, read from the scoped relations
     -- above, so the selection, the machines and forgetting apply alike. A
-    -- node is (kind, scope, key): scope is the machine for chats, chapters
-    -- and memories, the repository for commits and files, and empty for the
+    -- node is (kind, scope, key): scope is the machine for chats and
+    -- memories, the repository for commits and files, and empty for the
     -- rest. Evidence is the chat and message a link rests on, where it has
     -- one.
     SELECT 'in_project'::text AS relation,NULL::text AS detail,
@@ -264,9 +264,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     FROM mash_query_data_memory_links l JOIN mash_query_nodes n ON n.instance=l.source_id
 ), mash_query_data_graph_nodes AS NOT MATERIALIZED (
     -- What the graph explorer shows of each node it can draw: a label, a
-    -- line of detail, the topic level, the selected chats under it (for a
-    -- node chats share), its friction moments (for a chat or a chapter) and
-    -- a time, for the selected chats and records.
+    -- line of detail, the selected chats under it (for a node chats share)
+    -- and a time, for the selected chats and records.
     SELECT 'project'::text AS kind,''::text AS scope,c.project_key AS key,
            max(c.project_name) AS label,NULL::text AS detail,NULL::bigint AS level,
            count(*)::bigint AS chats,NULL::bigint AS friction,max(c.updated_at) AS at

@@ -30,9 +30,6 @@ pub const MAX_FOUND: u32 = 50;
 pub enum NodeKind {
     Project,
     Chat,
-    Chapter,
-    Topic,
-    Subject,
     PullRequest,
     Issue,
     Commit,
@@ -41,12 +38,9 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 7] = [
         Self::Project,
         Self::Chat,
-        Self::Chapter,
-        Self::Topic,
-        Self::Subject,
         Self::PullRequest,
         Self::Issue,
         Self::Commit,
@@ -58,9 +52,6 @@ impl NodeKind {
         match self {
             Self::Project => "project",
             Self::Chat => "chat",
-            Self::Chapter => "chapter",
-            Self::Topic => "topic",
-            Self::Subject => "subject",
             Self::PullRequest => "pull_request",
             Self::Issue => "issue",
             Self::Commit => "commit",
@@ -93,16 +84,8 @@ impl NodeKind {
 pub enum Relation {
     /// A chat to its project.
     InProject,
-    /// A chapter to its chat.
-    ChapterOf,
-    /// A chat or chapter to the subject of a choice it made.
-    Choice,
     /// A chat to a pull request, issue, commit or file it named.
     References,
-    /// A chat to the base topic of one of its topic phrases.
-    InTopic,
-    /// A topic to its parent.
-    Within,
     /// A memory to a chat its current revision cites.
     Cites,
     Supersedes,
@@ -111,13 +94,9 @@ pub enum Relation {
 }
 
 impl Relation {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 6] = [
         Self::InProject,
-        Self::ChapterOf,
-        Self::Choice,
         Self::References,
-        Self::InTopic,
-        Self::Within,
         Self::Cites,
         Self::Supersedes,
         Self::Supports,
@@ -127,11 +106,7 @@ impl Relation {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InProject => "in_project",
-            Self::ChapterOf => "chapter_of",
-            Self::Choice => "choice",
             Self::References => "references",
-            Self::InTopic => "in_topic",
-            Self::Within => "within",
             Self::Cites => "cites",
             Self::Supersedes => "supersedes",
             Self::Supports => "supports",
@@ -146,7 +121,7 @@ impl Relation {
     }
 }
 
-/// One node: scope is the machine for chats, chapters and memories, the
+/// One node: scope is the machine for chats and memories, the
 /// repository for commits and files, and empty for the rest.
 #[derive(
     Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize, schemars::JsonSchema,
@@ -166,23 +141,21 @@ pub struct NodeRef {
 pub struct Node {
     #[serde(flatten)]
     pub id: NodeRef,
-    /// A project's name, a chat's title, a chapter's first summary sentence,
-    /// a topic's or subject's name, a reference's key, a memory's body;
+    /// A project's name, a chat's title, a reference's key, a memory's body;
     /// absent when the selection holds no more of it than the link.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
-    /// A line more: a chat's agent, a chapter's chat title, a topic's
-    /// description, a subject's spellings, a repository, a memory's kind and
+    /// A line more: a chat's agent, a repository, a memory's kind and
     /// state.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// A topic's level, 0 for a base topic.
+    /// A node's level in a hierarchy, where its kind has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<u32>,
-    /// Selected chats under a project, topic, subject or reference.
+    /// Selected chats under a project or reference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chats: Option<u64>,
-    /// A chat's or chapter's friction moments.
+    /// A node's friction moments, where its kind records them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub friction: Option<u64>,
     /// When a chat started, a memory was saved, a node was last touched
@@ -208,8 +181,7 @@ pub struct Edge {
     pub relation: Relation,
     pub from: NodeRef,
     pub to: NodeRef,
-    /// A choice's kind, a reference's strongest relation (made, edited, read,
-    /// mentioned), a topic phrase.
+    /// A reference's strongest relation (made, edited, read or mentioned).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

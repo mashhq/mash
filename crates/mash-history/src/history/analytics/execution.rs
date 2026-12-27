@@ -313,31 +313,23 @@ async fn prefer_result_joins(
     checked: &super::sql::CheckedQuery,
 ) -> Result<(), AppError> {
     let joins_chats = checked.tables.contains("chats");
-    let note_citations = joins_chats
-        && checked.tables.contains("messages")
-        && ["chapter_notes", "annotation_facts"]
-            .iter()
-            .any(|table| checked.tables.contains(*table));
     let project_tool_outcomes = joins_chats && checked.uses_tool_calls;
-    if note_citations
-        || project_tool_outcomes
+    if project_tool_outcomes
         || ["sessions", "activity_spans", "coverage"]
             .iter()
             .any(|table| checked.tables.contains(*table))
     {
         // Scoped chats are estimated at a few rows, so nested loops compare
-        // each stored session or tool outcome with every chat. Note citations
-        // have the same underestimate: one estimated note row repeatedly
-        // scans the message side (#447). Prefer a batched join within this
-        // transaction's existing bounds; simple note reads retain their plan.
+        // each stored session or tool outcome with every chat. Prefer a
+        // batched join within this transaction's existing bounds.
         sqlx::query("SELECT set_config('enable_nestloop','off',true)")
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
     }
-    if note_citations || checked.uses_tool_calls {
+    if checked.uses_tool_calls {
         // Scoped endpoint estimates can be far below their columnar row counts.
-        // Avoid wide merge sorts over the endpoint or cited-message side.
+        // Avoid wide merge sorts over the endpoint side.
         sqlx::query("SELECT set_config('enable_mergejoin','off',true)")
             .execute(&mut *transaction)
             .await
@@ -352,20 +344,15 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
-    async fn postgres_analytics_note_join_plan_preference_is_transaction_local() {
+    async fn postgres_analytics_plan_preference_is_transaction_local() {
         let (store, identity) = tests::fixture().await;
         let nodes = [identity.node_id.clone()];
         let context = serde_json::json!({"nodes": nodes});
         let request = tests::query("SELECT 1");
         for (tables, expected) in [
-            (vec!["chapter_notes"], "on"),
-            (vec!["chapter_notes", "messages"], "on"),
-            (vec!["chapter_notes", "messages", "chats"], "off"),
-            (vec!["annotation_facts", "messages", "chats"], "off"),
             (vec!["tool_calls", "chats"], "off"),
             (vec!["messages", "chats"], "on"),
-            (vec!["chapter_notes", "messages", "chats"], "off"),
-            (vec!["chapter_notes"], "on"),
+            (vec!["tool_calls", "chats"], "off"),
         ] {
             // The public allowlist still rejects current_setting. Inspect the
             // real executor's transaction-local policy through trusted SQL,

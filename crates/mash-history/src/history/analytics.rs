@@ -8,7 +8,6 @@ mod builder_execution;
 #[cfg(test)]
 mod builder_tests;
 #[cfg(test)]
-mod citation_join_tests;
 #[cfg(test)]
 mod codex_tool_name_tests;
 #[cfg(test)]

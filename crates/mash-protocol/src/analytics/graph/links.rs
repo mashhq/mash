@@ -25,12 +25,12 @@ fn chats_touching(filter: &str) -> String {
     )
 }
 
-/// A chat's links: its project, what it referenced, the subjects of its
-/// choices, its topics, its chapters and the memories citing it.
+/// A chat's links: its project, what it referenced and the memories
+/// citing it.
 fn chat_links(focus: &NodeRef, key: &str, binder: &mut Binder) -> Vec<String> {
     let node = binder.text(&focus.scope);
     let chat = |alias: &str| format!("{alias}.node={node} AND {alias}.chat_id={key}");
-    let (chat_r, chat_s, chat_p, chat_n) = (chat("r"), chat("s"), chat("p"), chat("n"));
+    let chat_r = chat("r");
     vec![
         format!(
             "SELECT 'in_project'::text,NULL::text,true,'project'::text,''::text,c.project_key,
@@ -42,32 +42,6 @@ fn chat_links(focus: &NodeRef, key: &str, binder: &mut Binder) -> Vec<String> {
                         r.chat_id,min(r.message_id),NULL::timestamptz
                  FROM references r WHERE {chat_r}
                  GROUP BY r.node,r.chat_id,r.kind,{REFERENCE_SCOPE},r.key"
-        ),
-        format!(
-            "SELECT 'choice',min(f.value),true,'subject','',s.subject_id,s.node,s.chat_id,
-                        min(f.message_id),min(s.added_at)
-                 FROM subject_mentions s
-                 LEFT JOIN annotation_facts f
-                   ON (f.source_id,f.chat_id,f.subject)=(s.source_id,s.chat_id,s.variant)
-                  AND f.facet='choice' AND f.latest
-                 WHERE {chat_s} AND s.subject_id IS NOT NULL
-                 GROUP BY s.node,s.chat_id,s.subject_id"
-        ),
-        format!(
-            "SELECT 'in_topic',min(p.phrase),true,'topic','',p.topic_id,p.node,p.chat_id,
-                        min(f.message_id),min(p.added_at)
-                 FROM topic_phrases p
-                 LEFT JOIN annotation_facts f
-                   ON (f.source_id,f.chat_id,f.subject)=(p.source_id,p.chat_id,p.phrase)
-                  AND f.facet='topic' AND f.latest
-                 WHERE {chat_p} AND p.topic_id IS NOT NULL
-                 GROUP BY p.node,p.chat_id,p.topic_id"
-        ),
-        format!(
-            "SELECT 'chapter_of',NULL,false,'chapter',n.node,n.chapter,n.node,n.chat_id,
-                        n.chapter,min(n.written_at)
-                 FROM chapter_notes n WHERE {chat_n}
-                 GROUP BY n.node,n.chat_id,n.chapter"
         ),
         format!(
             "SELECT 'cites',NULL,false,'memory',{node},e.record_id,{node},e.chat_id,
@@ -90,65 +64,6 @@ fn branches(focus: &NodeRef, binder: &mut Binder) -> Vec<String> {
                     NULL::text,c.started_at
              FROM chats c WHERE c.project_key={key}"
         )],
-        NodeKind::Chapter => {
-            let node = binder.text(&focus.scope);
-            let chapter = format!("n.node={node} AND n.chapter={key}");
-            vec![
-                format!(
-                    "SELECT 'chapter_of'::text,NULL::text,true,'chat'::text,n.node,n.chat_id,n.node,
-                            n.chat_id,n.chapter,min(n.written_at)
-                     FROM chapter_notes n WHERE {chapter}
-                     GROUP BY n.node,n.chat_id,n.chapter"
-                ),
-                format!(
-                    "SELECT 'choice',min(n.value),true,'subject','',s.subject_id,n.node,n.chat_id,
-                            min(n.message_id),min(n.written_at)
-                     FROM chapter_notes n
-                     JOIN subject_mentions s
-                       ON (s.source_id,s.chat_id,s.variant)=(n.source_id,n.chat_id,n.subject)
-                     WHERE {chapter} AND n.kind='choice' AND s.subject_id IS NOT NULL
-                     GROUP BY n.node,n.chat_id,s.subject_id"
-                ),
-            ]
-        }
-        NodeKind::Topic => vec![
-            format!(
-                "SELECT 'in_topic'::text,min(p.phrase),false,'chat'::text,p.node,p.chat_id,p.node,
-                        p.chat_id,NULL::text,max(p.added_at)
-                 FROM topic_phrases p WHERE p.topic_id={key}
-                 GROUP BY p.node,p.chat_id"
-            ),
-            format!(
-                "SELECT 'within',NULL,true,'topic','',t.parent_id,NULL,NULL,NULL,t.written_at
-                 FROM topics t WHERE t.topic_id={key} AND t.parent_id IS NOT NULL"
-            ),
-            format!(
-                "SELECT 'within',NULL,false,'topic','',t.topic_id,NULL,NULL,NULL,t.written_at
-                 FROM topics t WHERE t.parent_id={key}"
-            ),
-        ],
-        NodeKind::Subject => vec![
-            format!(
-                "SELECT 'choice'::text,min(f.value),false,'chat'::text,s.node,s.chat_id,s.node,
-                        s.chat_id,min(f.message_id),max(s.added_at)
-                 FROM subject_mentions s
-                 LEFT JOIN annotation_facts f
-                   ON (f.source_id,f.chat_id,f.subject)=(s.source_id,s.chat_id,s.variant)
-                  AND f.facet='choice' AND f.latest
-                 WHERE s.subject_id={key}
-                 GROUP BY s.node,s.chat_id"
-            ),
-            format!(
-                "SELECT 'choice',min(n.value),false,'chapter',n.node,n.chapter,n.node,n.chat_id,
-                        min(n.message_id),min(n.written_at)
-                 FROM subject_mentions s
-                 JOIN chapter_notes n
-                   ON (n.source_id,n.chat_id,n.subject)=(s.source_id,s.chat_id,s.variant)
-                  AND n.kind='choice'
-                 WHERE s.subject_id={key}
-                 GROUP BY n.node,n.chat_id,n.chapter"
-            ),
-        ],
         NodeKind::PullRequest | NodeKind::Issue | NodeKind::Commit | NodeKind::File => {
             let kind = binder.text(focus.kind.as_str());
             let mut filter = format!("r.kind={kind} AND r.key={key}");

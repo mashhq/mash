@@ -25,37 +25,11 @@ WITH saved AS MATERIALIZED (
            LIMIT 1
       ) m
      ORDER BY s.source_id, s.record_id, m.created_at DESC NULLS LAST, e.message_id
-), observed AS MATERIALIZED (
-    SELECT f.source_id, f.chat_id, f.message_id, f.node, f.recorded_at, f.subject,
-           left(f.statement, 851) AS statement, left(f.quote, 851) AS quote, m.created_at AS cited_at
-      FROM (
-          SELECT source_id, chat_id, message_id, node, written_at AS recorded_at, subject, statement, quote
-            FROM annotation_facts
-           WHERE facet = 'choice' AND latest AND state = 'current' AND message_id IS NOT NULL
-             /* observed subject */
-      ) f
-      CROSS JOIN LATERAL (
-          SELECT created_at FROM messages
-           WHERE (source_id, chat_id, id) = (f.source_id, f.chat_id, f.message_id)
-           LIMIT 1
-      ) m
-     WHERE NOT EXISTS (
-           SELECT 1 FROM anchored a
-            WHERE (a.source_id, a.chat_id, a.message_id) = (f.source_id, f.chat_id, f.message_id)
-              AND lower(a.statement) = lower(f.statement)
-       )
-       /* recorded cutoff */
-     ORDER BY m.created_at DESC, f.source_id, f.chat_id, f.message_id, f.statement
-     LIMIT 13
 ), decisions AS (
     SELECT source_id, record_id, chat_id, message_id, node, statement, rationale, quote,
            NULL::text AS subject, state, review, decided_by, conflicted, effective_at, ended_at,
            recorded_at, cited_at
       FROM anchored
-    UNION ALL
-    SELECT source_id, NULL, chat_id, message_id, node, statement, NULL, quote,
-           subject, NULL, NULL, NULL, NULL, NULL, NULL, recorded_at, cited_at
-      FROM observed
 )
 SELECT * FROM decisions
  ORDER BY cited_at DESC, source_id, chat_id, message_id, record_id NULLS LAST, statement

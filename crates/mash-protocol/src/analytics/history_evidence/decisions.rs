@@ -77,10 +77,6 @@ impl DecisionHistory {
                 "/* saved subject */",
                 "r.body || ' ' || coalesce(r.rationale, '')",
             ),
-            (
-                "/* observed subject */",
-                "coalesce(subject, '') || ' ' || statement",
-            ),
         ] {
             let mut clause = String::new();
             crate::analytics::evidence::matching(

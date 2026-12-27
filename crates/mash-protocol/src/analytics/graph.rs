@@ -1,7 +1,7 @@
 //! The graph explorer's reads, built by the service for one node at a time:
 //! its links ([`links`]), the labels of the nodes they reach ([`labels`])
 //! and nodes found by label ([`find`]). Each reads the scoped relations
-//! (`chats`, `references`, `chapter_notes`, ...) with the node's key bound
+//! (`chats`, `references`, ...) with the node's key bound
 //! in the relation it filters, so PostgreSQL reads that node's rows by
 //! their keys rather than the whole history; the `graph_edges` and
 //! `graph_nodes` views describe the same links for agents' own SQL. They run

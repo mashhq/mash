@@ -121,12 +121,12 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
     let compose = environment("mash");
     let native = given(&launches()[&Child::Server]);
     let native_only = BTreeSet::<&str>::new();
-    // Containers only: the annotation key, which the native server reads
+    // Containers only: the assistant key, which the native server reads
     // from the node's own variable or Mash's saved copy, and the revision
     // that has Compose recreate the server for a changed server.toml, where
-    // the native owner is started again (`annotation::kept`).
+    // the native owner is started again (`assistant::kept`).
     let container_only = BTreeSet::from([
-        "MASH_ANNOTATION_KEY",
+        "MASH_ASSISTANT_KEY",
         "MASH_DECISIONS_KEY",
         "MASH_SERVER_REVISION",
     ]);

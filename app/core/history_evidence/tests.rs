@@ -36,7 +36,7 @@ fn history_evidence_statements_pass_service_validation() {
 }
 
 #[test]
-fn replay_uses_the_caller_cutoff_and_skips_annotations_written_after_it() {
+fn replay_uses_the_caller_cutoff() {
     let request = Conversation::Resume(Resume {
         project: Some("example/repo".to_owned()),
         chat: None,

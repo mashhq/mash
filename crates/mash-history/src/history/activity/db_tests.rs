@@ -298,40 +298,10 @@ async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
         states.rows,
         vec![
             vec![text("activity_spans"), text("current")],
-            vec![text("annotations"), text("missing")],
-            vec![text("chapter_notes"), text("missing")],
             vec![text("programs"), text("missing")],
             vec![text("references"), text("current")],
             vec![text("sessions"), text("stale")],
-            vec![text("subjects"), text("missing")],
-            vec![text("topic_hierarchy"), text("missing")],
-            vec![text("topics"), text("missing")],
         ]
-    );
-    // An annotation reads as its latest row says: current for the chat as
-    // it is, stale once the chat changes (or when written by version 1).
-    sqlx::query("INSERT INTO mash.chat_annotations(group_id,node_id,chat_id,annotator,annotator_version,model,input_digest,prompt_digest,status,written_at) SELECT group_id,node_id,id,'chat_facets',2,'fixture',CASE WHEN fingerprint='' THEN 'none' ELSE fingerprint END,repeat('a',64),'ok',1 FROM mash.chats WHERE group_id=$1")
-        .bind(&identity.group_id)
-        .execute(&store.pool)
-        .await
-        .unwrap();
-    let annotated = store
-        .analyze(
-            &identity,
-            &allowed,
-            &query("SELECT state FROM coverage WHERE field='annotations'"),
-        )
-        .await
-        .unwrap();
-    let fingerprinted: bool =
-        sqlx::query_scalar("SELECT fingerprint<>'' FROM mash.chats WHERE group_id=$1")
-            .bind(&identity.group_id)
-            .fetch_one(&store.pool)
-            .await
-            .unwrap();
-    assert_eq!(
-        annotated.rows,
-        vec![vec![text(if fingerprinted { "current" } else { "stale" })]]
     );
     let programs = store
         .analyze(

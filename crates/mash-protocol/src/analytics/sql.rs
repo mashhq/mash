@@ -58,22 +58,11 @@ fn distance(left: &str, right: &str) -> usize {
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 34] = [
+pub const TABLES: [&str; 23] = [
     "references",
     "sessions",
     "activity_spans",
     "coverage",
-    "annotations",
-    "annotation_facts",
-    "annotation_runs",
-    "chapter_notes",
-    "chat_summaries",
-    "topics",
-    "chat_topics",
-    "topic_phrases",
-    "subjects",
-    "subject_mentions",
-    "chat_subjects",
     "sources",
     "chats",
     "messages",

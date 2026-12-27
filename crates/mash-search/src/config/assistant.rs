@@ -1,8 +1,7 @@
 //! The model behind the dashboard's assistant, as the node names it. The Mash
 //! service makes every model request with its own key: the service on this
-//! computer is configured from this table (its gateway, and annotation when
-//! `annotate` opts in, within `background`'s limits when that opts in too),
-//! and the dashboard asks the service, sending only the machine's credential.
+//! computer is configured from this table (its gateway), and the dashboard
+//! asks the service, sending only the machine's credential.
 //! Here `enabled` still switches Mashy off for this machine.
 use crate::AppError;
 use mash_model::assistant_tools::{ToolSets, validate_sets};

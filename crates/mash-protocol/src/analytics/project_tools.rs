@@ -114,7 +114,7 @@ impl Request {
                     vec![period],
                     (include_str!("project_tools/brief.sql"), 28),
                     &[
-                        "Recent chats and highlights are bounded. Topic notes are available only for chats with current annotations.",
+                        "Recent chats and highlights are bounded.",
                         "Tool failures are recorded outcomes. Missing evidence does not establish that work finished.",
                     ],
                 )
@@ -224,7 +224,7 @@ fn timeline_plan(input: &Timeline, nodes: Option<Vec<String>>, now: i64) -> Resu
             .collect::<Vec<_>>()
             .join("\n"),
         nodes,
-        // The plan selects by indexed chat metadata, then reads notes from the
+        // The plan selects by indexed chat metadata, then reads from the
         // bounded set. A general time selection first scans messages for chat
         // membership and can turn this small report into a machine-wide read.
         selection: None,
@@ -242,7 +242,6 @@ fn timeline_plan(input: &Timeline, nodes: Option<Vec<String>>, now: i64) -> Resu
         caveats: &[
             "Spans show when the chat started and was last updated. It can start before the window, and the span can include idle time.",
             "A truncated result contains only the most recently updated matching chats.",
-            "Topic and outcome notes come from current saved annotations. Consult their cited messages before calling work complete.",
         ],
         project_coverage_unavailable: true,
     })

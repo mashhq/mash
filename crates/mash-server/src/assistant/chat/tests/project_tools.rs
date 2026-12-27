@@ -22,7 +22,7 @@ async fn project_reports_reach_the_model_with_scoped_evidence_and_citations() {
                     ("trace", ["It matches the fixture router.", "github.com/example/atlas#42", "mentioned"]),
                     ("failures", ["fixture_tool", "fixture-result", "\"failures\":1"]),
                     ("compare", ["\"period\":\"baseline\"", "\"period\":\"current\"", "\"recorded_failures\":1"]),
-                    ("wrong-project", ["\"chats\":0", "\"annotated_chats\":0", "coverage"]),
+                    ("wrong-project", ["\"chats\":0", "\"kind\":\"coverage\"", "coverage"]),
                 ] {
                     let shown = result(id);
                     for wanted in expected { assert!(shown.contains(wanted), "{id}: missing {wanted}: {shown}"); }

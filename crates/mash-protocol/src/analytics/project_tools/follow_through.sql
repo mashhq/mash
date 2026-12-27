@@ -27,14 +27,6 @@ WITH selected AS MATERIALIZED (
     FROM picked r JOIN evidence e ON (e.source_id,e.record_id,e.revision,e.chat_id)=(r.source_id,r.id,r.revision,r.chat_id)
     JOIN messages_here m ON (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)
     ORDER BY r.source_id,r.id,m.ordinal,m.id
-), recorded AS MATERIALIZED (
-    SELECT 'recorded_choice' AS kind,f.source_id,f.chat_id,m.node,m.id AS message_id,
-           m.created_at AS at,m.ordinal,left(f.statement,300) AS text
-    FROM annotation_facts f JOIN selected c USING (source_id,chat_id)
-    JOIN messages_here m ON (m.source_id,m.chat_id,m.id)=(f.source_id,f.chat_id,f.message_id)
-    WHERE f.facet='choice' AND f.latest AND f.state='current'
-      AND position(lower($subject) IN lower(coalesce(f.subject,'') || ' ' || f.statement))>0
-    ORDER BY at,f.source_id,f.chat_id,m.ordinal LIMIT 4
 ), matching_dialogue AS MATERIALIZED (
     SELECT m.source_id,m.chat_id,m.node,m.id AS message_id,m.created_at AS at,m.ordinal,
            left(m.dialogue_text,350) AS text,m.role
@@ -45,7 +37,6 @@ WITH selected AS MATERIALIZED (
 ), anchors AS MATERIALIZED (
     SELECT DISTINCT ON (source_id,chat_id) source_id,chat_id,ordinal,at FROM (
         SELECT source_id,chat_id,ordinal,at FROM saved
-        UNION ALL SELECT source_id,chat_id,ordinal,at FROM recorded
         UNION ALL SELECT source_id,chat_id,ordinal,at FROM matching_dialogue
     ) items ORDER BY source_id,chat_id,ordinal,at
 ), replies AS (
@@ -63,7 +54,6 @@ WITH selected AS MATERIALIZED (
 ), timeline AS (
     SELECT kind,source_id,chat_id,node,message_id,at,text,rationale,state,NULL::text AS role,
            NULL::text AS relation,NULL::text AS artifact_kind,NULL::text AS artifact_key,NULL::text AS repository FROM saved
-    UNION ALL SELECT kind,source_id,chat_id,node,message_id,at,text,NULL,NULL,NULL,NULL,NULL,NULL,NULL FROM recorded
     UNION ALL SELECT 'matching_dialogue',source_id,chat_id,node,message_id,at,text,NULL,NULL,role,NULL,NULL,NULL,NULL FROM matching_dialogue
     UNION ALL SELECT 'later_dialogue',source_id,chat_id,node,message_id,at,text,NULL,NULL,role,NULL,NULL,NULL,NULL FROM replies
     UNION ALL (SELECT 'repository_reference',source_id,chat_id,node,message_id,at,NULL,NULL,NULL,NULL,relation,kind,key,repository

@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 /// The made-up model service's key, as the service's environment holds it.
-const KEY: &str = "fixture-annotation-key";
+const KEY: &str = "fixture-assistant-key";
 
 /// What the made-up model service was sent: each request's bearer and body.
 type Seen = Arc<Mutex<Vec<(String, Value)>>>;
@@ -107,7 +107,7 @@ async fn http_assistant_forwards_with_the_services_key_and_holds_the_groups_mont
     let seen = Seen::default();
     let (base, task) = upstream(seen.clone()).await;
     let service = Service::with_table(&format!(
-        "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\nmonthly_token_limit=10000\n"
+        "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\nmonthly_token_limit=10000\n"
     ));
     let route = "assistant/openai/chat/completions";
     let offered = status(&service, FIRST).await;
@@ -207,7 +207,7 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
     let seen = Seen::default();
     let (base, task) = upstream(seen.clone()).await;
     let service = Service::with_table(&format!(
-        "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\n"
+        "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\n"
     ));
     let gateway = mash_llm::gateway::base_url(service.url(), Dialect::Openai);
     // A question's request: a schema, the client's own effort, sent once

@@ -20,7 +20,7 @@ mash-ingest = { path = "../crates/mash-ingest" }
 mash-search = { path = "../crates/mash-search" }
 mash-protocol = { path = "../crates/mash-protocol" }
 mash-storage = { path = "../crates/mash-storage" }
-# The model client Mashy and annotation share (`model`).
+# The model client Mashy uses (`model`).
 mash-llm = { path = "../crates/mash-llm" }
 # The service on this computer (`core::host`).
 mash-host = { path = "../crates/mash-host" }

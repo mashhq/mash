@@ -38,7 +38,6 @@ WITH visible AS MATERIALIZED (
     SELECT * FROM tails t WHERE NOT EXISTS (
         SELECT 1 FROM handoff h WHERE h.source_id = t.source_id AND h.message_id = t.message_id
     )
-    /* recent annotations */
 )
 SELECT e.kind, e.chat_id, e.node, e.message_id, e.at, e.role, e.text, c.title, c.agent
   FROM resume_items e LEFT JOIN chats c ON c.source_id = e.source_id AND c.id = e.chat_id

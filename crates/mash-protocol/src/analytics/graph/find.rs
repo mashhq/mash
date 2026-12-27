@@ -27,27 +27,6 @@ pub fn find(text: &str, kinds: &[NodeKind], limit: u32) -> Option<Read> {
             matches("c.title")
         ));
     }
-    if has(NodeKind::Chapter) {
-        branches.push(format!(
-            "SELECT 'chapter',n.node,n.chapter,min(n.statement),NULL,NULL,NULL,NULL,min(n.written_at)
-             FROM chapter_notes n WHERE n.kind='sentence' AND {} GROUP BY n.node,n.chapter",
-            matches("n.statement")
-        ));
-    }
-    if has(NodeKind::Topic) {
-        branches.push(format!(
-            "SELECT 'topic','',t.topic_id,t.title,t.description,t.level,t.chats,NULL,t.written_at
-             FROM topics t WHERE {}",
-            matches("t.title")
-        ));
-    }
-    if has(NodeKind::Subject) {
-        branches.push(format!(
-            "SELECT 'subject','',s.subject_id,s.subject,s.variants,NULL,s.chats,NULL,s.written_at
-             FROM subjects s WHERE {}",
-            matches("s.subject")
-        ));
-    }
     let references: Vec<String> = kinds
         .iter()
         .filter(|kind| is_reference(**kind))

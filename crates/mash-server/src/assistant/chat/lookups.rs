@@ -363,7 +363,7 @@ pub(super) async fn run(
         "resume_context" | "explain_failure" | "decision_history" | "trace_change" => {
             advanced::run(context, reader, name, &call.arguments).await
         }
-        "notes" | "chapter_notes" | "time" | "coverage" => {
+        "time" | "coverage" => {
             evidence::run(context, reader, name, &call.arguments).await
         }
         "status" => match parse::<NoArguments>(&call.arguments) {

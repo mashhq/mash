@@ -142,7 +142,7 @@ impl Service {
             .env("MASH_HTTP_FIRST", FIRST)
             .env("MASH_HTTP_SECOND", SECOND)
             .env("MASH_HTTP_OTHER", OTHER)
-            .env("MASH_TEST_ANNOTATION_KEY", "fixture-annotation-key")
+            .env("MASH_TEST_ASSISTANT_KEY", "fixture-assistant-key")
             .env("MASH_TEST_POSTGRES_URL", &endpoints.postgres)
             .env("MASH_TEST_ANALYTICS_POSTGRES_URL", &endpoints.reader)
             .env("MASH_TEST_QDRANT_URL", &endpoints.qdrant)

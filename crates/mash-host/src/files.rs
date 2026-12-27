@@ -4,7 +4,8 @@ use super::selection::RUNTIME;
 use super::{Host, StartOutcome, TOKEN};
 use crate::AppError;
 
-/// The Compose stack's server configuration, before any `[annotation]`.
+/// The Compose stack's server configuration, before the node's own
+/// tables are composed into it.
 pub(super) const SERVER_TOML: &str = include_str!("../../../deployment/compose/server.toml");
 /// The stack's files, as `deployment/compose` has them.
 const FILES: &[(&str, &str)] = &[

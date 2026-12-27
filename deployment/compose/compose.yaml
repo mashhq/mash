@@ -98,10 +98,10 @@ services:
       MASH_QDRANT_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
       MASH_NODE_TOKEN: ${MASH_NODE_TOKEN:?Set MASH_NODE_TOKEN in .env}
       # Empty without the runtime: the server then has none, and says so.
-      # The annotation service's key, for a server.toml whose [annotation]
+      # The assistant service's key, for a server.toml whose [assistant]
       # names it: `mash services start` writes it into .env from the node's
-      # [assistant] when that sets annotate = true; a server's operator sets
-      # it there by hand. Empty, the server annotates nothing, and says so.
+      # own settings; a server's operator sets it there by hand. Empty, the
+      # server answers no assistant requests, and says so.
       MASH_ASSISTANT_KEY: ${MASH_ASSISTANT_KEY:-}
       MASH_DECISIONS_KEY: ${MASH_DECISIONS_KEY:-}
       # Changes with server.toml (`mash services start` writes it), so

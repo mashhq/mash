@@ -186,7 +186,7 @@ impl Ask {
 
 /// Mashy's lookups, in the order the model is offered them. Every lookup
 /// only reads history; the gateway refuses a request offering any other.
-pub const CHAT_LOOKUPS: [&str; 20] = [
+pub const CHAT_LOOKUPS: [&str; 18] = [
     "search",
     "chats",
     "activity",
@@ -195,8 +195,6 @@ pub const CHAT_LOOKUPS: [&str; 20] = [
     "status",
     "docs",
     "memories",
-    "notes",
-    "chapter_notes",
     "time",
     "coverage",
     "resume_context",

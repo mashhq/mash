@@ -1,7 +1,6 @@
 //! What the explorer shows of the nodes one expansion reached, and of its
-//! focus: a label, a line of detail, a topic's level, the selected chats
-//! under a node, a chat's or chapter's friction and a time. One branch per
-//! kind present, each reading only the named keys.
+//! focus: a label, a line of detail, the selected chats under a node and
+//! a time. One branch per kind present, each reading only the named keys.
 use super::{Binder, REFERENCE_SCOPE, Read, is_reference, of};
 use crate::shared::protocol::graph::{NodeKind, NodeRef};
 
@@ -39,40 +38,8 @@ pub fn labels(nodes: &[NodeRef]) -> Option<Read> {
         let filter = pairs(&mut binder, &chats, "c.node", "c.id");
         branches.push(format!(
             "SELECT 'chat'::text,c.node,c.id,c.title,c.agent,NULL::bigint,NULL::bigint,
-                    (SELECT max(a.friction_count) FROM annotations a
-                     WHERE (a.source_id,a.chat_id)=(c.source_id,c.id) AND a.latest),c.started_at
+                    NULL::bigint,c.started_at
              FROM chats c WHERE {filter}"
-        ));
-    }
-    let chapters = of(nodes, NodeKind::Chapter);
-    if !chapters.is_empty() {
-        let filter = pairs(&mut binder, &chapters, "n.node", "n.chapter");
-        branches.push(format!(
-            "SELECT 'chapter'::text,n.node,n.chapter,
-                    (SELECT x.statement FROM chapter_notes x
-                     WHERE (x.node,x.chapter)=(n.node,n.chapter) AND x.kind='sentence'
-                     ORDER BY x.ordinal LIMIT 1),
-                    NULL::text,NULL::bigint,NULL::bigint,count(*) FILTER (WHERE n.kind='friction'),
-                    min(n.written_at)
-             FROM chapter_notes n WHERE {filter} GROUP BY n.node,n.chapter"
-        ));
-    }
-    let topics = of(nodes, NodeKind::Topic);
-    if !topics.is_empty() {
-        let filter = keys(&mut binder, &topics, "t.topic_id");
-        branches.push(format!(
-            "SELECT 'topic'::text,''::text,t.topic_id,t.title,t.description,t.level,t.chats,NULL::bigint,
-                    t.written_at
-             FROM topics t WHERE {filter}"
-        ));
-    }
-    let subjects = of(nodes, NodeKind::Subject);
-    if !subjects.is_empty() {
-        let filter = keys(&mut binder, &subjects, "s.subject_id");
-        branches.push(format!(
-            "SELECT 'subject'::text,''::text,s.subject_id,s.subject,s.variants,NULL::bigint,s.chats,
-                    NULL::bigint,s.written_at
-             FROM subjects s WHERE {filter}"
         ));
     }
     let references: Vec<&NodeRef> = nodes

@@ -11,7 +11,6 @@ pub use changes::{Artifact, Trace};
 pub use decisions::DecisionHistory;
 
 const RESUME: &str = include_str!("history_evidence/resume.sql");
-const NOTES: &str = include_str!("history_evidence/notes.sql");
 const FAILURES: &str = include_str!("history_evidence/failures.sql");
 const FORTNIGHT_MS: i64 = 14 * 24 * 60 * 60 * 1000;
 
@@ -66,7 +65,7 @@ pub enum Conversation {
 
 impl Conversation {
     pub fn query(self, now: i64, include_failure_output: bool) -> Result<Query, AppError> {
-        let (sql, nodes, scope, chat_id, tool, annotations, rows) = match self {
+        let (sql, nodes, scope, chat_id, tool, rows) = match self {
             Conversation::Resume(resume) => {
                 let end = resume.before_ms.unwrap_or(now);
                 let (nodes, chat_id, default_start) =
@@ -94,7 +93,6 @@ impl Conversation {
                     scope,
                     chat_id,
                     String::new(),
-                    resume.before_ms.is_none(),
                     29,
                 )
             }
@@ -110,7 +108,6 @@ impl Conversation {
                     scope,
                     failure.chat.chat_id,
                     failure.tool.unwrap_or_default().trim().to_lowercase(),
-                    false,
                     17,
                 )
             }
@@ -139,14 +136,10 @@ impl Conversation {
                 Scalar::Boolean(include_failure_output),
             );
         }
-        let sql = sql.replace(
-            "/* recent annotations */",
-            if annotations { NOTES } else { "" },
-        );
         Ok(Query {
             nodes,
             selection: Some(scope),
-            sql,
+            sql: sql.to_string(),
             parameters,
             limits: Limits {
                 max_rows: rows,

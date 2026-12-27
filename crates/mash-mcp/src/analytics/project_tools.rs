@@ -6,7 +6,7 @@ use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, to
 impl Mash {
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Get a cited catch-up on one project across its chats: work by topic, saved decisions, recorded outcomes and failures, explicit handoffs, and annotation coverage. Supply the project key, folder or exact display name. Defaults to the last 14 days. Uses no model."
+        description = "Get a cited catch-up on one project across its chats: saved decisions, recorded outcomes and failures, and explicit handoffs. Supply the project key, folder or exact display name. Defaults to the last 14 days. Uses no model."
     )]
     async fn project_brief(&self, Parameters(input): Parameters<Project>) -> CallToolResult {
         self.project_report(Request::Brief(input)).await
