@@ -150,7 +150,16 @@ async fn an_annotation_run_its_notes_a_correction_and_titles() {
     let client = mash_server::test_support::client();
     let began = Instant::now();
     let node = service.identity.node_id.clone();
-    let post = |path: &str, body: Value| client.post(format!("{url}{path}")).json(&body).send();
+    // The servers routes take the nodes own bearer token; the test
+    // roster is built from the same environment variable (test_support).
+    let token = std::env::var("MASH_TEST_API_TOKEN").unwrap();
+    let post = |path: &str, body: Value| {
+        client
+            .post(format!("{url}{path}"))
+            .bearer_auth(&token)
+            .json(&body)
+            .send()
+    };
     let idle: Value = post("/v1/annotations/runs/status", json!({}))
         .await
         .unwrap()
