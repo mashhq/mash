@@ -76,24 +76,6 @@ validate-dev:
 build *cargo_args=CARGO_ARGS: check-skills
     cargo build-clif {{ cargo_args }}
 
-# The dashboard's dev server against a running `mash dash` (dashboard/README.md)
-[group('develop')]
-[positional-arguments]
-dashboard-dev *args:
-    pnpm --dir dashboard dev "$@"
-
-# The dashboard's dev server with the demo's made-up history
-[group('develop')]
-[positional-arguments]
-dashboard-demo *args:
-    pnpm --dir dashboard dev:demo "$@"
-
-# Serve the dashboard's last production build (`pnpm --dir dashboard build`)
-[group('develop')]
-[positional-arguments]
-dashboard-preview *args:
-    pnpm --dir dashboard preview "$@"
-
 # The documentation site's dev server
 [group('develop')]
 [positional-arguments]
@@ -105,13 +87,7 @@ site-dev *args:
 site-review:
     pnpm --dir site dev:review
 
-# The dashboard's Storybook dev server on loopback
-[group('develop')]
-[positional-arguments]
-storybook *args:
-    pnpm --dir dashboard storybook "$@"
-
-# A worktree on branch work/NAME for one task: NAME [BASE] [--deps dashboard,site,raycast]
+# A worktree on branch work/NAME for one task: NAME [BASE] [--deps site,raycast]
 [group('develop')]
 [positional-arguments]
 worktree-new name *args:
@@ -197,21 +173,6 @@ _connector-tests filter:
 fleet-probe-check binary:
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} uv run --no-project python .github/scripts/fleet-probe-smoke.py "$1" cargo test-clif --locked -p mash-fleet --profile ci --run-ignored only --no-tests fail -E 'test(probe_checks_without_ingestion_and_refreshes_only_when_requested)'
 
-# The dashboard's formatting, dependencies, types, unit tests and production build
-[group('test')]
-dashboard-check:
-    pnpm --dir dashboard lint
-    pnpm --dir dashboard knip
-    {{ DEV_RUN }} pnpm --dir dashboard check
-    {{ DEV_RUN }} pnpm --dir dashboard test
-    {{ DEV_RUN }} pnpm --dir dashboard build
-
-# Real server/client processes, PostgreSQL and Qdrant in Chromium and phone WebKit
-[group('test')]
-[positional-arguments]
-dashboard-service-browser *args:
-    {{ DEV_RUN }} pnpm --dir dashboard test:browser --config playwright.service.config.ts "$@"
-
 # Documentation content, site types, rendering tests and production output
 [group('test')]
 docs-check:
@@ -221,44 +182,21 @@ docs-check:
     {{ DEV_RUN }} pnpm --dir site test
     {{ DEV_RUN }} pnpm --dir site build
 
-# Documentation navigation through the built site
-[group('test')]
-[positional-arguments]
-docs-browser *args: docs-demo
-    {{ DEV_RUN }} pnpm --dir site test:browser "$@"
-
-[private]
-docs-demo:
-    {{ DEV_RUN }} pnpm --dir dashboard build:demo
-    pnpm --dir site add-demo
-
 # Production HTTP contracts against an explicitly configured disposable backend
 [group('test')]
 test-service:
     {{ just }} test mash-server --test service_contract --run-ignored ignored-only
 
-# The dashboard's unit tests that import what changed since origin/main
+# Compare pages with their committed pictures: [site] [--exact] [--no-build]
 [group('test')]
 [positional-arguments]
-test-changed *args:
-    pnpm --dir dashboard test:changed "$@"
-
-# The dashboard browser specs a change can affect: [FILES] [-- PLAYWRIGHT ARGUMENTS]
-[group('test')]
-[positional-arguments]
-e2e-affected *args:
-    {{ DEV_RUN }} pnpm --dir dashboard e2e:affected "$@"
-
-# Compare pages with their committed pictures: [dashboard|site|all] [--exact] [--no-build]
-[group('test')]
-[positional-arguments]
-visual package='all' *args:
+visual package='site' *args:
     bash tools/visual.sh "$@"
 
-# Take the pictures again after a deliberate change: [dashboard|site|all]
+# Take the pictures again after a deliberate change: [site]
 [group('test')]
 [positional-arguments]
-visual-update package='all' *args:
+visual-update package='site' *args:
     bash tools/visual.sh "$1" --update "${@:2}"
 
 # Hook checks; MASH_RECALL_TEST_BINARY enables the real-service regression
@@ -317,7 +255,7 @@ verify-project-reports plans='':
 
 # Formatting checks, frontend lints and new PostgreSQL migration checks
 [group('quality')]
-lint: lint-rust lint-dashboard lint-site lint-raycast lint-migrations
+lint: lint-rust lint-site lint-raycast lint-migrations
 
 # rustfmt's check for the workspace and the desktop app
 [group('quality')]
@@ -329,11 +267,6 @@ lint-rust:
 [group('quality')]
 lint-migrations base='':
     bash tools/lint-postgres-migrations.sh {{ quote(base) }}
-
-# Biome's check of dashboard/
-[group('quality')]
-lint-dashboard:
-    pnpm --dir dashboard lint
 
 # Biome's check of site/
 [group('quality')]
@@ -351,17 +284,15 @@ lint-raycast:
 clippy *args='--all-targets':
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=0 cargo clippy "$@" -- -D warnings
 
-# Rewrite formatting: rustfmt for the workspace and the desktop app, Biome in dashboard/
+# Rewrite formatting: rustfmt for the workspace and the desktop app
 [group('quality')]
 fmt:
     cargo fmt
     cargo fmt --manifest-path desktop/src-tauri/Cargo.toml
-    pnpm --dir dashboard format
 
-# Type checks: svelte-check in dashboard/, Astro and tsc in site/
+# Type checks: Astro and tsc in site/
 [group('quality')]
 typecheck:
-    pnpm --dir dashboard check
     pnpm --dir site check
 
 # The dependency policy in deny.toml: advisories, licences, bans and sources
@@ -369,10 +300,9 @@ typecheck:
 deny:
     cargo deny check
 
-# Unused files, exports, types and dependencies in dashboard/, site/ and raycast/
+# Unused files, exports, types and dependencies in site/ and raycast/
 [group('quality')]
 knip:
-    pnpm --dir dashboard knip
     pnpm --dir site knip
     npm --prefix raycast run knip
 
@@ -537,11 +467,6 @@ mutation-tools:
 mutation-check:
     {{ DEV_RUN }} bash tools/mutation-check.sh
 
-# The dashboard service authentication and schema mutation audit
-[group('quality')]
-mutation-services:
-    {{ DEV_RUN }} bash tools/mutation-check.sh --services
-
 # The certification mutation audit (Store::certify)
 [group('quality')]
 mutation-certification:
@@ -627,18 +552,7 @@ release version dry_run='' resume='':
 
 # ---- design -----------------------------------------------------------------
 
-# Build and serve main's Storybook on the tailnet, or refresh it (--status, --stop, --refresh)
-[group('design')]
-[positional-arguments]
-storybook-serve *args:
-    bash tools/storybook-serve.sh "$@"
-
-# Build the dashboard's static Storybook into dashboard/storybook-static
-[group('design')]
-storybook-build:
-    {{ DEV_RUN }} pnpm --dir dashboard storybook:build
-
-# Take the guides' dashboard screenshots again (assets/screenshots)
+# Take the guides' screenshots again (assets/screenshots)
 [group('design')]
 [positional-arguments]
 screenshots *args:

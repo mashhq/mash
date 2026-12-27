@@ -1,8 +1,8 @@
-//! A run through the dashboard's relay, end to end: a real `mash dash`
-//! relays an estimate, a start, the run's progress, a chat's notes, a
-//! correction and Summarize to the service, which annotates with a made-up
-//! model service in both passes and keeps what passed.
-use super::support::{HANG_GUARD, mash_command, mash_process};
+//! A run through the service's annotation API, end to end: the service
+//! answers an estimate, a start, the run's progress, a chat's notes, a
+//! correction and the chat's chapters, annotating with a made-up model
+//! service in both passes and keeping what passed.
+use super::support::{HANG_GUARD, mash_command};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -111,8 +111,8 @@ pub(super) fn history(path: &std::path::Path) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL and Qdrant"]
-#[expect(clippy::too_many_lines, reason = "one run through the relay, in order")]
-async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() {
+#[expect(clippy::too_many_lines, reason = "one run through the API, in order")]
+async fn an_annotation_run_its_notes_a_correction_and_titles() {
     let directory = tempfile::tempdir().unwrap();
     let base = model().await;
     let service =
@@ -146,43 +146,21 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
         String::from_utf8_lossy(&indexed.stderr)
     );
 
-    let address = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap();
-    let mut dash = mash_process()
-        .arg("--config")
-        .arg(&config)
-        .args(["dash", "--listen", &address.to_string()])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-    let url = format!("http://{address}");
-    let client = reqwest::Client::new();
+    let url = service.url.clone();
+    let client = mash_server::test_support::client();
     let began = Instant::now();
-    while client
-        .get(format!("{url}/api/annotations/run"))
-        .send()
-        .await
-        .is_err()
-    {
-        assert!(
-            began.elapsed() < Duration::from_secs(60),
-            "the dashboard did not start"
-        );
-        tokio::time::sleep(Duration::from_millis(100)).await;
-    }
     let node = service.identity.node_id.clone();
-    let post = |path: &str, body: Value| {
-        client
-            .post(format!("{url}{path}"))
-            .header("origin", &url)
-            .json(&body)
-            .send()
-    };
-    let target = json!({"chats": [{"id": "thread", "node": node}], "retry_failed": false});
-    let estimate: Value = post("/api/annotations/estimate", target.clone())
+    let post = |path: &str, body: Value| client.post(format!("{url}{path}")).json(&body).send();
+    let idle: Value = post("/v1/annotations/runs/status", json!({}))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(idle["enabled"], true, "{idle}");
+    assert!(idle["run"].is_null(), "{idle}");
+    let target = json!({"chats": [{"node_id": node, "chat_id": "thread"}], "retry_failed": false});
+    let estimate: Value = post("/v1/annotations/estimate", target.clone())
         .await
         .unwrap()
         .json()
@@ -190,14 +168,11 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
         .unwrap();
     assert_eq!(estimate["to_annotate"], 1, "{estimate}");
     assert_eq!(estimate["chapters"], 2, "{estimate}");
-    let mut start = target.clone();
-    start["token"] = estimate["token"].clone();
-    let started = post("/api/annotations/start", start).await.unwrap();
+    let start = json!({"selection": target, "token": estimate["token"]});
+    let started = post("/v1/annotations/runs", start).await.unwrap();
     assert!(started.status().is_success());
     let run = loop {
-        let status: Value = client
-            .get(format!("{url}/api/annotations/run"))
-            .send()
+        let status: Value = post("/v1/annotations/runs/status", json!({}))
             .await
             .unwrap()
             .json()
@@ -221,20 +196,21 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
         (json!("finished"), json!(1), json!(2))
     );
 
-    let read: Value = client
-        .get(format!("{url}/api/annotations/chat?id=thread&node={node}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let read: Value = post(
+        "/v1/annotations/chat",
+        json!({"node_id": node, "chat_id": "thread"}),
+    )
+    .await
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
     let annotation = &read["annotation"];
     assert_eq!(annotation["annotator_version"], 7);
     assert_eq!(read["chapters"].as_array().unwrap().len(), 2);
     let corrected = post(
-        "/api/annotations/correct",
-        json!({"operation_id": "click-1", "id": "thread", "node": node,
+        "/v1/annotations/correct",
+        json!({"operation_id": "click-1", "chat_id": "thread", "node_id": node,
                "revision": annotation["revision"], "correction": {"kind": "outcome", "value": "partly"}}),
     )
     .await
@@ -242,28 +218,27 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
     assert!(corrected.status().is_success());
     let corrected: Value = corrected.json().await.unwrap();
     assert_eq!(corrected["annotation"]["source"], "person");
-    // The page that read the notes before is refused.
+    // A correction against the notes as they were read before is refused.
     let stale = post(
-        "/api/annotations/correct",
-        json!({"operation_id": "click-2", "id": "thread", "node": node,
+        "/v1/annotations/correct",
+        json!({"operation_id": "click-2", "chat_id": "thread", "node_id": node,
                "revision": annotation["revision"], "correction": {"kind": "wrong"}}),
     )
     .await
     .unwrap();
     assert_eq!(stale.status(), reqwest::StatusCode::CONFLICT);
     // The run summarized the chat: its chapters carry the titles it wrote.
-    let summarized: Value = client
-        .get(format!("{url}/api/chapters?id=thread&node={node}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let summarized: Value = post(
+        "/v1/chapters",
+        json!({"node_id": node, "chat_id": "thread"}),
+    )
+    .await
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
     assert_eq!(
         summarized["chapters"][0]["title"], "Fixture part 1",
         "{summarized}"
     );
-    let _ = dash.kill();
-    let _ = dash.wait();
 }

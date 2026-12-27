@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 
 /// The guides, each with the page it is published at on the documentation
 /// site.
-const GUIDES: [(&str, &str, &str); 24] = [
+const GUIDES: [(&str, &str, &str); 21] = [
     (
         "quick-start",
         "Quick start",
@@ -53,16 +53,6 @@ const GUIDES: [(&str, &str, &str); 24] = [
         include_str!("../../../../../docs/mcp.md"),
     ),
     (
-        "dashboard",
-        "Dashboard",
-        include_str!("../../../../../docs/dashboard.md"),
-    ),
-    (
-        "dashboard-settings",
-        "Change dashboard settings",
-        include_str!("../../../../../docs/dashboard-settings.md"),
-    ),
-    (
         "mashy",
         "Ask Mashy",
         include_str!("../../../../../docs/mashy.md"),
@@ -76,11 +66,6 @@ const GUIDES: [(&str, &str, &str); 24] = [
         "themes",
         "Find themes and related chats",
         include_str!("../../../../../docs/themes.md"),
-    ),
-    (
-        "dashboard-access",
-        "Open the dashboard on another device",
-        include_str!("../../../../../docs/dashboard-access.md"),
     ),
     (
         "services",

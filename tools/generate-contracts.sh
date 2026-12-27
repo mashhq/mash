@@ -11,9 +11,6 @@
 #   plugins/mash/skills/history/SKILL.md, .../contract.json
 #                       tools/generate-history-skill.sh
 #   docs/tools.md       mash-mcp's tool_reference_is_current, MASH_WRITE_TOOL_REFERENCE=1
-#   dashboard/openapi.json, dashboard/src/lib/contract.ts
-#                       mash-dash's committed_contract_matches_the_routes,
-#                       MASH_WRITE_CONTRACT=1, then openapi-typescript (pnpm contract)
 #   docs/internal/shared-server-openapi.json
 #                       mash-server's committed_server_contract_matches_the_routes,
 #                       MASH_WRITE_CONTRACT=1
@@ -29,8 +26,6 @@ generated=(
     plugins/mash/skills/history/SKILL.md
     plugins/mash/skills/history/contract.json
     docs/tools.md
-    dashboard/openapi.json
-    dashboard/src/lib/contract.ts
     docs/internal/shared-server-openapi.json
 )
 if [[ ${1:-} == --list ]]; then
@@ -38,12 +33,11 @@ if [[ ${1:-} == --list ]]; then
     exit 0
 fi
 [[ $# -gt 0 ]] || set -- "${generated[@]}"
-history=no tools=no dashboard=no server=no
+history=no tools=no server=no
 for file in "$@"; do
     case "$file" in
         plugins/mash/skills/history/SKILL.md | plugins/mash/skills/history/contract.json) history=yes ;;
         docs/tools.md) tools=yes ;;
-        dashboard/openapi.json | dashboard/src/lib/contract.ts) dashboard=yes ;;
         docs/internal/shared-server-openapi.json) server=yes ;;
         *) echo "generate-contracts: $file is not a generated contract file (see --list)" >&2; exit 2 ;;
     esac
@@ -72,16 +66,3 @@ if [[ $history == yes ]]; then
 fi
 [[ $tools == no ]] || write mash-mcp tool_reference_is_current MASH_WRITE_TOOL_REFERENCE
 [[ $server == no ]] || write mash-server committed_server_contract_matches_the_routes MASH_WRITE_CONTRACT "${server_linker[@]}"
-if [[ $dashboard == yes ]]; then
-    write mash-dash committed_contract_matches_the_routes MASH_WRITE_CONTRACT
-    # pnpm contract, from this checkout's node_modules or the main checkout's.
-    main_checkout=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
-    generator=''
-    for modules in dashboard/node_modules "$main_checkout/dashboard/node_modules"; do
-        [[ ! -x $modules/.bin/openapi-typescript ]] || { generator=$modules/.bin/openapi-typescript; break; }
-    done
-    [[ -n $generator ]] || { say 'dashboard/node_modules is missing; run pnpm install --frozen-lockfile in dashboard/'; exit 1; }
-    [[ $generator == /* ]] || generator=$PWD/$generator
-    say 'writing dashboard/src/lib/contract.ts'
-    (cd dashboard && "$generator" openapi.json -o src/lib/contract.ts > /dev/null)
-fi

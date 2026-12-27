@@ -14,7 +14,6 @@ pub const FILES: &[(&str, &str)] = &[
     file!("skills/analyze/SKILL.md"),
     file!("skills/brief/SKILL.md"),
     file!("skills/check/SKILL.md"),
-    file!("skills/dashboard/SKILL.md"),
     file!("skills/export/SKILL.md"),
     file!("skills/forget/SKILL.md"),
     file!("skills/handoff/SKILL.md"),

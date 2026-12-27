@@ -1,9 +1,0 @@
-node_modules/
-dist/
-dist-demo/
-dist-mcp-app/
-.svelte-check/
-visual/results/
-visual/report/
-test-results/
-storybook-static/

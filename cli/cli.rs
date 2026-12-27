@@ -6,7 +6,7 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::Parser;
 
 use crate::AppError;
 use crate::core::{self, IndexRequest, Operation, Paths, Request};
@@ -15,8 +15,6 @@ mod analytics;
 mod connectors;
 mod help;
 use help::version_info;
-mod dashboard;
-use dashboard::dash;
 mod models;
 use models::ModelsCommand;
 mod services;
@@ -64,32 +62,6 @@ pub(crate) struct Cli {
 mod commands;
 use commands::Command;
 
-#[derive(Debug, Clone, Subcommand)]
-enum DashCommand {
-    /// Keep the dashboard running and open it from your other devices over
-    /// Tailscale, behind a sign-in. Prints the address, a one-time code and a
-    /// QR code to scan.
-    Remote {
-        /// Port for the dashboard on this machine and in its address.
-        #[arg(long, default_value_t = 8790)]
-        port: u16,
-        /// Make the address reachable from the public internet with Tailscale
-        /// Funnel, for devices that are not on your tailnet. The sign-in is
-        /// then all that protects your history. Needs --port 443, 8443 or 10000.
-        #[arg(long)]
-        public: bool,
-        /// Print a fresh one-time code for signing another device in.
-        #[arg(long, conflicts_with_all = ["qr", "remove"])]
-        code: bool,
-        /// Show the sign-in QR code again.
-        #[arg(long, conflicts_with = "remove")]
-        qr: bool,
-        /// Stop serving and remove the service; the token is kept.
-        #[arg(long)]
-        remove: bool,
-    },
-}
-
 pub(super) fn run<I, T>(args: I) -> Result<Response, AppError>
 where
     I: IntoIterator<Item = T>,
@@ -105,7 +77,7 @@ where
     };
     let long_lived = matches!(
         cli.command,
-        Command::Mcp { .. } | Command::Dash { .. } | Command::Index { watch: true, .. }
+        Command::Mcp { .. } | Command::Index { watch: true, .. }
     );
     if long_lived {
         crate::platform::release_installed_executable();
@@ -122,9 +94,7 @@ where
         let occasion = match &cli.command {
             // A front reads no configuration: its back end warms up.
             Command::Mcp { .. } if !crate::mcp::front::is_back_end() => None,
-            Command::Mcp { .. } | Command::Dash { command: None, .. } => {
-                Some(Occasion::LongRunning)
-            }
+            Command::Mcp { .. } => Some(Occasion::LongRunning),
             Command::Index { watch: false, .. } => Some(Occasion::CatchUp),
             _ => None,
         };
@@ -138,14 +108,7 @@ where
             })
             .map(|task| runtime.spawn(task))
     };
-    if matches!(cli.command, Command::Dash { .. }) {
-        let paths = Paths {
-            config: cli.config,
-            models_dir: cli.models_dir,
-        };
-        dash(&runtime, paths, cli.command)?;
-        Ok(Response::ServerStopped)
-    } else if let Command::Mcp { lean } = cli.command {
+    if let Command::Mcp { lean } = cli.command {
         let paths = Paths {
             config: cli.config,
             models_dir: cli.models_dir,
@@ -618,8 +581,7 @@ mod tests {
                 "connectors",
                 "uninstall",
                 "usage",
-                "mcp",
-                "dash"
+                "mcp"
             ]
         );
     }

@@ -25,7 +25,6 @@ console = ["mash-app/console"]
 
 [dependencies]
 mash-app = { path = "../app" }
-mash-dash = { path = "../crates/mash-dash" }
 mash-mcp = { path = "../crates/mash-mcp" }
 mash-model = { path = "../crates/mash-model" }
 clap = { version = "4.6.1", features = ["derive"] }

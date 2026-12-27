@@ -1,6 +1,4 @@
-use super::{
-    DashCommand, ModelsCommand, SearchArguments, ServicesCommand, analytics, request, usage,
-};
+use super::{ModelsCommand, SearchArguments, ServicesCommand, analytics, request, usage};
 use crate::provider::Provider;
 use clap::Subcommand;
 use std::path::PathBuf;
@@ -280,26 +278,5 @@ pub(super) enum Command {
         /// indexes or maintains is offered.
         #[arg(long)]
         lean: bool,
-    },
-    /// Serve the dashboard (history is read-only; service management is opt-in).
-    #[command(args_conflicts_with_subcommands = true)]
-    Dash {
-        #[command(subcommand)]
-        command: Option<DashCommand>,
-        /// Address to listen on; loopback by default.
-        #[arg(long, value_name = "ADDRESS", default_value = "127.0.0.1:8790")]
-        listen: std::net::SocketAddr,
-        /// Another name browsers use for this dashboard, such as the HTTPS name a
-        /// reverse proxy or `tailscale serve` gives it; repeatable. Requires
-        /// --access-token-env.
-        #[arg(long, value_name = "HOST")]
-        allow_host: Vec<String>,
-        /// Environment variable holding a token of at least 32 characters that
-        /// every visitor signs in with.
-        #[arg(long, value_name = "NAME")]
-        access_token_env: Option<String>,
-        /// Local service allowlist and authentication (TOML).
-        #[arg(long, value_name = "PATH")]
-        services_config: Option<PathBuf>,
     },
 }

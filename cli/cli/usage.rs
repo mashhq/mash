@@ -1,8 +1,8 @@
 //! `mash usage on|off|clear`, and recording each command this program runs in
 //! the usage log. Mash only keeps the log; it is a plain SQLite file to query
 //! with any SQLite tool. A command is recorded once, here at its boundary, with the arguments
-//! Clap parsed. `mash mcp` and `mash dash` are not recorded as commands: they
-//! are servers, and record each tool call or request they serve instead.
+//! Clap parsed. `mash mcp` is not recorded as a command: it is a server,
+//! and records each tool call it serves instead.
 use std::ffi::OsString;
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -109,7 +109,7 @@ pub(crate) struct Pending {
 }
 
 /// Start recording the command `arguments` names, unless it is a server
-/// (`mcp`, `dash`), `usage` itself, `uninstall`, or does not parse.
+/// (`mcp`), `usage` itself, `uninstall`, or does not parse.
 pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
     let started = Started::now();
     let mut command = Cli::command();
@@ -138,7 +138,7 @@ pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
         .map_or_else(crate::config::default_path, Ok)
         .ok()?;
     usage::resume_delivery(&configuration);
-    if matches!(command, Some("mcp" | "dash")) {
+    if matches!(command, Some("mcp")) {
         return None;
     }
     Some(Pending {

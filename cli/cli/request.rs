@@ -271,10 +271,7 @@ impl Cli {
             Command::Uninstall { yes } => {
                 Operation::Uninstall(crate::core::uninstall::Request { apply: yes })
             }
-            Command::Mcp { .. }
-            | Command::Dash { .. }
-            | Command::Usage { .. }
-            | Command::Connectors { .. } => {
+            Command::Mcp { .. } | Command::Usage { .. } | Command::Connectors { .. } => {
                 return Err(AppError::usage(
                     "server and usage commands must run as process commands",
                 ));

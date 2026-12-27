@@ -2410,7 +2410,6 @@ dependencies = [
  "cc",
  "mash-app",
  "mash-cli",
- "mash-dash",
  "mash-history",
  "mash-ingest",
  "mash-model",
@@ -2476,7 +2475,6 @@ dependencies = [
  "futures-util",
  "inquire",
  "mash-app",
- "mash-dash",
  "mash-mcp",
  "mash-model",
  "pulldown-cmark",
@@ -2485,37 +2483,6 @@ dependencies = [
  "shlex",
  "tempfile",
  "tokio",
-]
-
-[[package]]
-name = "mash-dash"
-version = "0.1.0"
-dependencies = [
- "aide",
- "async-stream",
- "axum",
- "base64 0.22.1",
- "blake3",
- "futures-util",
- "getrandom 0.4.3",
- "hex",
- "jiff 1.0.1",
- "mash-app",
- "mash-ingest",
- "mash-model",
- "regex",
- "reqwest",
- "rig-core",
- "rusqlite",
- "schemars 1.2.2",
- "serde",
- "serde_json",
- "serde_path_to_error",
- "tempfile",
- "tokio",
- "toml",
- "tower-http",
- "tracing",
 ]
 
 [[package]]

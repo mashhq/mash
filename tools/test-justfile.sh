@@ -57,8 +57,8 @@ done < "$scratch/invocations"
 
 # Arguments and settings reach the commands.
 dry() { just --dry-run "$@" 2>&1; }
-[[ $(dry DEV_RUN= DEV_TARGET_DIR=/target iterate 'test(a)' --package mash-dash --targets all | tail -n 1) == \
-    *'CARGO_TARGET_DIR="/target" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_ITERATE_LAUNCHER="" MASH_ITERATE_PACKAGE="mash-dash" bash tools/build-dev-linux.sh --focused "${focus}" --all-targets' ]] ||
+[[ $(dry DEV_RUN= DEV_TARGET_DIR=/target iterate 'test(a)' --package mash-mcp --targets all | tail -n 1) == \
+    *'CARGO_TARGET_DIR="/target" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_ITERATE_LAUNCHER="" MASH_ITERATE_PACKAGE="mash-mcp" bash tools/build-dev-linux.sh --focused "${focus}" --all-targets' ]] ||
     fail 'iterate does not pass its package, targets and settings'
 # Without a setting, each checkout builds into its own target (tools/target-dir.sh).
 [[ $(just --evaluate DEV_TARGET_DIR) == "$(bash tools/target-dir.sh)" ]] ||

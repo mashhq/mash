@@ -14,7 +14,10 @@ use serde_json::{Value, json};
 const TOOL: &str = "insights_activity_chart";
 const URI: &str = "ui://mash/insights-activity.html";
 const MIME: &str = "text/html;profile=mcp-app";
-const HTML: &str = include_str!(concat!(env!("OUT_DIR"), "/insights-activity.html"));
+// The MCP App page was built by the dashboard frontend, which the product
+// no longer ships; the tool below answers without it, and the resource is
+// simply not offered (the same state as a build made without the page).
+const HTML: &str = "";
 const DAY_MS: i64 = 86_400_000;
 
 pub(super) fn available() -> bool {

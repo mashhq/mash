@@ -9,10 +9,9 @@ use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
 
 use mash_app::{
-    BROKEN_PIPE, blocking, chat_catalog, config, core, observability, records, remote, runtime,
+    BROKEN_PIPE, blocking, chat_catalog, config, core, observability, records, runtime,
     search_filter, search_results, semantic, shared, usage, views, watch, write_json,
 };
-use mash_dash as dash;
 use mash_mcp as mcp;
 use mash_model::{AppError, platform, provider, redaction, role};
 use serde::Serialize;
@@ -21,13 +20,8 @@ use serde::Serialize;
 pub use mash_mcp::guidance::{generate_history_skill, validate_history_release};
 
 fn mash_description() -> &'static str {
-    if dash::has_web_dashboard() {
-        "Search saved coding-agent chats. Open the browser dashboard with mash dash, \
-         or connect an agent with mash init."
-    } else {
-        "Search saved coding-agent chats from the terminal with mash search, \
-         or connect an agent with mash init."
-    }
+    "Search saved coding-agent chats from the terminal with mash search, \
+     or connect an agent with mash init."
 }
 
 /// Runs mash with the process arguments, writing JSON or serving stdio MCP.
@@ -161,7 +155,7 @@ fn respond(
                 let _ = write_json(stderr, &error);
                 return error.code;
             };
-            let summary = report.terminal_summary(dash::has_web_dashboard());
+            let summary = report.terminal_summary();
             write_summary(stdout, stderr, value, &summary)
         }
         Ok(cli::Response::InitCancelled { .. }) if terminal => 0,

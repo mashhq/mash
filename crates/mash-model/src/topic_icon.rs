@@ -1,11 +1,11 @@
 //! The fixed list of topic icons: what a memory record or an item of Your
-//! month is about, as one of a few dozen glyphs the dashboard draws on a tile.
+//! month is about, as one of a few dozen glyphs a surface draws on a tile.
 //!
 //! `topic_icons.json` beside this file is the list's one source: each name
 //! with its label, its group and the words the nearest-label match reads.
-//! The variants here, the Python runtime's names
-//! (`insights/src/mash/insights/reflection/icons.py`) and the dashboard's
-//! glyphs (`dashboard/src/lib/topicIcons.ts`) are each tested against it.
+//! The variants here and the Python runtime's names
+//! (`insights/src/mash/insights/reflection/icons.py`) are each tested
+//! against it.
 //!
 //! Agents send these names once a release has them, so the list only grows:
 //! never remove or rename one. A name this build does not know reads as

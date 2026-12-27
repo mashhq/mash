@@ -16,9 +16,9 @@ use crate::{
     },
 };
 
-mod dashboard;
 mod events;
 mod lifecycle;
+mod memory_queries;
 mod reflection;
 mod reviews;
 mod scope;
