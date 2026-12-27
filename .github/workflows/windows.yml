@@ -3,11 +3,8 @@ name: Windows
 # Proves the binary builds, starts, sets up and searches on a
 # native Windows runner, and that the library and CLI tests pass there.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  merge_group:
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:

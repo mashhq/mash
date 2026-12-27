@@ -3,13 +3,8 @@
 name: Dependency advisories
 
 on:
-  push:
-    branches: [main]
-    paths: [Cargo.lock, deny.toml, .github/workflows/dependencies.yml]
-  pull_request:
-    paths: [Cargo.lock, deny.toml, .github/workflows/dependencies.yml]
-  schedule:
-    - cron: "17 5 * * *"
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:

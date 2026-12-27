@@ -1,8 +1,8 @@
 name: Connector release canaries
 
 on:
-  schedule:
-    - cron: '17 * * * *'
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
     inputs:
       channel:

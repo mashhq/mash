@@ -1,21 +1,9 @@
 name: Documentation
 
 on:
-  push:
-    branches: [main]
-    paths: ['docs/**', 'site/**', 'README.md', 'dashboard/**', 'tools/visual.sh', '.github/workflows/docs.yml']
-  # A pull request and the merge queue have no path filter: the ruleset for
-  # main requires this workflow's last job, and a workflow that does not start
-  # reports nothing. The `changes` job skips the work instead.
-  pull_request:
-    branches: [main]
-  merge_group:
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
-  # A release adds packages to the apt repository; republish so they are served.
-  workflow_run:
-    workflows: [Release]
-    types: [completed]
-
 permissions:
   contents: read
 

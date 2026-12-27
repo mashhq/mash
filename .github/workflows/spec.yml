@@ -1,13 +1,8 @@
 name: spec
 
 on:
-  push:
-    paths:
-      - "spec/**"
-      - ".github/workflows/spec.yml"
-  pull_request:
-    paths:
-      - "spec/**"
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 jobs:

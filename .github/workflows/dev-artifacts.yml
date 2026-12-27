@@ -12,19 +12,8 @@ name: Dev artifacts
 # warms caches for every target; dependency/compiler/profile changes warm them
 # immediately. A manual run can rebuild an expired or missing exact-SHA artifact.
 on:
-  merge_group:
-  push:
-    branches: [main]
-    paths:
-      - '**/Cargo.toml'
-      - Cargo.lock
-      - rust-toolchain.toml
-      - .cargo/**
-      - .github/workflows/build-binaries.yml
-      - .github/workflows/dev-artifacts.yml
-      - .github/actions/rust-toolchain/**
-  schedule:
-    - cron: '10 1 * * *'
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:

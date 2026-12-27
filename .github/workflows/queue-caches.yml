@@ -11,16 +11,8 @@ name: Queue caches
 # keeps its x64 and Linux dependencies itself, in its `warm` job. See "The
 # merge queue's caches" in docs/internal/development.md.
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - docs/**
-      - site/**
-      - raycast/**
-  # Daily, so the compiler cache's entries are read at least that often and
-  # none is pruned while still in use; see `ci-compiler`.
-  schedule:
-    - cron: "40 1 * * *"
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:

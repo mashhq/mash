@@ -1,13 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  # The merge queue's run of a change on top of main; see "The merge queue" in
-  # docs/internal/development.md.
-  merge_group:
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
     inputs:
       deploy:

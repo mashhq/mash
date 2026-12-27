@@ -5,11 +5,8 @@ name: Front ends
 # itself always runs, so its last job is one status, which the ruleset for
 # main requires on a pull request and in the merge queue.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  merge_group:
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:

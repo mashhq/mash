@@ -18,17 +18,8 @@ name: Desktop
 # `commit` set to the last good commit: it is built again under a higher
 # build number, which every installed app then takes as its next update.
 on:
-  push:
-    branches: [main]
-    paths:
-      - desktop/**
-      - dashboard/**
-      - .github/workflows/desktop.yml
-  pull_request:
-    paths:
-      - desktop/**
-      - dashboard/**
-      - .github/workflows/desktop.yml
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
     inputs:
       commit:

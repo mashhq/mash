@@ -4,9 +4,8 @@ name: Desktop check
 # merges, and macOS reports its result independently. desktop.yml also builds
 # the engine and the installers on main.
 on:
-  pull_request:
-    branches: [main]
-  merge_group:
+  # Dispatch-only since 2026-12-26: automatic CI stays off (factory
+  # DECISIONS I298). Fire manually for on-demand verification.
   workflow_dispatch:
 
 permissions:
