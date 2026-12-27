@@ -513,9 +513,35 @@ seams:
     grade: leaky
     lanes: assigned-only
     scope: ["crates/mash-mcp/**"]
-    verify: ["just test mash-mcp"]
+    verify: ["just test-mcp-hermetic"]
     collisions: [protocol-version, analytics-semantics]
-    note: front.json is frozen (grow-only); no lane changes it, ever.
+    note: >-
+      front.json is frozen (grow-only); no lane changes it, ever. The
+      verify entry is the hermetic lane verify from the seam campaign's T1
+      conversion: per-tool wire-contract fixtures plus every mash-mcp test
+      that needs no deploy stack. The service-level portion (the
+      #[ignore]d tests and the tool_contracts service trial) is split out
+      under its own named entry, just test-mcp-service, whose standing
+      home is every production join and every campaign landing touching
+      S3, with the deploy stack up, owned by the serial track; in the
+      checked-in CI the rust job runs the model-free service-level
+      selection (the real_models tests stay with the rust-models job,
+      and the full recipe runs where models are installed). The
+      hermetic suite is never the only coverage. T1 attempted the
+      conditional lane-safe claim via a manifest split (a child seam
+      excluding src/analytics/**, the frozen front and the schema files)
+      and closed at the fallback this entry records: the seam checker
+      cannot enforce the narrower opening — it admits a lane on a
+      lane-safe seam without the residual collision assignments, and
+      admits an explicit lane scope into excluded paths when no competing
+      lane exists (demonstrated 2026-12-27; confirmed by the campaign's
+      cross-family evaluator). The grade therefore stays leaky,
+      assigned-only, unchanged. Manifest staleness named at the T1
+      baseline, for the serial track's removals correction, not this
+      diff: the dashboard seams below still name the removed dashboard
+      (verify 'just dashboard-check', dashboard-shell and
+      openapi-generated scopes) — 8 pre-existing seams-check errors,
+      identical before and after this change.
 
   # --- S4: HTTP API + the app core beneath it ---------------------------------
   - id: http-api

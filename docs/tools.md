@@ -212,7 +212,7 @@ read tools against your own history.
 </details>
 
 <details class="mash-tool read" id="tool-project_brief">
-<summary><span class="badge">READ</span><code>project_brief</code><span class="about">Get a cited catch-up on one project across its chats: work by topic, saved decisions, recorded outcomes and failures, explicit handoffs, and annotation coverage.</span></summary>
+<summary><span class="badge">READ</span><code>project_brief</code><span class="about">Get a cited catch-up on one project across its chats: saved decisions, recorded outcomes and failures, and explicit handoffs.</span></summary>
 <ul>
 <li>Supply the project key, folder or exact display name.</li>
 <li>Defaults to the last 14 days.</li>
@@ -323,7 +323,7 @@ read tools against your own history.
 <div class="param"><span class="name"><code>calculations</code><small>list of object (<code>AnalyticsBuilderCalculation</code>)</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>evidence</code><small>object</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>filter</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>grain</code><small>one of <code>chats</code>, <code>messages</code>, <code>turns</code>, <code>tool_calls</code>, <code>sessions</code>, <code>annotations</code>, <code>annotation_facts</code>, <code>chat_topics</code>, <code>chat_subjects</code></small></span><span class="about">annotations: Each chat's annotations, one row per annotator, version and content. annotation_facts: The claims annotations make, one row each, citing a message. chat_topics: Each chat's topics, one row per chat and topic at every level. chat_subjects: The subjects each chat's choices name, one row per chat and subject.</span></div>
+<div class="param"><span class="name"><code>grain</code><small>one of <code>chats</code>, <code>messages</code>, <code>turns</code>, <code>tool_calls</code>, <code>sessions</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>group_by</code><small>list of object</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>having</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about"></span></div>
@@ -404,38 +404,14 @@ read tools against your own history.
 <summary><span class="badge">READ</span><code>analyze_history</code><span class="about">For 'What have I been working on?' or a project timeline, use request.action=project_timeline with project and optional days (default 30).</span></summary>
 <ul>
 <li>Returns dated chat spans, saved topic and outcome evidence when available, citations and coverage.</li>
-<li>For the stored dialogue topic hierarchy use request.action=stored_topics with an optional selection.</li>
-<li>It returns topic IDs, terms, member evidence and coverage without fitting a model.</li>
 <li>Explicit supplied categories remain named analyses.</li>
 <li>For a reflection use request.action=reflection with RFC3339 selection.start/end and time_zone to read facts and the saved writeup.</li>
 </ul>
 <p class="none">Takes no parameters.</p>
 </details>
 
-<details class="mash-tool write" id="tool-annotate">
-<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message.</span></summary>
-<ul>
-<li>Use chat to read saved notes and describe_analytics_builder to discover aggregate coverage measures before starting any annotation. estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
-<li>A run stops admitting chats once it would spend more than that estimate plus the group's margin (20% unless configured): its status then says over_estimate, what it wrote is kept, and a new estimate covers the rest, for the person to agree to again.</li>
-<li>One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections, and the notes of its chapters (a few summary sentences, friction and choices per chapter, each citing a message); claims name the chapter items they rest on in sources. background reads the service's background annotation, which the person may have opted into: its state (off, unapproved, paused with who paused it and why, limited until resumes_at, working, waiting), the chats it is sending, how many quiet chats are left (ready) and how many wait to go quiet (active), tokens and approximate dollars spent today and this month against its limits, and the projects, agents and chats left out.</li>
-<li>Approving, pausing, resuming and exclusions are the person's, in the dashboard's settings.</li>
-<li>Each run also groups the chats' topic phrases into named topics in levels (its estimate's topics part says what that adds); topics lists them, broadest first, with how many phrases still wait to be placed.</li>
-<li>Filter typed analytical selections by the returned topic IDs.</li>
-<li>Runs also merge the spellings of choices' subjects (pg, Postgres, PostgreSQL 19) into subjects with canonical names: topics lists them too.</li>
-</ul>
-<h4>Parameters</h4>
-<div class="params">
-<div class="param"><span class="name"><code>action</code><small>one of <code>estimate</code>, <code>start</code>, <code>status</code>, <code>cancel</code>, <code>chat</code>, <code>background</code>, <code>topics</code></small></span><span class="about">estimate (the default), status, chat, background and topics only read; start and cancel act. <small>Default <code>estimate</code>.</small></span></div>
-<div class="param"><span class="name"><code>chat_id</code><small>text</small></span><span class="about">chat: the chat's ID.</span></div>
-<div class="param"><span class="name"><code>node_id</code><small>text</small></span><span class="about">chat: the machine that holds it; this machine when left out.</span></div>
-<div class="param"><span class="name"><code>run</code><small>text</small></span><span class="about">cancel: the run's ID from status.</span></div>
-<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about">estimate, start, topics: which chats, by <code>scope</code> (a period, projects, agents, machines and topics, as the typed analytics builder takes them) with <code>nodes</code>, or by <code>chats</code>, each with its <code>node_id</code>.</span></div>
-<div class="param"><span class="name"><code>token</code><small>text</small></span><span class="about">start: the <code>token</code> of the estimate the person agreed to.</span></div>
-</div>
-</details>
-
 <details class="mash-tool read" id="tool-explore_links">
-<summary><span class="badge">READ</span><code>explore_links</code><span class="about">Read the links Mash already stores around one thing, the graph the dashboard's explorer draws: chats in projects, a chat's chapters, the subjects of its choices, the PRs, issues, commits and files it referenced (made, edited, read or mentioned), its topics and their parents, the chats a memory cites and links between memories. find gives nodes whose label contains a text; node (kind, scope, key as find returns them) gives its neighbours, a capped number per kind of link and direction, latest first, with how many more there are (more), each link's evidence message (open it with view) and how many selected chats the derived links cover.</span></summary>
+<summary><span class="badge">READ</span><code>explore_links</code><span class="about">Read the links Mash already stores around one thing, the stored link graph: chats in projects, the PRs, issues, commits and files a chat referenced (made, edited, read or mentioned), the chats a memory cites and links between memories. find gives nodes whose label contains a text; node (kind, scope, key as find returns them) gives its neighbours, a capped number per kind of link and direction, latest first, with how many more there are (more), each link's evidence message (open it with view) and how many selected chats the derived links cover.</span></summary>
 <ul>
 <li>Expand further by calling again with a neighbour.</li>
 <li>For counts across the whole history, query the graph_edges and graph_nodes views with query_analytics instead.</li>
@@ -443,7 +419,7 @@ read tools against your own history.
 <h4>Parameters</h4>
 <div class="params">
 <div class="param"><span class="name"><code>find</code><small>text</small></span><span class="about">Text a node's label contains (a project, chat title, topic, subject, file path, PR, commit or memory); give this or <code>node</code>.</span></div>
-<div class="param"><span class="name"><code>kinds</code><small>list of one of <code>project</code>, <code>chat</code>, <code>chapter</code>, <code>topic</code>, <code>subject</code>, <code>pull_request</code>, <code>issue</code>, <code>commit</code>, <code>file</code>, <code>memory</code></small></span><span class="about">Only these kinds of node.</span></div>
+<div class="param"><span class="name"><code>kinds</code><small>list of one of <code>project</code>, <code>chat</code>, <code>pull_request</code>, <code>issue</code>, <code>commit</code>, <code>file</code>, <code>memory</code></small></span><span class="about">Only these kinds of node.</span></div>
 <div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about">Neighbours per kind of link and direction (default 12, at most 50), or nodes found (default 20, at most 50).</span></div>
 <div class="param"><span class="name"><code>node</code><small>object</small></span><span class="about">The node to read the links of; give this or <code>find</code>.</span></div>
 <div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Authorized machines; all when absent.</span></div>

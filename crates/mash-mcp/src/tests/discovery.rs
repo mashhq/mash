@@ -49,6 +49,7 @@ fn assert_filter_schema(tools: &[rmcp::model::Tool]) {
     clippy::too_many_lines,
     reason = "exercise a complete SDK session including explicit index readiness"
 )]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     let dir = tempfile::tempdir().expect("temp");
     let backend = mash_server::test_support::Service::start(dir.path()).await;

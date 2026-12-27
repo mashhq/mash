@@ -1,5 +1,6 @@
 //! An initialized service can answer before its first canonical source arrives.
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn empty_service_answers_literal_word_and_typing_searches() {
     let root = tempfile::tempdir().unwrap();
     let service = mash_server::test_support::Service::start(root.path()).await;

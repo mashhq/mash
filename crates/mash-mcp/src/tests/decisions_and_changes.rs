@@ -105,6 +105,7 @@ async fn seed_trace(backend: &mash_server::test_support::Service) {
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn project_timeline_returns_scoped_chat_spans_without_raw_sql() {
     let root = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(root.path()).await;
@@ -208,6 +209,7 @@ async fn project_timeline_returns_scoped_chat_spans_without_raw_sql() {
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn decisions_and_changes_chain_citations_and_keep_scope_and_order() {
     let root = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(root.path()).await;

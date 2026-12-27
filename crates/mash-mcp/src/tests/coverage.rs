@@ -1,6 +1,7 @@
 use super::*;
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn scoped_status_reports_canonical_counts_without_proving_absence() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = super::workflows::decision_history(root.path()).await;

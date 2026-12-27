@@ -225,6 +225,7 @@ async fn wire_next(
     clippy::too_many_lines,
     reason = "wire-level handshake, live progress, token omission, and failure form one session"
 )]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn qdrant_indexing_streams_correlated_progress_before_the_tool_result() {
     let dir = tempfile::tempdir().unwrap();
     let config = dir.path().join("config.toml");

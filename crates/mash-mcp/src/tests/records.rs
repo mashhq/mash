@@ -1,6 +1,7 @@
 use super::*;
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = super::workflows::decision_history(root.path()).await;
@@ -73,6 +74,7 @@ async fn native_records_sdk_extraction_checkpoint_and_writer_admission() {
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn native_records_sdk_duplicate_suggestions_and_explicit_reuse() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = super::workflows::decision_history(root.path()).await;
@@ -139,6 +141,7 @@ fn assert_compact_list(compact: &rmcp::model::CallToolResult) {
     clippy::too_many_lines,
     reason = "one session shows every record read and write beside the writer gate"
 )]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = super::workflows::decision_history(root.path()).await;

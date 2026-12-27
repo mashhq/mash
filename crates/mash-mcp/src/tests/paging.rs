@@ -48,6 +48,7 @@ fn ids(page: &serde_json::Value) -> Vec<String> {
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn sdk_search_pages_continue_from_next_offset() {
     let directory = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(directory.path()).await;

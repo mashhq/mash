@@ -71,6 +71,7 @@ async fn unavailable_service_refuses_index_without_claiming_completion() {
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn qdrant_partial_indexing_streams_retry_status_before_mcp_error_and_recovers() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("broken.jsonl");

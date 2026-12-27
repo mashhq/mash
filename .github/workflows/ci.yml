@@ -241,8 +241,8 @@ jobs:
           fallback: none
       - name: Build CLI for acceptance tests
         run: |
-          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
-          bash tools/stage-connector-readers.sh target/debug
+          cargo build --locked --bin mash --bin mash-server
+          bash tools/stage-connector-readers.sh --profile target/debug
       - name: Verify plugin session recall hooks
         working-directory: plugins/mash/hooks
         run: |
@@ -278,6 +278,16 @@ jobs:
           --run-ignored only --no-tests fail -j 1
           -E 'test(service_writes_a_scoped_section_once_and_an_existing_month_stays_idle)
           or test(interpretation_reads_canonical_dialogue_and_calls_the_model_once_with_consent)'
+      - name: Verify MCP service-level contracts against PostgreSQL and Qdrant
+        # The standing home of the service-level half of test-mcp-service
+        # (seams.yaml, mcp-tools): the #[ignore]d service-level mash-mcp
+        # tests and the tool_contracts service trial, split out of the
+        # hermetic lane verify. The real_models tests stay with the
+        # rust-models job, which installs the models they need; the full
+        # recipe runs where models are installed.
+        run: >-
+          cargo nextest run -p mash-mcp --profile ci --run-ignored only
+          --no-tests fail -j 1 -E 'not test(real_models)'
       - run: cargo test --doc
       - run: sccache --show-stats
 
@@ -402,8 +412,8 @@ jobs:
           fallback: none
       - name: Build CLI and service for acceptance tests
         run: |
-          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
-          bash tools/stage-connector-readers.sh target/debug
+          cargo build --locked --bin mash --bin mash-server
+          bash tools/stage-connector-readers.sh --profile target/debug
       - name: Configure explicit test model directory
         run: echo "MASH_TEST_MODELS_DIR=$RUNNER_TEMP/mash-test-models" >> "$GITHUB_ENV"
       - name: Restore installed test models
@@ -467,7 +477,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: >-
           cargo +stable check --locked --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
-          --target-dir "$RUNNER_TEMP/stable-target" --bin mash --bin mash-server --bin mash-agent-connector
+          --target-dir "$RUNNER_TEMP/stable-target" --bin mash --bin mash-server
 
   # The suites that test this repository's own scripts: deployment, the
   # pre-push check, worktrees, the fleet's Ansible policy, releasing. None of

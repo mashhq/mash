@@ -141,6 +141,7 @@ async fn call(
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn insights_app_reads_a_bounded_authorized_chart_and_masked_details() {
     let directory = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(directory.path()).await;

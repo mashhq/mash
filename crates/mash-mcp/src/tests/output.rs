@@ -102,6 +102,7 @@ fn presentation_bytes(response: &CallToolResult) {
     clippy::too_many_lines,
     reason = "one SDK session checks presentation and canonical evidence"
 )]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     let directory = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(directory.path()).await;

@@ -38,6 +38,13 @@ name = "front"
 path = "tests/front/main.rs"
 harness = false
 
+# Per-tool wire contract fixtures: hermetic local trials plus a service
+# trial that needs disposable PostgreSQL and Qdrant (see tests/tool_contracts).
+[[test]]
+name = "tool_contracts"
+path = "tests/tool_contracts/main.rs"
+harness = false
+
 [lints.rust]
 unsafe_code = "forbid"
 warnings = "deny"

@@ -28,6 +28,7 @@ fn assert_native_attachment(result: &CallToolResult, media_type: &str) {
     clippy::too_many_lines,
     reason = "one retained attachment lifecycle through ingestion, MCP reads and forgetting"
 )]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn qdrant_sdk_attachments_survive_restart_and_source_removal_and_fail_closed_after_forget() {
     let root = tempfile::tempdir().unwrap();
     let chats = root.path().join("chats");

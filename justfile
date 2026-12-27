@@ -187,6 +187,75 @@ docs-check:
 test-service:
     {{ just }} test mash-server --test service_contract --run-ignored ignored-only
 
+# The MCP tools' hermetic lane verify: per-tool wire contract fixtures plus
+# every mash-mcp test that needs no deploy stack, no external network and
+# no disposable services (the pre-existing lib suite's fakes are loopback
+# only). The connector staging runs with uv offline enforcement, so a cold
+# cache fails loudly instead of fetching; Cargo runs --locked against the
+# warm registry cache like every other recipe. ort-sys is the one build
+# input that would download on a cold cache, and it cannot be switched
+# off by variable (its build script treats CARGO_NET_OFFLINE, ORT_OFFLINE
+# and ORT_SKIP_DOWNLOAD alike as 'defer to a link error'), so the recipe
+# guards the cache instead, naming the exact distribution ort-sys
+# resolves for this target under the locked ort-sys (2.0.0-rc.15, the
+# workspace's feature set): no cached binary for that distribution, no
+# run. ORT_CACHE_DIR and XDG_CACHE_HOME are pinned to the guarded root
+# for the whole run, so the build script cannot resolve a different
+# cache. A cargo-tree offline preflight proves every locked package is
+# already in the local registry cache (resolved workspace-wide with
+# the same --all-features selection nextest uses) before anything
+# builds. The
+# effective build target must be the guarded target: ort-sys keys its
+# cache by target, so a CARGO_BUILD_TARGET or config build.target
+# naming anything else fails the run rather than reaching for another
+# target's distribution. A Cargo [env] entry forcing ORT_CACHE_DIR or
+# XDG_CACHE_HOME away from the guarded root likewise fails the run:
+# Cargo would apply it to the build script over this recipe's own pin.
+# The run also pins NO_PROXY/no_proxy to loopback: the fixtures' wire
+# subprocess inherits the caller's proxy settings, and the shared HTTP
+# client honors system proxies — without the exemption a caller's
+# HTTP_PROXY could route a loopback fixture request off the machine.
+# A lockfile bump that changes ort-sys or the distribution makes the
+# guard fail loudly until it is updated — the safe direction. The run also pins
+# ORT_LIB_PATH to the guarded distribution: with it set, ort-sys's
+# build script takes its user-provided branch and returns before the
+# download branch, so the download is unreachable during the run
+# rather than merely unlikely - a distribution that vanishes mid-run
+# fails the link, loudly. The run line also re-exports the resolved
+# target in its trimmed form: Cargo's resolver trims a padded
+# CARGO_BUILD_TARGET, but rustc's triple parser does not, so the
+# value is normalized before the build sees it. CARGO_NET_OFFLINE=true covers the run's own
+# Cargo invocations the same way (the preflight alone would leave a
+# time-of-check gap): with ORT_LIB_PATH pinned, ort-sys returns before
+# the offline check that otherwise defers to a link error, so the
+# variable is safe here.
+# Service-level tests are #[ignore]d out of this run; they belong to
+# test-mcp-service, never to this one.
+[group('test')]
+test-mcp-hermetic:
+    @host=$(rustc -vV | sed -n 's/^host: //p'); [ "$host" = "x86_64-unknown-linux-gnu" ] || { echo "This verify guards only the x86_64-unknown-linux-gnu ONNX Runtime distribution; the host is $host — it does not fetch"; exit 1; }; targets=$(python3 tools/stage-readers-for-build.py --targets); [ -z "$targets" ] || [ "$targets" = "$host" ] || { echo "The effective build targets are: $targets; this verify guards only $host — it does not fetch another target's ONNX Runtime distribution"; exit 1; }
+    @envcfg=$(cargo -Z unstable-options config get env 2>/dev/null || true); for v in ORT_CACHE_DIR XDG_CACHE_HOME NO_PROXY no_proxy ORT_LIB_PATH ORT_LIB_LOCATION; do if printf '%s' "$envcfg" | grep -q "^env\.$v\.relative = true"; then echo "Cargo config sets $v with relative = true, which resolves it as a path — this verify does not fetch"; exit 1; fi; if printf '%s' "$envcfg" | grep -q "^env\.$v\.force = true"; then val=$(printf '%s' "$envcfg" | grep "^env\.$v\.value" | sed 's/^[^=]*= *//; s/^"//; s/"$//'); case "$v:$val" in "ORT_CACHE_DIR:$HOME/.cache/ort.pyke.io"|"XDG_CACHE_HOME:$HOME/.cache"|"NO_PROXY:127.0.0.1,localhost"|"no_proxy:127.0.0.1,localhost"|"ORT_LIB_PATH:$HOME/.cache/ort.pyke.io/dfbin/x86_64-unknown-linux-gnu/02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678"|"ORT_LIB_LOCATION:$HOME/.cache/ort.pyke.io/dfbin/x86_64-unknown-linux-gnu/02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678") ;; *) echo "Cargo config forces $v to $val, away from the guarded value — this verify does not fetch"; exit 1;; esac; fi; done
+    @grep -A1 '^name = "ort-sys"' Cargo.lock | grep -q '^version = "2.0.0-rc.15"$' || { echo 'Cargo.lock no longer pins ort-sys 2.0.0-rc.15; re-resolve the guarded ONNX Runtime distribution — this verify does not fetch'; exit 1; }
+    @ls "$HOME/.cache/ort.pyke.io/dfbin/x86_64-unknown-linux-gnu/02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678/libonnxruntime.a" >/dev/null 2>&1 || { echo 'The ONNX Runtime binary cache is cold; warm it with a normal build first — this verify does not fetch'; exit 1; }
+    @cargo metadata --offline --locked --all-features --format-version 1 >/dev/null 2>&1 || { echo 'Not every locked package is in the local Cargo cache; warm it with a normal build first — this verify does not fetch'; exit 1; }
+    @UV_OFFLINE=1 python3 tools/stage-readers-for-build.py "{{ DEV_TARGET_DIR }}"
+    @trimmed=$(python3 -c 'import os, sys; sys.stdout.write(os.environ.get("CARGO_BUILD_TARGET", "").strip())'); if [ -n "$trimmed" ]; then export CARGO_BUILD_TARGET="$trimmed"; else unset CARGO_BUILD_TARGET; fi; tgt=$(python3 tools/stage-readers-for-build.py --targets); if [ -n "$tgt" ]; then export CARGO_BUILD_TARGET="$tgt"; fi; ORT_CACHE_DIR="$HOME/.cache/ort.pyke.io" XDG_CACHE_HOME="$HOME/.cache" NO_PROXY="127.0.0.1,localhost" no_proxy="127.0.0.1,localhost" CARGO_NET_OFFLINE=true ORT_LIB_PATH="$HOME/.cache/ort.pyke.io/dfbin/x86_64-unknown-linux-gnu/02aac0d3b4927026292088986d7a377c657c88761b1c068be217a67b35447678" {{ just }} DEV_TARGET_DIR="{{ DEV_TARGET_DIR }}" test mash-mcp --no-tests fail
+
+# The MCP tools' service-level verify: the #[ignore]d mash-mcp tests and the
+# tool_contracts service trial, against disposable PostgreSQL and Qdrant in
+# MASH_TEST_* (plus MASH_TEST_MODELS_DIR for the model tests). Standing home:
+# every production join and every campaign landing touching S3, with the
+# deploy stack up, owned by the serial track.
+[group('test')]
+test-mcp-service:
+    @test -n "${MASH_TEST_POSTGRES_URL:-}" || { echo 'Set MASH_TEST_POSTGRES_URL to a disposable PostgreSQL'; exit 1; }
+    @test -n "${MASH_TEST_QDRANT_URL:-}" || { echo 'Set MASH_TEST_QDRANT_URL to a disposable Qdrant'; exit 1; }
+    @test -n "${MASH_TEST_QDRANT_GRPC_URL:-}" || { echo 'Set MASH_TEST_QDRANT_GRPC_URL to the same disposable Qdrant'; exit 1; }
+    @test -n "${MASH_TEST_MODELS_DIR:-}" || { echo 'Set MASH_TEST_MODELS_DIR to explicitly installed test models'; exit 1; }
+    @test -n "${MASH_TEST_ANALYTICS_POSTGRES_URL:-}" || { echo 'Set MASH_TEST_ANALYTICS_POSTGRES_URL to a disposable PostgreSQL analytics database'; exit 1; }
+    @python3 tools/stage-readers-for-build.py "{{ DEV_TARGET_DIR }}"
+    @trimmed=$(python3 -c 'import os, sys; sys.stdout.write(os.environ.get("CARGO_BUILD_TARGET", "").strip())'); if [ -n "$trimmed" ]; then export CARGO_BUILD_TARGET="$trimmed"; else unset CARGO_BUILD_TARGET; fi; {{ just }} DEV_TARGET_DIR="{{ DEV_TARGET_DIR }}" test mash-mcp --profile ci --run-ignored only --no-tests fail -j 1
+
 # Compare pages with their committed pictures: [site] [--exact] [--no-build]
 [group('test')]
 [positional-arguments]

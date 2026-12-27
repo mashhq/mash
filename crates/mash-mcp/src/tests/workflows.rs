@@ -67,6 +67,7 @@ pub(super) async fn decision_history(
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn sdk_decision_workflow_discovers_scopes_and_reads_user_approval_in_four_calls() {
     let root = tempfile::tempdir().unwrap();
     let (backend, paths) = decision_history(root.path()).await;

@@ -30,6 +30,7 @@ async fn archive(
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
     let source = tempfile::tempdir().unwrap();
     let target = tempfile::tempdir().unwrap();

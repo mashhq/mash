@@ -1,6 +1,7 @@
 use super::*;
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn qdrant_sdk_outputs_mask_credentials_in_view_discovery_and_search() {
     let root = tempfile::tempdir().unwrap();
     let chats = root.path().join("chats");

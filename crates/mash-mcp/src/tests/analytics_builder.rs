@@ -28,6 +28,7 @@ async fn assert_sql_is_unavailable_by_default(
 }
 
 #[tokio::test]
+#[ignore = "service-level: requires disposable PostgreSQL and Qdrant (MASH_TEST_*); run via just test-mcp-service"]
 async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() {
     let directory = tempfile::tempdir().unwrap();
     let backend = mash_server::test_support::Service::start(directory.path()).await;
