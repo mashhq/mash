@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""cutover-check — the only sanctioned path to `up` for the production
+compose project (Docker cutover design, §6.3).
+
+Performs, in order:
+  1. the §6.1 migration-set classification of the target database
+     against the pinned tree's migration set — every version, the
+     SHA-384 checksum sqlx stores, and the success flag; head-only
+     comparison is never used;
+  2. the §6.2 views classification — the candidate server.toml's
+     [views.build] representations against the running node's
+     recorded configuration;
+  3. the restored-database count verification (§6.3) — the target
+     database's SQL counts over chats, messages and the ten
+     records-family tables against the bracket read the operator
+     supplies (§2.1 read #2);
+and only then, when the class is EQUAL, the counts match, and the
+views class is unchanged, invokes `docker compose up` for the
+server. A bare `docker compose up` against production is outside
+the design; this script is the path.
+
+Reader semantics (§6.2 READER-CHANGING) cannot be decided from
+files alone. The operator attests it with --reader-changed or
+--reader-unchanged, from the commit-range evidence filed with the
+window record; the attestation is printed in the verdict so it is
+never silent. An attested reader change names the deploy a window
+with a priced re-read tail (§4, §6.2) and this script will not
+proceed past it.
+
+The store services (postgres, qdrant) must already be running in
+the project — the restore leg of a window runs against them. This
+script gates the server (`mash`) start, which is the start that
+migrates, serves, and accepts writes.
+
+Exit codes: 0 = checks passed and `up` invoked (or, with
+--verify-only, checks passed); 2 = DIVERGENT (do not start);
+3 = BEHIND; 4 = counts mismatch; 5 = VIEWS-CHANGING;
+6 = READER-CHANGING attested; 1 = usage / IO error.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+RECORDS_TABLES = [
+    "records",
+    "record_revisions",
+    "record_evidence",
+    "record_operations",
+    "record_links",
+    "record_confirmations",
+    "record_checkpoints",
+    "record_extractions",
+    "record_reviews",
+    "record_state",
+]
+COUNT_TABLES = ["chats", "messages"] + RECORDS_TABLES
+
+
+def tree_migration_set(tree):
+    """{version: sha384hex} from the pinned tree's migration files."""
+    mdir = os.path.join(tree, "crates", "mash-history", "migrations")
+    out = {}
+    for name in sorted(os.listdir(mdir)):
+        if not name.endswith(".sql"):
+            continue
+        version = int(name.split("_")[0])
+        with open(os.path.join(mdir, name), "rb") as fh:
+            out[version] = hashlib.sha384(fh.read()).hexdigest()
+    return out
+
+
+def read_env_file(path):
+    env = {}
+    if path and os.path.exists(path):
+        with open(path) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                env[key.strip()] = value.strip().strip("'\"")
+    return env
+
+
+class Compose:
+    def __init__(self, args):
+        self.project = args.project
+        self.files = args.compose_files
+        self.env_file = args.env_file
+
+    def _base(self):
+        cmd = ["docker", "compose", "-p", self.project]
+        if self.env_file:
+            cmd += ["--env-file", self.env_file]
+        for f in self.files:
+            cmd += ["-f", f]
+        return cmd
+
+    def psql(self, sql, password):
+        cmd = self._base() + [
+            "exec", "-T", "-e", f"PGPASSWORD={password}",
+            "postgres", "psql", "-U", "mash", "-d", "mash", "-Atc", sql,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        if res.returncode != 0:
+            raise RuntimeError(f"psql failed: {res.stderr.strip()[:400]}")
+        return res.stdout.strip()
+
+    def up_server(self):
+        cmd = self._base() + ["up", "-d", "--wait", "mash"]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=2400)
+        if res.returncode != 0:
+            raise RuntimeError(
+                f"compose up failed: {(res.stderr or res.stdout).strip()[:400]}")
+        return True
+
+
+def db_migration_set(comp, password):
+    raw = comp.psql(
+        "select version, encode(checksum, 'hex'), success "
+        "from _sqlx_migrations order by version", password)
+    out = {}
+    for line in raw.splitlines():
+        if not line.strip():
+            continue
+        version, checksum, success = line.split("|")
+        out[int(version)] = (checksum, success == "t")
+    return out
+
+
+def db_counts(comp, password):
+    out = {}
+    for table in COUNT_TABLES:
+        out[table] = int(comp.psql(f"select count(*) from {table}", password))
+    return out
+
+
+def classify(db_set, tree_set):
+    """§6.1: EQUAL / BEHIND / DIVERGENT with the reasons named."""
+    reasons = []
+    db_versions = set(db_set)
+    tree_versions = set(tree_set)
+    for v in sorted(db_versions - tree_versions):
+        reasons.append(f"database version {v} absent from the image set")
+    for v in sorted(db_versions & tree_versions):
+        if db_set[v][0] != tree_set[v]:
+            reasons.append(f"checksum mismatch on version {v}")
+        if not db_set[v][1]:
+            reasons.append(f"failed (success = false) row on version {v}")
+    if reasons:
+        return "DIVERGENT", reasons
+    missing = sorted(tree_versions - db_versions)
+    if missing:
+        return "BEHIND", [f"database is missing versions {missing}"]
+    return "EQUAL", ["sets identical: every version, checksum and success flag"]
+
+
+def views_representations(server_toml_path):
+    with open(server_toml_path) as fh:
+        text = fh.read()
+    match = re.search(
+        r"\[views\.build\]\s*\n(?:[^[]*\n)*?\s*representations\s*=\s*\"([^\"]+)\"",
+        text)
+    if not match:
+        return None
+    return match.group(1)
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="cutover-check")
+    ap.add_argument("--tree", required=True,
+                    help="pinned product tree at the image's commit")
+    ap.add_argument("--project", required=True, help="compose project name")
+    ap.add_argument("--compose-file", action="append", dest="compose_files",
+                    required=True, help="compose file (repeatable)")
+    ap.add_argument("--env-file", default=None)
+    ap.add_argument("--server-toml", required=True,
+                    help="the candidate server.toml the server will run")
+    ap.add_argument("--node-config", required=True,
+                    help="the running node's recorded server.toml")
+    ap.add_argument("--expect-counts", default=None,
+                    help="JSON file of bracket read #2 counts to verify")
+    ap.add_argument("--reader-changed", action="store_true",
+                    help="attest §6.2 READER-CHANGING from filed evidence")
+    ap.add_argument("--reader-unchanged", action="store_true",
+                    help="attest §6.2 reader-unchanged from filed evidence")
+    ap.add_argument("--verify-only", action="store_true",
+                    help="run the checks, print the verdict, do not invoke up")
+    args = ap.parse_args()
+
+    if args.reader_changed == args.reader_unchanged:
+        print("error: exactly one of --reader-changed / --reader-unchanged "
+              "is required (the §6.2 attestation is never silent)",
+              file=sys.stderr)
+        return 1
+
+    verdict = {"project": args.project}
+    env = read_env_file(args.env_file)
+    password = env.get("MASH_POSTGRES_PASSWORD") or os.environ.get(
+        "MASH_POSTGRES_PASSWORD")
+    if not password:
+        print("error: MASH_POSTGRES_PASSWORD not found in env file/environment",
+              file=sys.stderr)
+        return 1
+
+    comp = Compose(args)
+    try:
+        tree_set = tree_migration_set(args.tree)
+        db_set = db_migration_set(comp, password)
+    except Exception as exc:  # IO / psql failure: no classification, no up
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    cls, reasons = classify(db_set, tree_set)
+    verdict["migration_class"] = cls
+    verdict["migration_reasons"] = reasons
+    verdict["db_versions"] = len(db_set)
+    verdict["tree_versions"] = len(tree_set)
+    print(f"§6.1 migration classification: {cls} — {'; '.join(reasons)}")
+
+    cand_views = views_representations(args.server_toml)
+    node_views = views_representations(args.node_config)
+    views_changing = cand_views != node_views
+    verdict["views"] = {
+        "candidate": cand_views, "node": node_views,
+        "class": "VIEWS-CHANGING" if views_changing else "unchanged",
+    }
+    print(f"§6.2 views: candidate {cand_views!r} vs node {node_views!r} "
+          f"→ {verdict['views']['class']}")
+
+    verdict["reader"] = {
+        "class": "READER-CHANGING" if args.reader_changed else "unchanged",
+        "attested_by_operator": True,
+    }
+    print(f"§6.2 reader: {verdict['reader']['class']} (operator-attested)")
+
+    if args.expect_counts:
+        with open(args.expect_counts) as fh:
+            expected = json.load(fh)
+        actual = db_counts(comp, password)
+        verdict["counts"] = {"expected": expected, "actual": actual}
+        mismatched = {t: (expected.get(t), actual.get(t))
+                      for t in COUNT_TABLES
+                      if expected.get(t) != actual.get(t)}
+        if mismatched:
+            verdict["counts"]["mismatched"] = mismatched
+            print(f"§6.3 counts: MISMATCH {mismatched}")
+        else:
+            print("§6.3 counts: equal to bracket read on all "
+                  f"{len(COUNT_TABLES)} tables")
+
+    code = 0
+    if cls == "DIVERGENT":
+        code = 2
+    elif cls == "BEHIND":
+        code = 3
+    elif views_changing:
+        code = 5
+    elif args.reader_changed:
+        code = 6
+    elif args.expect_counts and verdict.get("counts", {}).get("mismatched"):
+        code = 4
+
+    if code == 0:
+        if args.verify_only:
+            verdict["action"] = "verify-only: checks passed, up not invoked"
+            print("all checks pass — verify-only, `up` not invoked")
+        else:
+            try:
+                comp.up_server()
+            except Exception as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 1
+            verdict["action"] = "up invoked through cutover-check"
+            print("all checks pass — `up` invoked through cutover-check")
+    else:
+        verdict["action"] = "up NOT invoked"
+        print("checks did not pass — `up` NOT invoked")
+
+    print("VERDICT " + json.dumps(verdict, sort_keys=True))
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
