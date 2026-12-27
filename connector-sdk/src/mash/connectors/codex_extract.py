@@ -11,6 +11,7 @@ from typing import Any
 from blake3 import blake3
 
 from mash.connector import (
+    Attachment,
     Role,
     ToolCallActivity,
     ToolResultActivity,
@@ -21,6 +22,9 @@ from mash.connectors.common import (
 
 from .codex_content import (
     _ABSENT,
+    _attachment_from_path,
+    _attachment_from_url,
+    _content_attachments,
     _content_tools,
     _decode_content,
     _HardError,
@@ -50,6 +54,7 @@ class _CompletedItem:
         self.id: str | None = None
         self.texts: list[str] = []
         self.attachments = 0
+        self.attachment_refs: list[Attachment] = []
         if kind == "UserMessage":
             self.id = _req_str(record, "id")
             content = record.get("content")
@@ -66,10 +71,21 @@ class _CompletedItem:
                 if item_kind == "text":
                     self.texts.append(_req_str(item_record, "text"))
                 elif item_kind == "image":
-                    _opt_str(item_record, "image_url")
+                    image_url = _opt_str(item_record, "image_url")
+                    if len(self.attachment_refs) < MAX_FILES:
+                        self.attachment_refs.append(
+                            _attachment_from_url("image", image_url)
+                            if image_url is not None
+                            else Attachment.external(
+                                name="image",
+                                media_type="application/octet-stream",
+                            )
+                        )
                     markers += 1
                 elif item_kind == "local_image":
-                    _req_str(item_record, "path")
+                    path = _req_str(item_record, "path")
+                    if len(self.attachment_refs) < MAX_FILES:
+                        self.attachment_refs.append(_attachment_from_path(path))
                     markers += 1
             self.attachments = min(markers, MAX_FILES)
         elif kind == "AgentMessage":
@@ -160,6 +176,7 @@ class _Extracted:
         session_id: str | None = None,
         tool_calls: list[ToolCallActivity] | None = None,
         tool_results: list[ToolResultActivity] | None = None,
+        attachments: list[Attachment] | None = None,
         model_requested: str | None = None,
     ) -> None:
         self.role = role
@@ -170,6 +187,7 @@ class _Extracted:
         self.session_id = session_id
         self.tool_calls = tool_calls or []
         self.tool_results = tool_results or []
+        self.attachments = attachments or []
         self.model_requested = model_requested
 
 
@@ -207,6 +225,7 @@ def _extract_response_item(record: _Record) -> _Extracted | None:
             created_at=created_at,
             tool_calls=calls,
             tool_results=results,
+            attachments=_content_attachments(payload.content),
         )
     if payload.kind in ("function_call", "custom_tool_call"):
         value = payload.arguments if payload.arguments is not _ABSENT else payload.input
@@ -278,6 +297,7 @@ def _extract_completed(record: _Record) -> _Extracted | None:
         source_id=f"completed:{turn}:{item.id}",
         created_at=parse_rfc3339_ms(record.timestamp),
         session_id=payload.thread_id,
+        attachments=item.attachment_refs,
     )
 
 

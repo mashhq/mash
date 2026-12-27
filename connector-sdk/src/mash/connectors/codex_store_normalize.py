@@ -11,12 +11,17 @@ from pathlib import Path
 from typing import Any, cast
 
 from mash.connector import (
+    Attachment,
     Execution,
     Role,
     ToolCallActivity,
     ToolResultActivity,
 )
 
+from .codex_content import (
+    _attachment_from_path,
+    _attachment_from_url,
+)
 from .codex_store_fields import (
     _ABSENT,
     _dump_struct,
@@ -63,6 +68,7 @@ class _Text:
         self.dialogue = dialogue
         self.role = role
         self.attachments = 0
+        self.attachment_refs: list[Attachment] = []
         self.call: ToolCallActivity | None = None
         self.result: ToolResultActivity | None = None
 
@@ -156,15 +162,26 @@ def _user_text(text: _Text, content: Any) -> None:
             if record.get("url") is None and record.get("fileId") is None:
                 raise _invalid("image input has no URL or file identity")
             text.attachments += 1
+            url = record.get("url")
+            text.attachment_refs.append(
+                _attachment_from_url("image", url)
+                if isinstance(url, str)
+                else Attachment.external(
+                    name="image", media_type="application/octet-stream"
+                )
+            )
             canonical.append("[Image]")
         elif kind == "localImage":
             text.attachments += 1
+            text.attachment_refs.append(_attachment_from_path(record["path"]))
             canonical.append(f"[Image: {record['path']}]")
         elif kind == "audio":
             text.attachments += 1
+            text.attachment_refs.append(_attachment_from_url("audio", record["url"]))
             canonical.append("[Audio]")
         elif kind == "localAudio":
             text.attachments += 1
+            text.attachment_refs.append(_attachment_from_path(record["path"]))
             canonical.append(f"[Audio: {record['path']}]")
         else:
             canonical.append(f"{record['name']}: {record['path']}")
@@ -232,6 +249,7 @@ def _normalize_item(record: dict[str, Any]) -> _Text | None:
             _dump_struct([("type", "imageView"), ("path", path)]), "", "assistant"
         )
         text.attachments += 1
+        text.attachment_refs.append(_attachment_from_path(path))
     elif kind == "sleep":
         duration = _req_int(record, "durationMs", "sleep")
         text = _Text(

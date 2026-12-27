@@ -12,13 +12,15 @@ items read as dialogue, tool items keep their canonical envelope as
 context with the call recorded as activity, and realtime items read as
 their transcript segments.
 
-Named approximations: attachments are counted against the Rust limit
-but not materialised (the parity record does not compare attachment
-lists, and the markers are part of the message content, as the Rust
-reader renders them); a realtime transcript role outside the SDK's five
-literals (Rust `Role::Other`) fails the read; rollout (`.jsonl`) sources
-under the same roots belong to the rollouts connector and are not
-emitted here.
+Attachments are materialised: an item's retained inputs become SDK
+attachments on the message (embedded when the source carries the
+bytes, a metadata-only external reference otherwise), counted against
+the Rust limit, alongside the markers in the message content, as the
+Rust reader renders them; the parity record does not compare
+attachment lists. Named approximations: a realtime transcript role
+outside the SDK's five literals (Rust `Role::Other`) fails the read;
+rollout (`.jsonl`) sources under the same roots belong to the rollouts
+connector and are not emitted here.
 """
 
 from __future__ import annotations
@@ -288,6 +290,7 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
                 at=created,
                 tool_calls=[call] if call is not None else [],
                 tool_results=[text.result] if text.result is not None else [],
+                attachments=text.attachment_refs,
             )
         )
     chat = Chat(

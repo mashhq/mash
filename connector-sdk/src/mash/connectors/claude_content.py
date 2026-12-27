@@ -6,9 +6,11 @@ the names it uses from here.
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
 from mash.connector import (
+    Attachment,
     ToolCallActivity,
     ToolResultActivity,
 )
@@ -138,14 +140,15 @@ class _Block:
         content = record.get("content")
         self.content = _decode_content(content) if content is not None else None
         source = record.get("source")
-        if source is not None:
-            self._media_source(source)
+        self.media_source: tuple[str, str, str | None] | None = (
+            self._media_source(source) if source is not None else None
+        )
         # Opaque tool data: a present JSON null is distinct from absence.
         self.arguments = record.get("arguments", _ABSENT)
         self.input = record.get("input", _ABSENT)
 
     @staticmethod
-    def _media_source(source: Any) -> None:
+    def _media_source(source: Any) -> tuple[str, str, str | None]:
         if not isinstance(source, dict):
             raise _Rejected("media source is not an object")
         kind = source.get("type")
@@ -156,9 +159,30 @@ class _Block:
                 source.get("data"), str
             ):
                 raise _Rejected("base64 media source is incomplete")
-        elif kind == "url":
+            return ("base64", source["media_type"], source["data"])
+        if kind == "url":
             if not isinstance(source.get("url"), str):
                 raise _Rejected("url media source is incomplete")
+            return ("url", source["url"], None)
+        return (kind, "", None)
+
+    def attachment(self) -> Attachment | None:
+        default = "document" if self.kind == "document" else "image"
+        name = self.title or default
+        if self.media_source is not None:
+            kind, first, second = self.media_source
+            if kind == "base64":
+                return _attachment_from_base64(name, first, second or "")
+            if kind == "url":
+                return _attachment_from_url(name, first)
+            return None
+        if self.image_url is not None:
+            return _attachment_from_url(name, self.image_url)
+        if self.kind in ("image", "input_image", "document"):
+            # A media block whose source was not retained upstream:
+            # the message carried an attachment, metadata only.
+            return Attachment.external(name=name, media_type="application/octet-stream")
+        return None
 
     def flatten(self) -> str | None:
         if self.text is not None:
@@ -276,3 +300,71 @@ def _content_tools(
         calls.extend(block_calls)
         results.extend(block_results)
     return calls, results
+
+
+def _attachment_from_base64(name: str, media_type: str, data: str) -> Attachment:
+    try:
+        return Attachment.embedded(
+            name=name or "file",
+            media_type=media_type or "application/octet-stream",
+            data=base64.b64decode(data.encode(), validate=True),
+        )
+    except Exception:  # noqa: BLE001 - fall back to a metadata reference.
+        return Attachment.external(
+            name=name or "file",
+            media_type=media_type or "application/octet-stream",
+        )
+
+
+def _attachment_from_url(name: str, url: str) -> Attachment:
+    if url.startswith("data:") and ";base64," in url:
+        media_type, _, data = url[len("data:") :].partition(";base64,")
+        return _attachment_from_base64(name, media_type, data)
+    return Attachment.external(
+        name=name or "file", media_type="application/octet-stream"
+    )
+
+
+_MEDIA_BY_EXTENSION = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".pdf": "application/pdf",
+}
+
+
+def _attachment_from_path(path: str) -> Attachment:
+    name = path.replace("\\", "/").rsplit("/", 1)[-1] or "file"
+    media_type = "application/octet-stream"
+    if "." in name:
+        media_type = _MEDIA_BY_EXTENSION.get(
+            "." + name.rsplit(".", 1)[-1].lower(), media_type
+        )
+    return Attachment.external(name=name, media_type=media_type)
+
+
+def _collect_attachments(block: _Block, found: list[Attachment]) -> None:
+    attachment = block.attachment()
+    if attachment is not None:
+        found.append(attachment)
+    if block.content is not None:
+        kind, value = block.content
+        nested = [value] if kind == "block" else value if kind == "blocks" else []
+        for inner in nested:
+            _collect_attachments(inner, found)
+
+
+def _content_attachments(content: _Content) -> list[Attachment]:
+    kind, value = content
+    blocks = [value] if kind == "block" else value if kind == "blocks" else []
+    found: list[Attachment] = []
+    for block in blocks:
+        _collect_attachments(block, found)
+    return found[:32]

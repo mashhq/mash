@@ -18,13 +18,15 @@ fixed in the SDK: `ToolCallActivity.input_present` now carries the
 distinction the Rust `opaque` deserialiser preserves, and this reader
 sets it from the block's field presence.
 
-Named approximations: attachments are not materialised (their
-`[Attachment: …]` markers are part of the message content, as the Rust
-reader renders them, and the parity record does not compare attachment
-lists); a payload role outside the SDK's five literals (Rust
-`Role::Other`) fails the read; message origins are computed for the
-projection rules that depend on them but not emitted, as the SDK chat
-record carries no per-message origin beyond the person's.
+Attachments are materialised: a media block's retained source becomes
+an SDK attachment on the message (embedded when the source carries the
+bytes, a metadata-only external reference otherwise), alongside the
+`[Attachment: …]` markers in the message content, as the Rust reader
+renders them; the parity record does not compare attachment lists.
+Named approximations: a payload role outside the SDK's five literals
+(Rust `Role::Other`) fails the read; message origins are computed for
+the projection rules that depend on them but not emitted, as the SDK
+chat record carries no per-message origin beyond the person's.
 """
 
 from __future__ import annotations
@@ -255,6 +257,7 @@ class _Fold:
                     model=message.model_observed,
                     tool_calls=message.calls,
                     tool_results=message.results,
+                    attachments=message.attachments,
                 )
             )
         repository = self.repository

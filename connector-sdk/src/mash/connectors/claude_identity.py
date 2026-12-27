@@ -33,6 +33,7 @@ class _FoldMessage:
         self.created_at = extracted.created_at
         self.calls = extracted.calls
         self.results = extracted.results
+        self.attachments = extracted.attachments
         self.model_observed = extracted.model_observed
 
 

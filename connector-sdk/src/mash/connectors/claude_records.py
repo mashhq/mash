@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from mash.connector import (
+    Attachment,
     ToolCallActivity,
     ToolResultActivity,
 )
@@ -23,6 +24,7 @@ from mash.connectors.common import (
 from .claude_content import (
     _ABSENT,
     _Content,
+    _content_attachments,
     _content_tools,
     _decode_content,
     _HardError,
@@ -272,6 +274,7 @@ class _Extracted:
         self.origin: str = "person"
         self.calls: list[ToolCallActivity] = []
         self.results: list[ToolResultActivity] = []
+        self.attachments: list[Attachment] = []
         self.model_observed: str | None = None
 
 
@@ -301,6 +304,7 @@ def _claude_message(raw: _Record) -> _Extracted | None:
         extracted.role = "user"
         extracted.content = content
         extracted.dialogue_text = dialogue_text
+        extracted.attachments = _content_attachments(queued)
         extracted.created_at = parse_rfc3339_ms(raw.timestamp)
         extracted.session_id = raw.session_id
         extracted.source_id = raw.uuid
@@ -321,6 +325,7 @@ def _claude_message(raw: _Record) -> _Extracted | None:
     extracted.dialogue_text = dialogue_text
     extracted.origin = raw.message_origin(content)
     extracted.calls, extracted.results = _content_tools(message.content)
+    extracted.attachments = _content_attachments(message.content)
     if raw.kind == "assistant":
         extracted.model_observed = _model_name(message.model)
     role = message.role if message.role is not None else raw.kind

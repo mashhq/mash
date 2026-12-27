@@ -9,11 +9,14 @@ One file is one session; the session identity comes from its first
 items describe the same dialogue twice, so the extractor reconciles
 nearest counterparts by content digest and emits each utterance once.
 
-Two named approximations: a payload role outside the SDK's five literals
-(Rust `Role::Other`) fails the read, as the SDK cannot carry it; and
-attachment objects are not materialised — their `[Attachment: …]`
-markers are part of the message content, exactly as the Rust reader
-renders them, and the parity record does not compare attachment lists.
+One named approximation: a payload role outside the SDK's five
+literals (Rust `Role::Other`) fails the read, as the SDK cannot carry
+it. Attachments are materialised: a media block's or completed item's
+retained source becomes an SDK attachment on the message (embedded
+when the source carries the bytes, a metadata-only external reference
+otherwise), alongside the `[Attachment: …]` markers in the message
+content, exactly as the Rust reader renders them; the parity record
+does not compare attachment lists.
 """
 
 from __future__ import annotations
@@ -277,6 +280,7 @@ def _parse(located: Located) -> tuple[Chat | None, ReadDiagnostics]:
             model_requested=extracted.model_requested,
             tool_calls=extracted.tool_calls,
             tool_results=extracted.tool_results,
+            attachments=extracted.attachments,
         )
         messages.append(message)
         if extracted.created_at is not None:
