@@ -142,8 +142,9 @@ run_build >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 [[ -f "$scratch/target/release/connectors/agent-readers/connectors.toml" ]]
 [[ ! -e "$scratch/target/release/connectors/agent-readers/mash-agent-connector" ]]
-grep -Fxq 'pnpm install --frozen-lockfile' "$TEST_BUILD_CALLS"
-grep -Fxq 'pnpm run build' "$TEST_BUILD_CALLS"
+# The release leg builds no frontend since the dashboard removal: no
+# pnpm invocation may appear in the recorded calls.
+! grep -q '^pnpm ' "$TEST_BUILD_CALLS"
 run_build >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 [[ $(grep -c '^build --release' "$TEST_BUILD_CALLS") == 2 ]]
@@ -176,8 +177,6 @@ RUSTFLAGS=test-flags run_build >/dev/null
 rm "$scratch/repository/app/source.rs"
 run_build >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 8 ]]
-builds_before_failure=$(grep -c '^build --release' "$TEST_BUILD_CALLS")
-touch "$TEST_BUILD_FRONTEND_FAIL"
-if run_build >/dev/null 2>&1; then echo 'Failed frontend build was accepted.' >&2; exit 1; fi
-[[ $(grep -c '^build --release' "$TEST_BUILD_CALLS") == "$builds_before_failure" ]]
+# (The former frontend-failure case left with the dashboard: the build
+# has no frontend step that could fail.)
 echo 'Development build gate reuse and invalidation checks passed.'
