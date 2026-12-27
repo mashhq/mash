@@ -66,7 +66,7 @@ jobs:
     # that release and later; see crates/mash-search/glibc_compat.c.
     runs-on: >-
       ${{ fromJSON('{
-        "x86_64-unknown-linux-gnu": "ubuntu-latest",
+        "x86_64-unknown-linux-gnu": ["self-hosted", "Linux", "ragabond-ci"],
         "aarch64-unknown-linux-gnu": "ubuntu-24.04-arm",
         "aarch64-apple-darwin": "macos-26",
         "x86_64-pc-windows-msvc": "windows-latest",

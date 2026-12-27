@@ -206,7 +206,7 @@ jobs:
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     needs: changes
     if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ragabond-ci]
     timeout-minutes: 20
     env:
       MASH_TEST_QDRANT_URL: http://localhost:6333
@@ -294,7 +294,7 @@ jobs:
       matrix:
         shard: [1, 2]
     name: rust-postgres (${{ matrix.shard }}/2)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, ragabond-ci]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
